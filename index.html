@@ -98,6 +98,11 @@ aside.open{transform:none}
 .burger{display:block}.m{max-width:94%}
 }
 .sidehidden aside{display:none}.sidehidden .burger{display:block}
+.ib{width:42px;height:42px;border-radius:13px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:18px;flex:none;display:grid;place-items:center}
+.ib.on{background:linear-gradient(135deg,var(--c1),var(--c2));color:#07070f;box-shadow:0 0 0 3px rgba(205,184,140,.35)}
+.ib.rec{background:#b3402f;color:#fff;animation:pl 1s infinite}@keyframes pl{50%{opacity:.55}}
+.gen{max-width:100%;border-radius:14px;display:block;margin-top:8px;border:1px solid var(--line)}
+.dl{display:inline-block;margin-top:6px;font-size:13px;color:var(--c1)}
 </style>
 </head>
 <body>
@@ -116,7 +121,7 @@ aside.open{transform:none}
 <main>
   <header><button class="btn burger" id="burger">☰</button><h2 id="title">محادثة جديدة</h2></header>
   <div class="msgs" id="msgs"><div class="wrap" id="wrap"></div></div>
-  <div class="compose"><div class="box"><textarea id="inp" rows="1" placeholder="اكتب رسالتك..."></textarea><button class="send" id="sendBtn" aria-label="إرسال"><svg viewBox="0 0 24 24" fill="#07070f"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div></div>
+  <div class="compose"><div class="box"><textarea id="inp" rows="1" placeholder="اكتب رسالتك..."></textarea><button class="ib" id="micBtn" aria-label="تحدث" title="تحدث">🎤</button><button class="ib" id="imgBtn" aria-label="إنشاء صورة" title="إنشاء صورة">🎨</button><button class="ib" id="spkBtn" aria-label="رد صوتي" title="رد صوتي">🔊</button><button class="send" id="sendBtn" aria-label="إرسال"><svg viewBox="0 0 24 24" fill="#07070f"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div></div>
   <footer>تم الإنشاء بواسطة <b>/HUSSAM AYOUB</b></footer>
 </main>
 </div>
@@ -161,6 +166,8 @@ function render(){
   const s=$('msgs');s.scrollTop=s.scrollHeight;
 }
 function fmt(t){
+  const im=t.match(/\[\[img:(https:[^\]]+)\]\]/);
+  if(im){const rest=t.replace(im[0],'').trim();return (rest?fmt(rest):'')+'<img class="gen" src="'+im[1].replace(/"/g,'%22')+'" alt=""><a class="dl" href="'+im[1].replace(/"/g,'%22')+'" target="_blank" rel="noopener">فتح الصورة</a>'}
   return t.split(/(```[\s\S]*?(?:```|$))/g).map(p=>{
     if(p.startsWith('```')){return '<pre><code>'+esc(p.replace(/^```[^\n]*\n?/,'').replace(/```$/,''))+'</code></pre>'}
     return esc(p).replace(/^\* /gm,'• ').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
@@ -183,7 +190,7 @@ async function stream(history,onChunk){
   throw new Error(last);
 }
 
-async function send(text){
+async function send(text,voice){
   text=(text||'').trim();if(!text||busy||!user)return;
   busy=true;$('sendBtn').disabled=true;$('inp').value='';$('inp').style.height='auto';
   const cref=collection(db,'users',user.uid,'chats');
@@ -193,12 +200,18 @@ async function send(text){
       chatId=d.id;openChat(chatId,true);
     }
     const mref=collection(db,'users',user.uid,'chats',chatId,'messages');
-    const hist=msgs.filter(m=>m.text).map(m=>({role:m.role,text:m.text})).concat([{role:'user',text}]);
+    const hist=msgs.filter(m=>m.text).map(m=>({role:m.role,text:m.text.replace(/\[\[img:[^\]]*\]\]/g,'[صورة]')})).concat([{role:'user',text}]);
     await addDoc(mref,{role:'user',text,ts:Date.now()});
     msgs.push({role:'user',text});msgs.push({role:'model',text:''});render();
     let out='';
-    try{await stream(hist,t=>{out+=t;msgs[msgs.length-1].text=out;render()})}
-    catch(e){out=out||'⚠️ حصل ضغط على الخدمة دلوقتي. جرّب تاني بعد شوية.'}
+    const wantImg=imgMode||IMGRX.test(text);
+    if(wantImg){
+      try{out='[[img:'+await makeImage(text)+']]'}catch(e){out='⚠️ مقدرتش أنشئ الصورة دلوقتي. جرّب وصف تاني أو حاول بعد شوية.'}
+    }else{
+      try{await stream(hist,t=>{out+=t;msgs[msgs.length-1].text=out;render()})}
+      catch(e){out=out||'⚠️ حصل ضغط على الخدمة دلوقتي. جرّب تاني بعد شوية.'}
+    }
+    if(!wantImg&&(voice||spkOn)&&out&&!out.startsWith('⚠️'))speak(out);
     msgs[msgs.length-1].text=out;render();
     await addDoc(mref,{role:'model',text:out,ts:Date.now()});
     await updateDoc(doc(db,'users',user.uid,'chats',chatId),{updatedAt:serverTimestamp()});
@@ -331,6 +344,55 @@ function adminUI(){
   if(!adminShown){adminShown=true;openAdmin()}
 }
 $('xBtn').onclick=()=>{if(innerWidth<=820)$('side').classList.remove('open');else document.body.classList.add('sidehidden')};
+
+const IMGRX=/^\s*(ارسم|ارسملي|ارسم لي|صمم لي صورة|اعمل لي صورة|اعملي صورة|عايز صورة|عاوز صورة|انشئ صورة|أنشئ صورة|ولد صورة|draw |generate an? image|create an? image)/i;
+let imgMode=false,spkOn=false,curAudio=null;
+async function ensureKey(){if(!GKEY){const s=await getDoc(doc(db,'config','ai'));GKEY=(s.data()||{}).k||''}}
+async function makeImage(text){
+  await ensureKey();
+  let p=text;
+  try{
+    const r=await fetch(BASE+MODELS[1]+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},body:JSON.stringify({contents:[{role:'user',parts:[{text:'Turn this request into one concise, vivid English image-generation prompt. Output only the prompt, nothing else:\n'+text}]}]})});
+    if(r.ok){const j=await r.json();const t=(j.candidates?.[0]?.content?.parts||[]).map(x=>x.text||'').join('').trim();if(t)p=t}
+  }catch(e){}
+  const url='https://image.pollinations.ai/prompt/'+encodeURIComponent(p.slice(0,600))+'?width=768&height=768&nologo=true&seed='+Math.floor(Math.random()*1e6);
+  await new Promise((ok,no)=>{const im=new Image();const to=setTimeout(()=>no(new Error('timeout')),70000);im.onload=()=>{clearTimeout(to);ok()};im.onerror=()=>{clearTimeout(to);no(new Error('img'))};im.src=url});
+  return url;
+}
+function clean(t){return t.replace(/```[\s\S]*?```/g,' ').replace(/[*#_`>•]/g,' ').replace(/\s+/g,' ').trim().slice(0,900)}
+function wav(b64){
+  const bin=atob(b64),n=bin.length,buf=new ArrayBuffer(44+n),v=new DataView(buf);
+  const ws=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  ws(0,'RIFF');v.setUint32(4,36+n,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,24000,true);v.setUint32(28,48000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n,true);
+  const u=new Uint8Array(buf,44);for(let i=0;i<n;i++)u[i]=bin.charCodeAt(i);
+  return new Blob([buf],{type:'audio/wav'});
+}
+function stopSpeak(){if(curAudio){curAudio.pause();curAudio=null}if('speechSynthesis' in window)speechSynthesis.cancel()}
+function browserSpeak(t){if(!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(t);u.lang='ar-EG';const vs=speechSynthesis.getVoices();const v=vs.find(x=>x.lang&&x.lang.toLowerCase().startsWith('ar'));if(v)u.voice=v;speechSynthesis.speak(u)}
+async function speak(text){
+  const t=clean(text);if(!t)return;stopSpeak();
+  try{
+    await ensureKey();
+    const r=await fetch(BASE+'gemini-3.8-flash-tts:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},body:JSON.stringify({contents:[{parts:[{text:t}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Kore'}}}}})});
+    if(!r.ok)throw new Error('tts');
+    const j=await r.json();const d=j.candidates?.[0]?.content?.parts?.find(p=>p.inlineData)?.inlineData?.data;if(!d)throw new Error('nodata');
+    curAudio=new Audio(URL.createObjectURL(wav(d)));await curAudio.play();
+  }catch(e){browserSpeak(t)}
+}
+$('imgBtn').onclick=()=>{imgMode=!imgMode;$('imgBtn').classList.toggle('on',imgMode);$('inp').placeholder=imgMode?'اوصف الصورة اللي عايزها...':'اكتب رسالتك...'};
+$('spkBtn').onclick=()=>{spkOn=!spkOn;$('spkBtn').classList.toggle('on',spkOn);if(!spkOn)stopSpeak();toast(spkOn?'الرد الصوتي شغال':'الرد الصوتي اتقفل')};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+$('micBtn').onclick=()=>{
+  if(!SR){toast('المتصفح ده مش بيدعم التحدث بالصوت. جرّب Chrome');return}
+  if(rec){rec.stop();return}
+  stopSpeak();
+  rec=new SR();rec.lang='ar-EG';rec.interimResults=true;rec.continuous=false;let fin='';
+  $('micBtn').classList.add('rec');
+  rec.onresult=e=>{let t='';for(const r of e.results){t+=r[0].transcript;if(r.isFinal)fin=t}$('inp').value=t};
+  rec.onerror=e=>{if(e.error==='not-allowed')toast('اسمح للمتصفح باستخدام المايك')};
+  rec.onend=()=>{$('micBtn').classList.remove('rec');rec=null;const t=($('inp').value||'').trim();if(t)send(t,true)};
+  try{rec.start()}catch(e){rec=null;$('micBtn').classList.remove('rec')}
+};
 render();
 </script>
 </body>
