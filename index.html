@@ -139,6 +139,7 @@ aside.open{transform:none}
   <div class="acct">
     <div class="who" id="who"></div>
     <button class="btn gbtn" id="gBtn"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span>تسجيل الدخول بجوجل (اختياري)</span></button>
+    <button class="btn" id="eBtn" style="justify-content:center">تسجيل بالإيميل وكلمة سر</button>
     <button class="btn" id="outBtn" style="display:none">تسجيل الخروج</button>
   </div>
 </aside>
@@ -154,7 +155,7 @@ aside.open{transform:none}
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInAnonymously,GoogleAuthProvider,linkWithPopup,signInWithPopup,signInWithCredential,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getAuth,onAuthStateChanged,signInAnonymously,GoogleAuthProvider,linkWithPopup,signInWithPopup,signInWithCredential,signOut,EmailAuthProvider,linkWithCredential,signInWithEmailAndPassword,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {getFirestore,doc,setDoc,updateDoc,addDoc,deleteDoc,collection,query,orderBy,limit,onSnapshot,getDocs,getDoc,serverTimestamp,increment,writeBatch} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const ADMIN="ayophussam21@gmail.com";
@@ -301,7 +302,8 @@ function ui(){
     w.innerHTML=(user.photoURL?'<img src="'+user.photoURL+'" referrerpolicy="no-referrer">':'')+'<div><b></b><span></span></div>';
     w.querySelector('b').textContent=user.displayName||'مستخدم';w.querySelector('span').textContent=user.email||'';
   }else w.innerHTML='<div><b>زائر</b><span>محادثاتك محفوظة على هذا الجهاز. سجّل دخول لحفظها على حسابك.</span></div>';
-  $('gBtn').style.display=user&&!user.isAnonymous?'none':'flex';
+  $('gBtn').style.display=(user&&!user.isAnonymous)||IN_APP?'none':'flex';
+  $('eBtn').style.display=user&&!user.isAnonymous?'none':'flex';
   $('outBtn').style.display=user&&!user.isAnonymous?'block':'none';
   adminUI();
   if(typeof gate==='function')gate();
@@ -325,6 +327,25 @@ $('gBtn').onclick=async()=>{
     }else await signInWithPopup(auth,p);
   }catch(e){if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast('تعذر الدخول بجوجل: '+(e.code||''))}
 };
+
+const IN_APP=/AyoubApp/.test(navigator.userAgent);
+function authErr(c){return({'auth/email-already-in-use':'الإيميل ده مسجّل قبل كده، اضغط دخول','auth/invalid-credential':'الإيميل أو كلمة السر غلط','auth/wrong-password':'الإيميل أو كلمة السر غلط','auth/user-not-found':'الإيميل أو كلمة السر غلط','auth/weak-password':'كلمة السر لازم تكون 6 حروف أو أرقام على الأقل','auth/invalid-email':'الإيميل مش مكتوب صح','auth/missing-password':'اكتب كلمة السر','auth/too-many-requests':'محاولات كتير، جرّب بعد شوية','auth/network-request-failed':'مشكلة في النت','auth/operation-not-allowed':'التسجيل بالإيميل مش مفعّل'})[c]||('حصلت مشكلة: '+(c||''))}
+function openAuth(){
+  if(document.getElementById('authOv'))return;
+  const d=document.createElement('div');d.id='authOv';d.style.cssText='position:fixed;inset:0;z-index:70;background:rgba(5,18,15,.88);display:flex;align-items:center;justify-content:center;padding:18px';
+  d.innerHTML='<div class="card" style="background:#0d2a25;border:1px solid var(--line);border-radius:22px;padding:24px 20px;max-width:380px;width:100%;text-align:center;line-height:1.9"><h3 style="margin:0 0 6px;color:var(--c1);font-size:20px">تسجيل الدخول</h3><div style="opacity:.8;font-size:13px;margin-bottom:12px">بالإيميل وكلمة سر. محادثاتك بتتحفظ على حسابك.</div><input id="aEm" type="email" dir="ltr" placeholder="الإيميل" autocomplete="email" style="width:100%;padding:11px;margin-bottom:8px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit"><input id="aPw" type="password" dir="ltr" placeholder="كلمة السر (6 على الأقل)" autocomplete="current-password" style="width:100%;padding:11px;margin-bottom:8px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit"><div id="aMsg" style="min-height:22px;color:#ffb4a8;font-size:13px"></div><button class="btn" id="aIn" style="width:100%;justify-content:center;margin-top:6px">دخول</button><button class="btn" id="aUp" style="width:100%;justify-content:center;margin-top:8px">إنشاء حساب جديد</button><button class="btn" id="aFg" style="width:100%;justify-content:center;margin-top:8px;opacity:.8">نسيت كلمة السر</button><button class="btn" id="aX" style="width:100%;justify-content:center;margin-top:8px;opacity:.7">إغلاق</button></div>';
+  document.body.appendChild(d);
+  const msg=t=>{$('aMsg').textContent=t},vals=()=>({e:$('aEm').value.trim(),p:$('aPw').value});
+  const bad=e=>e.toLowerCase()===ADMIN?(msg('الحساب ده خاص بالإدارة ويدخل بجوجل من المتصفح'),true):false;
+  $('aX').onclick=()=>d.remove();
+  $('aIn').onclick=async()=>{const{e,p}=vals();if(!e||!p)return msg('اكتب الإيميل وكلمة السر');if(bad(e))return;msg('...');try{await signInWithEmailAndPassword(auth,e,p);d.remove();toast('تم تسجيل الدخول')}catch(x){msg(authErr(x.code))}};
+  $('aUp').onclick=async()=>{const{e,p}=vals();if(!e||!p)return msg('اكتب الإيميل وكلمة السر');if(bad(e))return;msg('...');try{
+    const cr=EmailAuthProvider.credential(e,p);
+    if(auth.currentUser&&auth.currentUser.isAnonymous){await linkWithCredential(auth.currentUser,cr);user=auth.currentUser;await updateDoc(doc(db,'users',user.uid),{name:e.split('@')[0],email:e,isAnonymous:false}).catch(()=>{});ui()}
+    d.remove();toast('تم إنشاء الحساب وحفظ محادثاتك')}catch(x){msg(authErr(x.code))}};
+  $('aFg').onclick=async()=>{const{e}=vals();if(!e)return msg('اكتب الإيميل الأول');if(bad(e))return;try{await sendPasswordResetEmail(auth,e);msg('بعتنا رابط تغيير كلمة السر على الإيميل (شوف السبام كمان)')}catch(x){msg(authErr(x.code))}};
+}
+$('eBtn').onclick=openAuth;
 $('outBtn').onclick=async()=>{await beat(true);sid=null;user=null;await signOut(auth)};
 $('newBtn').onclick=()=>{if(busy)return;openChat(null);$('side').classList.remove('open')};
 $('burger').onclick=()=>{if(document.body.classList.contains('sidehidden'))document.body.classList.remove('sidehidden');else $('side').classList.toggle('open')};
@@ -355,7 +376,7 @@ async function openAdmin(){
 
 let adminShown=false;
 function adminUI(){
-  const isA=!!(user&&!user.isAnonymous&&user.email===ADMIN);
+  const isA=!!(user&&!user.isAnonymous&&user.email===ADMIN&&user.providerData.some(p=>p.providerId==='google.com'));
   let b=document.getElementById('adminBtn');
   if(!isA){if(b)b.remove();const o=document.getElementById('adminOv');if(o)o.remove();adminShown=false;return}
   if(!b){b=document.createElement('button');b.className='btn';b.id='adminBtn';b.textContent='📊 لوحة الإدارة';b.onclick=openAdmin;document.querySelector('.acct').insertBefore(b,$('outBtn'))}
@@ -413,14 +434,14 @@ $('ctLink').onclick=e=>{e.preventDefault();showInfo('تواصل معنا','<div>
 
 let guestSecs=+(localStorage.getItem('ay_g')||0);const LIMIT=120;
 function gate(){
-  const need=!!(user&&user.isAnonymous&&guestSecs>=LIMIT&&!/AyoubApp/.test(navigator.userAgent));
+  const need=!!(user&&user.isAnonymous&&guestSecs>=LIMIT);
   let g=document.getElementById('gate');
   if(!need){if(g)g.remove();return}
   if(g)return;
   g=document.createElement('div');g.className='gate';g.id='gate';
   g.innerHTML='<div class="card"><h3>سجّل دخولك للمتابعة</h3><p>خلصت فترة التجربة. سجّل دخول بجوجل علشان تكمل استخدام Ayoub Ai، ومحادثاتك هتتحفظ على حسابك.</p><button class="btn gbtn" id="gateBtn" style="display:flex"></button></div>';
   document.body.appendChild(g);
-  const gb=$('gateBtn');gb.innerHTML=$('gBtn').innerHTML.replace(' (اختياري)','').replace('(اختياري)','');gb.onclick=()=>$('gBtn').click();
+  const gb=$('gateBtn');gb.innerHTML=$('gBtn').innerHTML.replace(' (اختياري)','').replace('(اختياري)','');gb.onclick=()=>{if(IN_APP)openAuth();else $('gBtn').click()};if(!IN_APP){const e2=document.createElement('button');e2.className='btn';e2.style.marginTop='10px';e2.textContent='أو سجّل بالإيميل وكلمة سر';e2.onclick=openAuth;gb.parentNode.appendChild(e2)}else gb.innerHTML='تسجيل الدخول / إنشاء حساب';
 }
 setInterval(()=>{
   if(document.visibilityState!=='visible'||!user)return;
