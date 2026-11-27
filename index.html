@@ -156,7 +156,7 @@ aside.open{transform:none}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInAnonymously,GoogleAuthProvider,linkWithPopup,signInWithPopup,signInWithCredential,signOut,EmailAuthProvider,linkWithCredential,signInWithEmailAndPassword,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,doc,setDoc,updateDoc,addDoc,deleteDoc,collection,query,orderBy,limit,onSnapshot,getDocs,getDoc,serverTimestamp,increment,writeBatch} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {initializeFirestore,getFirestore,doc,setDoc,updateDoc,addDoc,deleteDoc,collection,query,orderBy,limit,onSnapshot,getDocs,getDoc,serverTimestamp,increment,writeBatch} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const ADMIN="ayophussam21@gmail.com";
 let GKEY='';
@@ -166,7 +166,7 @@ const SYSTEM='أنت "Ayoub Ai"، مساعد ذكاء اصطناعي. صانعك
 const CHIPS=['اشرحلي الذكاء الاصطناعي ببساطة','اديني خطة مذاكرة ذكية لأسبوع','ساعدني أكتب رسالة رسمية لشركة'];
 
 const app=initializeApp({apiKey:"AIzaSyBB6gTydP47VYblq908oT0VxBRTABX6938",authDomain:"ayoub-ai-chat.firebaseapp.com",projectId:"ayoub-ai-chat",storageBucket:"ayoub-ai-chat.firebasestorage.app",messagingSenderId:"194864494610",appId:"1:194864494610:web:bbca1365171b468a9100cb"});
-const auth=getAuth(app),db=getFirestore(app);
+const auth=getAuth(app),db=initializeFirestore(app,{experimentalAutoDetectLongPolling:true});
 const $=id=>document.getElementById(id);
 const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const toast=t=>{const e=$('toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',3500)};
@@ -198,13 +198,16 @@ function fmt(t){
   }).join('');
 }
 
+const BAD={};
 async function stream(history,onChunk){
   let last='';
   if(!GKEY){const s=await getDoc(doc(db,'config','ai'));GKEY=(s.data()||{}).k||''}
+  if(MODELS.every(m=>(BAD[m]||0)>Date.now()))for(const m of MODELS)BAD[m]=0;
   for(const model of MODELS){
+    if((BAD[model]||0)>Date.now())continue;
     try{
       const r=await fetch(BASE+model+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM}]},contents:history.map(m=>({role:m.role,parts:[{text:m.text}]}))})});
-      if(!r.ok||!r.body){last=String(r.status);if([429,503,404,500].includes(r.status))continue;throw new Error('HTTP '+r.status)}
+      if(!r.ok||!r.body){last=String(r.status);if([429,503,404,500].includes(r.status)){BAD[model]=Date.now()+180000;continue}throw new Error('HTTP '+r.status)}
       const rd=r.body.getReader(),dec=new TextDecoder();let buf='',got=false;
       for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop()||'';
         for(const l of lines){if(!l.startsWith('data:'))continue;try{const j=JSON.parse(l.slice(5));const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');if(t){got=true;onChunk(t)}}catch(e){}}}
@@ -218,22 +221,25 @@ async function send(text,voice){
   text=(text||'').trim();if(!text||busy||!user)return;
   busy=true;$('sendBtn').disabled=true;$('inp').value='';$('inp').style.height='auto';
   const cref=collection(db,'users',user.uid,'chats');
+  const pw=[];
   try{
     if(!chatId){
-      const d=await addDoc(cref,{title:text.slice(0,48),createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
-      chatId=d.id;openChat(chatId,true);
+      const cd=doc(cref);chatId=cd.id;
+      pw.push(setDoc(cd,{title:text.slice(0,48),createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+      openChat(chatId,true);
     }
     const mref=collection(db,'users',user.uid,'chats',chatId,'messages');
     const hist=msgs.filter(m=>m.text).map(m=>({role:m.role,text:m.text})).concat([{role:'user',text}]);
-    await addDoc(mref,{role:'user',text,ts:Date.now()});
+    pw.push(addDoc(mref,{role:'user',text,ts:Date.now()}));
     msgs.push({role:'user',text});msgs.push({role:'model',text:''});render();
     let out='';
-    try{await stream(hist,t=>{out+=t;msgs[msgs.length-1].text=out;render()})}
+    let rq=0;try{await stream(hist,t=>{out+=t;msgs[msgs.length-1].text=out;if(!rq)rq=requestAnimationFrame(()=>{rq=0;render()})})}
     catch(e){out=out||'⚠️ حصل ضغط على الخدمة دلوقتي. جرّب تاني بعد شوية.'}
     if(voice&&out&&!out.startsWith('⚠️'))speak(out);
     msgs[msgs.length-1].text=out;render();
-    await addDoc(mref,{role:'model',text:out,ts:Date.now()});
-    await updateDoc(doc(db,'users',user.uid,'chats',chatId),{updatedAt:serverTimestamp()});
+    pw.push(addDoc(mref,{role:'model',text:out,ts:Date.now()}));
+    pw.push(updateDoc(doc(db,'users',user.uid,'chats',chatId),{updatedAt:serverTimestamp()}));
+    await Promise.all(pw);
   }catch(e){toast('تعذر الحفظ: '+(e.code||e.message))}
   busy=false;$('sendBtn').disabled=false;
 }
@@ -314,6 +320,7 @@ onAuthStateChanged(auth,async u=>{
   const changed=!user||user.uid!==u.uid;
   if(sid)await beat(true);
   user=u;ui();
+  if(typeof ensureKey==='function')ensureKey().catch(()=>{});
   if(changed){sid=null;chatId=null;msgs=[];render();watchChats();await startSession()}
   else await updateDoc(doc(db,'users',u.uid),{name:u.displayName||'زائر',email:u.email||'',photo:u.photoURL||'',isAnonymous:u.isAnonymous}).catch(()=>{});
 });
@@ -329,6 +336,7 @@ $('gBtn').onclick=async()=>{
 };
 
 const IN_APP=/AyoubApp/.test(navigator.userAgent);
+if(IN_APP){const st=document.createElement('style');st.textContent='*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}';document.head.appendChild(st)}
 function authErr(c){return({'auth/email-already-in-use':'الإيميل ده مسجّل قبل كده، اضغط دخول','auth/invalid-credential':'الإيميل أو كلمة السر غلط','auth/wrong-password':'الإيميل أو كلمة السر غلط','auth/user-not-found':'الإيميل أو كلمة السر غلط','auth/weak-password':'كلمة السر لازم تكون 6 حروف أو أرقام على الأقل','auth/invalid-email':'الإيميل مش مكتوب صح','auth/missing-password':'اكتب كلمة السر','auth/too-many-requests':'محاولات كتير، جرّب بعد شوية','auth/network-request-failed':'مشكلة في النت','auth/operation-not-allowed':'التسجيل بالإيميل مش مفعّل'})[c]||('حصلت مشكلة: '+(c||''))}
 function openAuth(){
   if(document.getElementById('authOv'))return;
