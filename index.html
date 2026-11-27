@@ -103,6 +103,11 @@ aside.open{transform:none}
 .ib.rec{background:#b3402f;color:#fff;animation:pl 1s infinite}@keyframes pl{50%{opacity:.55}}
 .gen{max-width:100%;border-radius:14px;display:block;margin-top:8px;border:1px solid var(--line)}
 .dl{display:inline-block;margin-top:6px;font-size:13px;color:var(--c1)}
+.fl{margin-top:4px;font-size:12px}.fl a{color:var(--c1);text-decoration:none;margin:0 6px}.fl span{opacity:.5}
+.info{position:fixed;inset:0;background:rgba(5,18,15,.7);backdrop-filter:blur(6px);z-index:40;display:none;align-items:center;justify-content:center;padding:16px}.info.on{display:flex}
+.info .card{background:#0d2a25;border:1px solid var(--line);border-radius:20px;padding:22px;max-width:420px;width:100%;line-height:1.9}
+.info h3{margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;color:var(--c1)}
+.info .row{display:flex;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.info .row a{color:var(--c1)}
 </style>
 </head>
 <body>
@@ -122,9 +127,10 @@ aside.open{transform:none}
   <header><button class="btn burger" id="burger">☰</button><h2 id="title">محادثة جديدة</h2></header>
   <div class="msgs" id="msgs"><div class="wrap" id="wrap"></div></div>
   <div class="compose"><div class="box"><textarea id="inp" rows="1" placeholder="اكتب رسالتك..."></textarea><button class="ib" id="micBtn" aria-label="تحدث" title="تحدث">🎤</button><button class="ib" id="imgBtn" aria-label="إنشاء صورة" title="إنشاء صورة">🎨</button><button class="ib" id="spkBtn" aria-label="رد صوتي" title="رد صوتي">🔊</button><button class="send" id="sendBtn" aria-label="إرسال"><svg viewBox="0 0 24 24" fill="#07070f"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div></div>
-  <footer>تم الإنشاء بواسطة <b>/HUSSAM AYOUB</b></footer>
+  <footer>تم الإنشاء بواسطة <b>/HUSSAM AYOUB</b><div class="fl"><a href="#" id="devLink">معلومات المطور</a><span>·</span><a href="#" id="ctLink">تواصل معنا</a></div></footer>
 </main>
 </div>
+<div class="info" id="infoOv"><div class="card"><h3><span id="infoT"></span><button class="btn" id="infoX" style="width:34px;height:34px;padding:0">×</button></h3><div id="infoB"></div></div></div>
 <div class="toast" id="toast"></div>
 
 <script type="module">
@@ -393,6 +399,20 @@ $('micBtn').onclick=()=>{
   rec.onend=()=>{$('micBtn').classList.remove('rec');rec=null;const t=($('inp').value||'').trim();if(t)send(t,true)};
   try{rec.start()}catch(e){rec=null;$('micBtn').classList.remove('rec')}
 };
+
+const DEV={name:'HUSSAM AYOUB',role:'مطوّر ومؤسس Ayoub Ai',bio:''};
+const CONTACT={email:'',whatsapp:'+201032240733',instagram:'',linkedin:'',github:'https://github.com/Hussam213'};
+function showInfo(t,h){$('infoT').textContent=t;$('infoB').innerHTML=h;$('infoOv').classList.add('on')}
+$('infoX').onclick=()=>$('infoOv').classList.remove('on');
+$('infoOv').onclick=e=>{if(e.target.id==='infoOv')$('infoOv').classList.remove('on')};
+$('devLink').onclick=e=>{e.preventDefault();showInfo('معلومات المطور','<div><b>'+esc(DEV.name)+'</b></div><div>'+esc(DEV.role)+'</div>'+(DEV.bio?'<div class="row">'+esc(DEV.bio)+'</div>':'')+'<div class="row">Ayoub Ai من تطوير وتصميم HUSSAM AYOUB.</div>')};
+$('ctLink').onclick=e=>{e.preventDefault();const L=[];
+  if(CONTACT.email)L.push(['البريد الإلكتروني','mailto:'+CONTACT.email,CONTACT.email]);
+  if(CONTACT.whatsapp)L.push(['واتساب','https://wa.me/'+CONTACT.whatsapp.replace(/\D/g,''),CONTACT.whatsapp]);
+  if(CONTACT.instagram)L.push(['إنستجرام',CONTACT.instagram,CONTACT.instagram.replace('https://','')]);
+  if(CONTACT.linkedin)L.push(['لينكدإن',CONTACT.linkedin,CONTACT.linkedin.replace('https://','')]);
+  if(CONTACT.github)L.push(['جيت هاب',CONTACT.github,CONTACT.github.replace('https://','')]);
+  showInfo('تواصل معنا',L.map(x=>'<div class="row"><span>'+x[0]+':</span><a href="'+x[1]+'" target="_blank" rel="noopener">'+esc(x[2])+'</a></div>').join('')||'<div>بيانات التواصل هتضاف قريبًا.</div>')};
 render();
 </script>
 </body>
