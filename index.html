@@ -411,7 +411,7 @@ function gate(){
   g=document.createElement('div');g.className='gate';g.id='gate';
   g.innerHTML='<div class="card"><h3>سجّل دخولك للمتابعة</h3><p>خلصت فترة التجربة. سجّل دخول بجوجل علشان تكمل استخدام Ayoub Ai، ومحادثاتك هتتحفظ على حسابك.</p><button class="btn gbtn" id="gateBtn" style="display:flex"></button></div>';
   document.body.appendChild(g);
-  const gb=$('gateBtn');gb.innerHTML=$('gBtn').innerHTML;gb.onclick=()=>$('gBtn').click();
+  const gb=$('gateBtn');gb.innerHTML=$('gBtn').innerHTML.replace(' (اختياري)','').replace('(اختياري)','');gb.onclick=()=>$('gBtn').click();
 }
 setInterval(()=>{
   if(document.visibilityState!=='visible'||!user)return;
