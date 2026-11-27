@@ -235,15 +235,16 @@ async function send(text,voice){
       openChat(chatId,true);
     }
     const mref=collection(db,'users',user.uid,'chats',chatId,'messages');
-    const hist=msgs.filter(m=>m.text).map(m=>({role:m.role,text:m.text})).concat([{role:'user',text,img}]);
-    pw.push(addDoc(mref,{role:'user',text:shown,ts:Date.now()}));
-    msgs.push({role:'user',text:shown,thumb:img&&img.url});msgs.push({role:'model',text:''});render();
+    const hist=msgs.filter(m=>m.text).map(m=>({role:m.role,text:m.text+(m.note?' [وصف الصورة: '+m.note+']':'')})).concat([{role:'user',text,img}]);
+    const uref=doc(mref);pw.push(setDoc(uref,{role:'user',text:shown,ts:Date.now()}));
+    msgs.push({role:'user',text:shown,thumb:img&&img.url});const umsg=msgs[msgs.length-1];msgs.push({role:'model',text:''});render();
     let out='';
     let rq=0;try{await stream(hist,t=>{out+=t;msgs[msgs.length-1].text=out;if(!rq)rq=requestAnimationFrame(()=>{rq=0;render()})})}
     catch(e){out=out||'⚠️ حصل ضغط على الخدمة دلوقتي. جرّب تاني بعد شوية.'}
     if(voice&&out&&!out.startsWith('⚠️'))speak(out);
     msgs[msgs.length-1].text=out;render();
     pw.push(addDoc(mref,{role:'model',text:out,ts:Date.now()}));
+    if(img&&!out.startsWith('⚠️'))pw.push((async()=>{try{const r=await fetch(BASE+'gemini-3.5-flash-lite:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},body:JSON.stringify({contents:[{role:'user',parts:[{inline_data:{mime_type:img.mime,data:img.data}},{text:'وصّف الصورة دي بالتفصيل في 2 إلى 3 جمل بالعربي (الأشخاص، الأشياء، أي نص مكتوب بنصه، الألوان، السياق). بدون مقدمات.'}]}]})});if(!r.ok)return;const j=await r.json();const d=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim().slice(0,600);if(d){umsg.note=d;await updateDoc(uref,{note:d})}}catch(e){}})());
     pw.push(updateDoc(doc(db,'users',user.uid,'chats',chatId),{updatedAt:serverTimestamp()}));
     await Promise.all(pw);
   }catch(e){toast('تعذر الحفظ: '+(e.code||e.message))}
