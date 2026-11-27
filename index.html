@@ -437,7 +437,6 @@ function adminUI(){
   localStorage.setItem('ay_owner','1');
   if(!b){b=document.createElement('button');b.className='btn';b.id='adminBtn';b.textContent='📊 لوحة الإدارة';b.onclick=openAdmin;document.querySelector('.acct').insertBefore(b,$('outBtn'))}
   if(!document.getElementById('adminOv')){const d=document.createElement('div');d.innerHTML=`<div class="ov" id="adminOv"><div class="panel"><h3><span>📊 لوحة الإدارة</span><button class="btn" id="closeAdmin">إغلاق</button></h3><div id="adminBody">...</div></div></div>`;document.body.appendChild(d.firstChild);$('closeAdmin').onclick=()=>$('adminOv').classList.remove('on')}
-  if(!adminShown){adminShown=true;openAdmin()}
 }
 $('xBtn').onclick=()=>{if(innerWidth<=820)$('side').classList.remove('open');else document.body.classList.add('sidehidden')};
 
