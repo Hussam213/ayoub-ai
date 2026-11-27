@@ -108,6 +108,12 @@ aside.open{transform:none}
 .info .card{background:#0d2a25;border:1px solid var(--line);border-radius:20px;padding:22px;max-width:420px;width:100%;line-height:1.9}
 .info h3{margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;color:var(--c1)}
 .info .row{display:flex;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.info .row a{color:var(--c1)}
+.mic{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;color:var(--c1);background:radial-gradient(circle at 30% 25%,#1d4a41,#0d2a25);border:1.5px solid rgba(205,184,140,.55);box-shadow:0 0 0 4px rgba(205,184,140,.08),0 6px 18px rgba(0,0,0,.35);transition:.2s;position:relative}
+.mic:hover{color:#fff;border-color:var(--c1);box-shadow:0 0 0 5px rgba(205,184,140,.16),0 8px 22px rgba(0,0,0,.4);transform:translateY(-1px)}
+.mic.rec{background:radial-gradient(circle at 30% 25%,#d9533f,#a3321f);color:#fff;border-color:#ffb4a6;animation:ring 1.3s infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(217,83,63,.6)}100%{box-shadow:0 0 0 16px rgba(217,83,63,0)}}
+.spk{display:none;margin-top:8px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:rgba(239,230,207,.08);color:var(--c1);place-items:center;padding:0}
+.m.model.sel .spk{display:inline-grid}.m.model{cursor:pointer}.spk.on{background:var(--c1);color:#07070f}
 </style>
 </head>
 <body>
@@ -126,7 +132,7 @@ aside.open{transform:none}
 <main>
   <header><button class="btn burger" id="burger">☰</button><h2 id="title">محادثة جديدة</h2></header>
   <div class="msgs" id="msgs"><div class="wrap" id="wrap"></div></div>
-  <div class="compose"><div class="box"><textarea id="inp" rows="1" placeholder="اكتب رسالتك..."></textarea><button class="ib" id="micBtn" aria-label="تحدث" title="تحدث">🎤</button><button class="ib" id="imgBtn" aria-label="إنشاء صورة" title="إنشاء صورة">🎨</button><button class="ib" id="spkBtn" aria-label="رد صوتي" title="رد صوتي">🔊</button><button class="send" id="sendBtn" aria-label="إرسال"><svg viewBox="0 0 24 24" fill="#07070f"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div></div>
+  <div class="compose"><div class="box"><textarea id="inp" rows="1" placeholder="اكتب رسالتك..."></textarea><button class="mic" id="micBtn" aria-label="تحدث" title="تحدث"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor" fill-opacity=".18"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg></button><button class="send" id="sendBtn" aria-label="إرسال"><svg viewBox="0 0 24 24" fill="#07070f"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div></div>
   <footer>تم الإنشاء بواسطة <b>/HUSSAM AYOUB</b> · جميع الحقوق محفوظة<div class="fl"><a href="#" id="devLink">معلومات المطور</a><span>·</span><a href="#" id="ctLink">تواصل معنا</a></div></footer>
 </main>
 </div>
@@ -168,12 +174,10 @@ function render(){
     w.querySelectorAll('.chip').forEach(b=>b.onclick=()=>send(b.textContent));
     return;
   }
-  w.innerHTML=msgs.map(m=>'<div class="m '+m.role+'">'+(m.text?fmt(m.text):'<span class="typing"><i></i><i></i><i></i></span>')+'</div>').join('');
+  w.innerHTML=msgs.map((m,i)=>'<div class="m '+m.role+(m.role==='model'&&i===selIdx?' sel':'')+'" data-i="'+i+'">'+(m.text?fmt(m.text):'<span class="typing"><i></i><i></i><i></i></span>')+(m.role==='model'&&m.text?'<button class="spk" data-s="'+i+'" aria-label="استمع"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" fill-opacity=".25"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>':'')+'</div>').join('');
   const s=$('msgs');s.scrollTop=s.scrollHeight;
 }
 function fmt(t){
-  const im=t.match(/\[\[img:(https:[^\]]+)\]\]/);
-  if(im){const rest=t.replace(im[0],'').trim();return (rest?fmt(rest):'')+'<img class="gen" src="'+im[1].replace(/"/g,'%22')+'" alt=""><a class="dl" href="'+im[1].replace(/"/g,'%22')+'" target="_blank" rel="noopener">فتح الصورة</a>'}
   return t.split(/(```[\s\S]*?(?:```|$))/g).map(p=>{
     if(p.startsWith('```')){return '<pre><code>'+esc(p.replace(/^```[^\n]*\n?/,'').replace(/```$/,''))+'</code></pre>'}
     return esc(p).replace(/^\* /gm,'• ').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
@@ -206,18 +210,13 @@ async function send(text,voice){
       chatId=d.id;openChat(chatId,true);
     }
     const mref=collection(db,'users',user.uid,'chats',chatId,'messages');
-    const hist=msgs.filter(m=>m.text).map(m=>({role:m.role,text:m.text.replace(/\[\[img:[^\]]*\]\]/g,'[صورة]')})).concat([{role:'user',text}]);
+    const hist=msgs.filter(m=>m.text).map(m=>({role:m.role,text:m.text})).concat([{role:'user',text}]);
     await addDoc(mref,{role:'user',text,ts:Date.now()});
     msgs.push({role:'user',text});msgs.push({role:'model',text:''});render();
     let out='';
-    const wantImg=imgMode||IMGRX.test(text);
-    if(wantImg){
-      try{out='[[img:'+await makeImage(text)+']]'}catch(e){out='⚠️ خدمة إنشاء الصور المجانية مش متاحة دلوقتي. حاول بعد شوية.'}
-    }else{
-      try{await stream(hist,t=>{out+=t;msgs[msgs.length-1].text=out;render()})}
-      catch(e){out=out||'⚠️ حصل ضغط على الخدمة دلوقتي. جرّب تاني بعد شوية.'}
-    }
-    if(!wantImg&&(voice||spkOn)&&out&&!out.startsWith('⚠️'))speak(out);
+    try{await stream(hist,t=>{out+=t;msgs[msgs.length-1].text=out;render()})}
+    catch(e){out=out||'⚠️ حصل ضغط على الخدمة دلوقتي. جرّب تاني بعد شوية.'}
+    if(voice&&out&&!out.startsWith('⚠️'))speak(out);
     msgs[msgs.length-1].text=out;render();
     await addDoc(mref,{role:'model',text:out,ts:Date.now()});
     await updateDoc(doc(db,'users',user.uid,'chats',chatId),{updatedAt:serverTimestamp()});
@@ -351,20 +350,8 @@ function adminUI(){
 }
 $('xBtn').onclick=()=>{if(innerWidth<=820)$('side').classList.remove('open');else document.body.classList.add('sidehidden')};
 
-const IMGRX=/^\s*(ارسم|ارسملي|ارسم لي|صمم لي صورة|اعمل لي صورة|اعملي صورة|عايز صورة|عاوز صورة|انشئ صورة|أنشئ صورة|ولد صورة|draw |generate an? image|create an? image)/i;
-let imgMode=false,spkOn=false,curAudio=null;
+let selIdx=-1,curAudio=null;
 async function ensureKey(){if(!GKEY){const s=await getDoc(doc(db,'config','ai'));GKEY=(s.data()||{}).k||''}}
-async function makeImage(text){
-  await ensureKey();
-  let p=text;
-  try{
-    const r=await fetch(BASE+MODELS[1]+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},body:JSON.stringify({contents:[{role:'user',parts:[{text:'Turn this request into one concise, vivid English image-generation prompt. Output only the prompt, nothing else:\n'+text}]}]})});
-    if(r.ok){const j=await r.json();const t=(j.candidates?.[0]?.content?.parts||[]).map(x=>x.text||'').join('').trim();if(t)p=t}
-  }catch(e){}
-  const url='https://image.pollinations.ai/prompt/'+encodeURIComponent(p.slice(0,600))+'?width=768&height=768&nologo=true&seed='+Math.floor(Math.random()*1e6);
-  const r=await fetch(url);const bl=await r.blob();if(!r.ok||bl.size<60000)throw new Error('busy');
-  return url;
-}
 function clean(t){return t.replace(/```[\s\S]*?```/g,' ').replace(/[*#_`>•]/g,' ').replace(/\s+/g,' ').trim().slice(0,900)}
 function wav(b64){
   const bin=atob(b64),n=bin.length,buf=new ArrayBuffer(44+n),v=new DataView(buf);
@@ -385,8 +372,12 @@ async function speak(text){
     curAudio=new Audio(URL.createObjectURL(wav(d)));await curAudio.play();
   }catch(e){browserSpeak(t)}
 }
-$('imgBtn').onclick=()=>{imgMode=!imgMode;$('imgBtn').classList.toggle('on',imgMode);$('inp').placeholder=imgMode?'اوصف الصورة اللي عايزها...':'اكتب رسالتك...'};
-$('spkBtn').onclick=()=>{spkOn=!spkOn;$('spkBtn').classList.toggle('on',spkOn);if(!spkOn)stopSpeak();toast(spkOn?'الرد الصوتي شغال':'الرد الصوتي اتقفل')};
+$('wrap').addEventListener('click',e=>{
+  const sp=e.target.closest('.spk');
+  if(sp){e.stopPropagation();const i=+sp.dataset.s;const on=sp.classList.contains('on');stopSpeak();if(on){sp.classList.remove('on');return}document.querySelectorAll('.spk.on').forEach(x=>x.classList.remove('on'));sp.classList.add('on');speak(msgs[i].text).finally(()=>sp.classList.remove('on'));return}
+  const m=e.target.closest('.m.model');if(!m||getSelection().toString())return;
+  const i=+m.dataset.i;selIdx=selIdx===i?-1:i;document.querySelectorAll('.m.model').forEach(x=>x.classList.toggle('sel',+x.dataset.i===selIdx));
+});
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
 $('micBtn').onclick=()=>{
   if(!SR){toast('المتصفح ده مش بيدعم التحدث بالصوت. جرّب Chrome');return}
