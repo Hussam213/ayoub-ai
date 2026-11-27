@@ -114,6 +114,10 @@ aside.open{transform:none}
 @keyframes ring{0%{box-shadow:0 0 0 0 rgba(217,83,63,.6)}100%{box-shadow:0 0 0 16px rgba(217,83,63,0)}}
 .spk{display:none;margin-top:8px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:rgba(239,230,207,.08);color:var(--c1);place-items:center;padding:0}
 .m.model.sel .spk{display:grid}.m.model{cursor:pointer}.spk.on{background:var(--c1);color:#07070f}
+.gate{position:fixed;inset:0;z-index:60;background:rgba(5,18,15,.82);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:18px}
+.gate .card{background:#0d2a25;border:1px solid var(--line);border-radius:22px;padding:28px 22px;max-width:380px;width:100%;text-align:center;line-height:1.9}
+.gate h3{margin:0 0 8px;color:var(--c1);font-size:20px}.gate p{margin:0 0 18px;opacity:.85}
+.gate button{width:100%;justify-content:center}
 </style>
 </head>
 <body>
@@ -291,6 +295,7 @@ function ui(){
   $('gBtn').style.display=user&&!user.isAnonymous?'none':'flex';
   $('outBtn').style.display=user&&!user.isAnonymous?'block':'none';
   adminUI();
+  if(typeof gate==='function')gate();
 }
 
 onAuthStateChanged(auth,async u=>{
@@ -396,6 +401,23 @@ $('infoX').onclick=()=>$('infoOv').classList.remove('on');
 $('infoOv').onclick=e=>{if(e.target.id==='infoOv')$('infoOv').classList.remove('on')};
 $('devLink').onclick=e=>{e.preventDefault();showInfo('معلومات المطور','<div>اسم المطور: <b>/HUSSAM AYOUB</b></div>')};
 $('ctLink').onclick=e=>{e.preventDefault();showInfo('تواصل معنا','<div>للشكاوي واقتراح تحسينات تواصل معنا:</div><div class="row"><span>فون:</span><a href="tel:+201032240733" dir="ltr">01032240733</a></div><div class="row"><span>واتساب:</span><a href="https://wa.me/201032240733" target="_blank" rel="noopener" dir="ltr">01032240733</a></div>')};
+
+let guestSecs=+(localStorage.getItem('ay_g')||0);const LIMIT=120;
+function gate(){
+  const need=!!(user&&user.isAnonymous&&guestSecs>=LIMIT);
+  let g=document.getElementById('gate');
+  if(!need){if(g)g.remove();return}
+  if(g)return;
+  g=document.createElement('div');g.className='gate';g.id='gate';
+  g.innerHTML='<div class="card"><h3>سجّل دخولك للمتابعة</h3><p>خلصت فترة التجربة. سجّل دخول بجوجل علشان تكمل استخدام Ayoub Ai، ومحادثاتك هتتحفظ على حسابك.</p><button class="btn gbtn" id="gateBtn" style="display:flex"></button></div>';
+  document.body.appendChild(g);
+  const gb=$('gateBtn');gb.innerHTML=$('gBtn').innerHTML;gb.onclick=()=>$('gBtn').click();
+}
+setInterval(()=>{
+  if(document.visibilityState!=='visible'||!user)return;
+  if(user.isAnonymous){guestSecs++;if(guestSecs%5===0)localStorage.setItem('ay_g',guestSecs)}
+  gate();
+},1000);
 render();
 </script>
 </body>
