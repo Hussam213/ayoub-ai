@@ -385,7 +385,25 @@ $('inp').addEventListener('input',e=>{e.target.style.height='auto';e.target.styl
 const fd=ts=>ts?new Date(ts).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'}):'-';
 const fdur=s=>{s=Math.round(s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+'س '+m+'د':m?m+'د '+(s%60)+'ث':s+'ث'};
 let SESS={};
-async function openAdmin(){
+const WA_API='https://ayoub-ai-wa.vercel.app/api/stats';
+function renderWa(d){
+  const box=$('waBox');if(!box)return;
+  const td=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
+  const today=(d.days||[]).find(x=>x.day===td)||{messages:0,newUsers:0,activeUsers:0};
+  let h='<h3 style="margin:22px 0 10px;color:var(--c1)">💬 إحصائيات واتساب</h3><div class="stats"><div class="st"><b>'+d.totalUsers+'</b><span>مستخدمين واتساب</span></div><div class="st"><b>'+d.totalMessages+'</b><span>إجمالي الرسائل</span></div><div class="st"><b>'+today.messages+'</b><span>رسائل النهاردة</span></div><div class="st"><b>'+today.activeUsers+'</b><span>نشطين النهاردة</span></div><div class="st"><b>'+today.newUsers+'</b><span>جدد النهاردة</span></div></div>';
+  h+='<div class="tw" style="margin-bottom:12px"><table><tr><th>اليوم</th><th>الرسائل</th><th>مستخدمين جدد</th><th>نشطين</th></tr>'+(d.days||[]).slice(-14).reverse().map(x=>'<tr><td>'+esc(x.day)+'</td><td>'+x.messages+'</td><td>'+x.newUsers+'</td><td>'+x.activeUsers+'</td></tr>').join('')+'</table></div>';
+  h+='<div class="tw"><table><tr><th>الاسم (من واتساب)</th><th>الرقم/المعرّف</th><th>أول استخدام</th><th>آخر نشاط</th><th>عدد الرسائل</th></tr>'+(d.users||[]).map(u=>'<tr><td>'+esc(u.name||'-')+'</td><td dir="ltr">'+esc(u.masked||'')+'</td><td>'+fd(u.first)+'</td><td>'+fd(u.last)+'</td><td>'+u.count+'</td></tr>').join('')+'</table></div><p style="opacity:.7;font-size:12px;margin-top:8px">الأرقام مخفية جزئيًا ولا يتم عرض محتوى الرسائل.</p>';
+  box.innerHTML=h;
+}
+window.__renderWa=renderWa;
+async function addWa(){
+  let box=$('waBox');if(!box){box=document.createElement('div');box.id='waBox';$('adminBody').appendChild(box)}
+  box.innerHTML='<div style="opacity:.8;padding:10px">جارٍ تحميل إحصائيات واتساب...</div>';
+  try{const tok=await user.getIdToken();const r=await fetch(WA_API,{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw new Error(r.status);renderWa(await r.json())}
+  catch(e){box.innerHTML='<div style="opacity:.8;padding:10px">تعذر تحميل إحصائيات واتساب ('+esc(String(e.message||e))+')</div>'}
+}
+async function openAdmin(){await openAdmin0();addWa()}
+async function openAdmin0(){
   $('adminOv').classList.add('on');$('adminBody').textContent='جارٍ التحميل...';
   try{
     const raw=(await getDocs(collection(db,'users'))).docs.map(d=>({id:d.id,...d.data()})).filter(u=>u.email!==ADMIN&&(u.lastSeen||0)>=RESET);
