@@ -127,7 +127,7 @@ aside.open{transform:none}
   <header><button class="btn burger" id="burger">☰</button><h2 id="title">محادثة جديدة</h2></header>
   <div class="msgs" id="msgs"><div class="wrap" id="wrap"></div></div>
   <div class="compose"><div class="box"><textarea id="inp" rows="1" placeholder="اكتب رسالتك..."></textarea><button class="ib" id="micBtn" aria-label="تحدث" title="تحدث">🎤</button><button class="ib" id="imgBtn" aria-label="إنشاء صورة" title="إنشاء صورة">🎨</button><button class="ib" id="spkBtn" aria-label="رد صوتي" title="رد صوتي">🔊</button><button class="send" id="sendBtn" aria-label="إرسال"><svg viewBox="0 0 24 24" fill="#07070f"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div></div>
-  <footer>تم الإنشاء بواسطة <b>/HUSSAM AYOUB</b><div class="fl"><a href="#" id="devLink">معلومات المطور</a><span>·</span><a href="#" id="ctLink">تواصل معنا</a></div></footer>
+  <footer>تم الإنشاء بواسطة <b>/HUSSAM AYOUB</b> · جميع الحقوق محفوظة<div class="fl"><a href="#" id="devLink">معلومات المطور</a><span>·</span><a href="#" id="ctLink">تواصل معنا</a></div></footer>
 </main>
 </div>
 <div class="info" id="infoOv"><div class="card"><h3><span id="infoT"></span><button class="btn" id="infoX" style="width:34px;height:34px;padding:0">×</button></h3><div id="infoB"></div></div></div>
@@ -400,19 +400,11 @@ $('micBtn').onclick=()=>{
   try{rec.start()}catch(e){rec=null;$('micBtn').classList.remove('rec')}
 };
 
-const DEV={name:'HUSSAM AYOUB',role:'مطوّر ومؤسس Ayoub Ai',bio:''};
-const CONTACT={email:'',whatsapp:'+201032240733',instagram:'',linkedin:'',github:'https://github.com/Hussam213'};
 function showInfo(t,h){$('infoT').textContent=t;$('infoB').innerHTML=h;$('infoOv').classList.add('on')}
 $('infoX').onclick=()=>$('infoOv').classList.remove('on');
 $('infoOv').onclick=e=>{if(e.target.id==='infoOv')$('infoOv').classList.remove('on')};
-$('devLink').onclick=e=>{e.preventDefault();showInfo('معلومات المطور','<div><b>'+esc(DEV.name)+'</b></div><div>'+esc(DEV.role)+'</div>'+(DEV.bio?'<div class="row">'+esc(DEV.bio)+'</div>':'')+'<div class="row">Ayoub Ai من تطوير وتصميم HUSSAM AYOUB.</div>')};
-$('ctLink').onclick=e=>{e.preventDefault();const L=[];
-  if(CONTACT.email)L.push(['البريد الإلكتروني','mailto:'+CONTACT.email,CONTACT.email]);
-  if(CONTACT.whatsapp)L.push(['واتساب','https://wa.me/'+CONTACT.whatsapp.replace(/\D/g,''),CONTACT.whatsapp]);
-  if(CONTACT.instagram)L.push(['إنستجرام',CONTACT.instagram,CONTACT.instagram.replace('https://','')]);
-  if(CONTACT.linkedin)L.push(['لينكدإن',CONTACT.linkedin,CONTACT.linkedin.replace('https://','')]);
-  if(CONTACT.github)L.push(['جيت هاب',CONTACT.github,CONTACT.github.replace('https://','')]);
-  showInfo('تواصل معنا',L.map(x=>'<div class="row"><span>'+x[0]+':</span><a href="'+x[1]+'" target="_blank" rel="noopener">'+esc(x[2])+'</a></div>').join('')||'<div>بيانات التواصل هتضاف قريبًا.</div>')};
+$('devLink').onclick=e=>{e.preventDefault();showInfo('معلومات المطور','<div>اسم المطور: <b>/HUSSAM AYOUB</b></div>')};
+$('ctLink').onclick=e=>{e.preventDefault();showInfo('تواصل معنا','<div>للشكاوي واقتراح تحسينات تواصل معنا:</div><div class="row"><span>فون:</span><a href="tel:+201032240733" dir="ltr">01032240733</a></div><div class="row"><span>واتساب:</span><a href="https://wa.me/201032240733" target="_blank" rel="noopener" dir="ltr">01032240733</a></div>')};
 render();
 </script>
 </body>
