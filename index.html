@@ -175,7 +175,7 @@ function device(){
   const u=navigator.userAgent;
   const type=/iPad|Tablet|PlayBook|(Android(?!.*Mobile))/i.test(u)?'تابلت':/Mobi|iPhone|iPod|Android/i.test(u)?'موبايل':'كمبيوتر';
   const os=/Windows/.test(u)?'Windows':/Android/.test(u)?'Android':/iPhone|iPad|iPod/.test(u)?'iOS':/Mac OS/.test(u)?'macOS':/Linux/.test(u)?'Linux':'غير معروف';
-  const br=/Edg\//.test(u)?'Edge':/OPR\//.test(u)?'Opera':/Chrome\//.test(u)?'Chrome':/Safari\//.test(u)?'Safari':/Firefox\//.test(u)?'Firefox':'متصفح';
+  const br=/AyoubApp/.test(u)?'تطبيق Ayoub Ai':/Edg\//.test(u)?'Edge':/OPR\//.test(u)?'Opera':/Chrome\//.test(u)?'Chrome':/Safari\//.test(u)?'Safari':/Firefox\//.test(u)?'Firefox':'متصفح';
   return {type,os,browser:br};
 }
 
@@ -278,24 +278,32 @@ function watchChats(){
   },e=>toast('تعذر تحميل المحادثات'));
 }
 
+const RESET=1795801930000;
+const isOwnerDev=()=>localStorage.getItem('ay_owner')==='1';
 async function startSession(){
+  sid=null;
+  if(isOwnerDev()||(user&&user.email===ADMIN))return;
   const dv=device();const ref=doc(db,'users',user.uid);
-  const base={device:dv.type,os:dv.os,browser:dv.browser,isAnonymous:user.isAnonymous,name:user.displayName||'زائر',email:user.email||'',photo:user.photoURL||'',lastSeen:Date.now(),lastOpen:Date.now(),uid:user.uid};
+  const now=Date.now();
+  let sv=null;try{sv=JSON.parse(localStorage.getItem('ay_sess')||'null')}catch(e){}
+  const reuse=sv&&sv.uid===user.uid&&sv.id&&(now-(+localStorage.getItem('ay_last')||0))<1800000;
   try{
-    await setDoc(ref,base,{merge:true});
-    await setDoc(doc(db,'users',user.uid),{firstSeen:Date.now()},{merge:true}).catch(()=>{});
-    await updateDoc(ref,{visits:increment(1)});
-    sessStart=Date.now();lastBeat=sessStart;
-    const s=await addDoc(collection(db,'users',user.uid,'sessions'),{start:sessStart,end:sessStart,seconds:0,device:dv.type,os:dv.os,browser:dv.browser});
-    sid=s.id;
+    if(reuse){sid=sv.id;sessStart=sv.start;lastBeat=now;
+      await setDoc(ref,{lastSeen:now,device:dv.type,os:dv.os,browser:dv.browser,isAnonymous:user.isAnonymous,name:user.displayName||'زائر',email:user.email||'',uid:user.uid},{merge:true});
+      return}
+    await setDoc(ref,{device:dv.type,os:dv.os,browser:dv.browser,isAnonymous:user.isAnonymous,name:user.displayName||'زائر',email:user.email||'',photo:user.photoURL||'',lastSeen:now,lastOpen:now,uid:user.uid},{merge:true});
+    sessStart=now;lastBeat=now;
+    const r=await addDoc(collection(db,'users',user.uid,'sessions'),{start:sessStart,end:sessStart,seconds:0,device:dv.type,os:dv.os,browser:dv.browser});
+    sid=r.id;
+    localStorage.setItem('ay_sess',JSON.stringify({uid:user.uid,id:sid,start:sessStart}));localStorage.setItem('ay_last',String(now));
   }catch(e){console.warn(e)}
 }
 async function beat(final){
   if(!sid||!user)return;
-  const now=Date.now();const d=Math.round((now-lastBeat)/1000);lastBeat=now;
+  const now=Date.now();lastBeat=now;localStorage.setItem('ay_last',String(now));
   try{
     await updateDoc(doc(db,'users',user.uid,'sessions',sid),{end:now,seconds:Math.round((now-sessStart)/1000)});
-    await updateDoc(doc(db,'users',user.uid),{lastSeen:now,totalSeconds:increment(d),...(final?{lastClose:now}:{})});
+    await updateDoc(doc(db,'users',user.uid),{lastSeen:now});
   }catch(e){}
 }
 setInterval(()=>{if(document.visibilityState==='visible')beat(false);else lastBeat=Date.now()},20000);
@@ -354,7 +362,7 @@ function openAuth(){
   $('aFg').onclick=async()=>{const{e}=vals();if(!e)return msg('اكتب الإيميل الأول');if(bad(e))return;try{await sendPasswordResetEmail(auth,e);msg('بعتنا رابط تغيير كلمة السر على الإيميل (شوف السبام كمان)')}catch(x){msg(authErr(x.code))}};
 }
 $('eBtn').onclick=openAuth;
-$('outBtn').onclick=async()=>{await beat(true);sid=null;user=null;await signOut(auth)};
+$('outBtn').onclick=async()=>{await beat(true);sid=null;localStorage.removeItem('ay_sess');user=null;await signOut(auth)};
 $('newBtn').onclick=()=>{if(busy)return;openChat(null);$('side').classList.remove('open')};
 $('burger').onclick=()=>{if(document.body.classList.contains('sidehidden'))document.body.classList.remove('sidehidden');else $('side').classList.toggle('open')};
 $('sendBtn').onclick=()=>send($('inp').value);
@@ -363,21 +371,29 @@ $('inp').addEventListener('input',e=>{e.target.style.height='auto';e.target.styl
 
 const fd=ts=>ts?new Date(ts).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'}):'-';
 const fdur=s=>{s=Math.round(s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+'س '+m+'د':m?m+'د '+(s%60)+'ث':s+'ث'};
+let SESS={};
 async function openAdmin(){
   $('adminOv').classList.add('on');$('adminBody').textContent='جارٍ التحميل...';
   try{
-    const us=(await getDocs(collection(db,'users'))).docs.map(d=>({id:d.id,...d.data()}));
+    const raw=(await getDocs(collection(db,'users'))).docs.map(d=>({id:d.id,...d.data()})).filter(u=>u.email!==ADMIN&&(u.lastSeen||0)>=RESET);
+    const us=[];SESS={};
+    for(const u of raw){
+      const ss=(await getDocs(query(collection(db,'users',u.id,'sessions'),orderBy('start','desc'),limit(100)))).docs.map(d=>d.data()).filter(x=>x.start>=RESET);
+      if(!ss.length)continue;SESS[u.id]=ss;
+      u.visits=ss.length;u.totalSeconds=ss.reduce((a,x)=>a+(x.seconds||0),0);u.lastOpen=ss[0].start;u.lastSeen=Math.max(...ss.map(x=>x.end||0));us.push(u);
+    }
     us.sort((a,b)=>(b.lastSeen||0)-(a.lastSeen||0));
+    if(!us.length){$('adminBody').innerHTML='<div style="padding:24px;text-align:center;opacity:.8">لسه محدش دخل الموقع.</div>';return}
     const reg=us.filter(u=>!u.isAnonymous),cnt={};us.forEach(u=>cnt[u.device]=(cnt[u.device]||0)+1);
     const tot=us.reduce((a,u)=>a+(u.totalSeconds||0),0);
-    let h='<div class="stats"><div class="st"><b>'+us.length+'</b><span>إجمالي الزوار</span></div><div class="st"><b>'+reg.length+'</b><span>مسجلين بجوجل</span></div>'+
+    let h='<div class="stats"><div class="st"><b>'+us.length+'</b><span>إجمالي الزوار</span></div><div class="st"><b>'+reg.length+'</b><span>مسجّلين</span></div>'+
       Object.entries(cnt).map(([k,v])=>'<div class="st"><b>'+v+'</b><span>'+esc(k||'؟')+'</span></div>').join('')+'<div class="st"><b>'+fdur(tot)+'</b><span>إجمالي وقت الاستخدام</span></div></div>';
-    h+='<div class="tw"><table><tr><th>الاسم</th><th>الإيميل</th><th>النوع</th><th>الجهاز</th><th>الزيارات</th><th>إجمالي الوقت</th><th>آخر فتح</th><th>آخر خروج</th><th></th></tr>';
-    h+=us.map(u=>'<tr><td>'+esc(u.name||'زائر')+'</td><td>'+esc(u.email||'-')+'</td><td><span class="tag'+(u.isAnonymous?'':' g')+'">'+(u.isAnonymous?'زائر':'مسجّل')+'</span></td><td>'+esc((u.device||'')+' / '+(u.os||'')+' / '+(u.browser||''))+'</td><td>'+(u.visits||0)+'</td><td>'+fdur(u.totalSeconds)+'</td><td>'+fd(u.lastOpen)+'</td><td>'+fd(u.lastClose||u.lastSeen)+'</td><td><button class="btn" data-u="'+u.id+'" style="padding:4px 10px">الجلسات</button></td></tr>').join('')+'</table></div><div id="sess" style="margin-top:14px"></div>';
+    h+='<div class="tw"><table><tr><th>الاسم</th><th>الإيميل</th><th>النوع</th><th>الجهاز</th><th>الزيارات</th><th>إجمالي الوقت</th><th>آخر فتح</th><th>آخر نشاط</th><th></th></tr>';
+    h+=us.map(u=>'<tr><td>'+esc(u.name||'زائر')+'</td><td>'+esc(u.email||'-')+'</td><td><span class="tag'+(u.isAnonymous?'':' g')+'">'+(u.isAnonymous?'زائر':'مسجّل')+'</span></td><td>'+esc((u.device||'')+' / '+(u.os||'')+' / '+(u.browser||''))+'</td><td>'+(u.visits||0)+'</td><td>'+fdur(u.totalSeconds)+'</td><td>'+fd(u.lastOpen)+'</td><td>'+fd(u.lastSeen)+'</td><td><button class="btn" data-u="'+u.id+'" style="padding:4px 10px">الجلسات</button></td></tr>').join('')+'</table></div><div id="sess" style="margin-top:14px"></div>';
     $('adminBody').innerHTML=h;
-    $('adminBody').querySelectorAll('button[data-u]').forEach(b=>b.onclick=async()=>{
-      const ss=(await getDocs(query(collection(db,'users',b.dataset.u,'sessions'),orderBy('start','desc'),limit(30)))).docs.map(d=>d.data());
-      $('sess').innerHTML='<div class="tw"><table><tr><th>فتح</th><th>خروج / آخر نشاط</th><th>المدة</th><th>الجهاز</th></tr>'+ss.map(s=>'<tr><td>'+fd(s.start)+'</td><td>'+fd(s.end)+'</td><td>'+fdur(s.seconds)+'</td><td>'+esc((s.device||'')+' / '+(s.os||'')+' / '+(s.browser||''))+'</td></tr>').join('')+'</table></div>';
+    $('adminBody').querySelectorAll('button[data-u]').forEach(b=>b.onclick=()=>{
+      const ss=SESS[b.dataset.u]||[];
+      $('sess').innerHTML='<div class="tw"><table><tr><th>فتح</th><th>آخر نشاط</th><th>المدة</th><th>الجهاز</th></tr>'+ss.map(s=>'<tr><td>'+fd(s.start)+'</td><td>'+fd(s.end)+'</td><td>'+fdur(s.seconds)+'</td><td>'+esc((s.device||'')+' / '+(s.os||'')+' / '+(s.browser||''))+'</td></tr>').join('')+'</table></div>';
     });
   }catch(e){$('adminBody').textContent='غير مصرح أو حصل خطأ: '+(e.code||e.message)}
 };
@@ -387,6 +403,7 @@ function adminUI(){
   const isA=!!(user&&!user.isAnonymous&&user.email===ADMIN&&user.providerData.some(p=>p.providerId==='google.com'));
   let b=document.getElementById('adminBtn');
   if(!isA){if(b)b.remove();const o=document.getElementById('adminOv');if(o)o.remove();adminShown=false;return}
+  localStorage.setItem('ay_owner','1');
   if(!b){b=document.createElement('button');b.className='btn';b.id='adminBtn';b.textContent='📊 لوحة الإدارة';b.onclick=openAdmin;document.querySelector('.acct').insertBefore(b,$('outBtn'))}
   if(!document.getElementById('adminOv')){const d=document.createElement('div');d.innerHTML=`<div class="ov" id="adminOv"><div class="panel"><h3><span>📊 لوحة الإدارة</span><button class="btn" id="closeAdmin">إغلاق</button></h3><div id="adminBody">...</div></div></div>`;document.body.appendChild(d.firstChild);$('closeAdmin').onclick=()=>$('adminOv').classList.remove('on')}
   if(!adminShown){adminShown=true;openAdmin()}
@@ -437,7 +454,8 @@ $('micBtn').onclick=()=>{
 function showInfo(t,h){$('infoT').textContent=t;$('infoB').innerHTML=h;$('infoOv').classList.add('on')}
 $('infoX').onclick=()=>$('infoOv').classList.remove('on');
 $('infoOv').onclick=e=>{if(e.target.id==='infoOv')$('infoOv').classList.remove('on')};
-$('devLink').onclick=e=>{e.preventDefault();showInfo('معلومات المطور','<div>اسم المطور: <b>/HUSSAM AYOUB</b></div>')};
+let dTaps=[];
+$('devLink').onclick=e=>{e.preventDefault();const n=Date.now();dTaps=dTaps.filter(t=>n-t<4000);dTaps.push(n);if(dTaps.length>=5){dTaps=[];const on=!isOwnerDev();localStorage.setItem('ay_owner',on?'1':'0');if(on){sid=null;localStorage.removeItem('ay_sess')}toast(on?'وضع المالك شغّال: الجهاز ده مش هيتسجّل':'وضع المالك اتقفل');return}showInfo('معلومات المطور','<div>اسم المطور: <b>/HUSSAM AYOUB</b></div>')};
 $('ctLink').onclick=e=>{e.preventDefault();showInfo('تواصل معنا','<div>للشكاوي واقتراح تحسينات تواصل معنا:</div><div class="row"><span>فون:</span><a href="tel:+201032240733" dir="ltr">01032240733</a></div><div class="row"><span>واتساب:</span><a href="https://wa.me/201032240733" target="_blank" rel="noopener" dir="ltr">01032240733</a></div>')};
 
 let guestSecs=+(localStorage.getItem('ay_g')||0);const LIMIT=120;
