@@ -413,7 +413,7 @@ $('ctLink').onclick=e=>{e.preventDefault();showInfo('تواصل معنا','<div>
 
 let guestSecs=+(localStorage.getItem('ay_g')||0);const LIMIT=120;
 function gate(){
-  const need=!!(user&&user.isAnonymous&&guestSecs>=LIMIT);
+  const need=!!(user&&user.isAnonymous&&guestSecs>=LIMIT&&!/AyoubApp/.test(navigator.userAgent));
   let g=document.getElementById('gate');
   if(!need){if(g)g.remove();return}
   if(g)return;
@@ -430,7 +430,7 @@ setInterval(()=>{
 
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 let dip=null;
-const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone||/AyoubApp/.test(navigator.userAgent);
 function instBar(html,go){
   if(standalone||localStorage.getItem('ay_inst')||document.getElementById('inst'))return;
   const d=document.createElement('div');d.className='inst';d.id='inst';
