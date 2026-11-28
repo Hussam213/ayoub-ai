@@ -279,6 +279,9 @@ async function stream(history,onChunk){
 const IMG_API='https://ayoub-ai-wa.vercel.app/api/image';
 const IMG_RX=[/^\s*\/(?:image|img|imagine|draw)\s+([\s\S]+)$/i,/^\s*(?:ارسم|ارسمي|ارسملي|ارسم لي|صمم|صممي|صممللي|صمم لي|ولد|ولّد|ولدلي|ولّدلي)\s+([\s\S]+)$/i,/^\s*(?:اعمل|اعملي|اعمللي|اعمل لي|عايز|عاوز|عايزة|عاوزة|اصنع|أنشئ|انشئ|اطلب|هات)\s+(?:لي\s+|لى\s+)?(?:صورة|صوره|لوجو|شعار|رسمة|رسمه)\s+([\s\S]+)$/i,/^\s*(?:generate|create|make|draw)\s+(?:me\s+)?(?:an?\s+)?(?:image|picture|photo|drawing)\s+(?:of\s+)?([\s\S]+)$/i];
 function imgIntent(t){t=String(t||'').trim();if(!t||t.length>1500)return null;for(const r of IMG_RX){const m=r.exec(t);if(m&&m[1].trim().length>=2)return m[1].trim().slice(0,600)}return null}
+const EDIT_RX=/^\s*(?:\/edit\s+|(?:عدل|عدّل|عدلي|غير|غيّر|غيري|شيل|امسح|ضيف|ضيفي|حط|خلي|خلّي|حوّل|حول|لوّن|لون|حسّن|حسن|edit|change|remove|add|make|turn|replace)(?![\u0600-\u06FFa-z]))/i;
+function editIntentW(t){t=String(t||'').trim();return t&&t.length<=800&&EDIT_RX.test(t)?t.replace(/^\/edit\s+/i,'').slice(0,600):null}
+function shrinkImg(url){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.88))};im.onerror=()=>rej(new Error('img'));im.src=url})}
 async function send(text,voice){
   text=(text||'').trim();if((!text&&!pend)||busy||!user)return;
   const img=pend;pend=null;$('prev').hidden=true;$('prev').innerHTML='';
@@ -297,6 +300,16 @@ async function send(text,voice){
     const hist=msgs.filter(m=>m.text).map(m=>({role:m.role,text:m.text+(m.note?' [وصف الصورة: '+m.note+']':'')})).concat([{role:'user',text,img}]);
     const uref=doc(mref);pw.push(setDoc(uref,{role:'user',text:shown,ts:Date.now()}));
     msgs.push({role:'user',text:shown,thumb:img&&img.url});const umsg=msgs[msgs.length-1];msgs.push({role:'model',text:''});render();
+    const ep=img&&editIntentW(text);
+    if(ep){
+      let o,thumb;
+      try{const tok=await user.getIdToken();const sm=await shrinkImg(img.url);const r=await fetch(IMG_API,{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({prompt:ep,photo:sm})});const j=await r.json();if(j.image){thumb='data:image/jpeg;base64,'+j.image;o='🎨 تم التعديل'}else o=j.msg||'⚠️ حصل خطأ في تعديل الصورة. جرّب تاني بعد شوية.'}
+      catch(e){o='⚠️ حصل خطأ في تعديل الصورة. جرّب تاني بعد شوية.'}
+      const lm=msgs[msgs.length-1];lm.text=o;if(thumb){lm.thumb=thumb;lm.big=1}render();
+      pw.push(addDoc(mref,{role:'model',text:thumb?'🎨 [صورة اتعدلت: '+ep+']':o,ts:Date.now()}));
+      pw.push(updateDoc(doc(db,'users',user.uid,'chats',chatId),{updatedAt:serverTimestamp()}));
+      await Promise.all(pw);busy=false;$('sendBtn').disabled=false;return;
+    }
     const ip=!img&&imgIntent(text);
     if(ip){
       let o,thumb;
