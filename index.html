@@ -355,21 +355,49 @@ onAuthStateChanged(auth,async u=>{
   if(sid)await beat(true);
   user=u;ui();
   if(!u.isAnonymous){const w=document.getElementById('invWel');if(w)w.remove()}
-  if(u.isAnonymous&&!window.__invAuto){let rc='';try{rc=(new URLSearchParams(location.search).get('ref')||'').trim()}catch(e){}if(rc){refFromUrl();window.__invAuto=1;welcomeInvite(rc);googleSignIn()}}
+  if(u.isAnonymous&&!window.__invAuto){let rc='';try{rc=(new URLSearchParams(location.search).get('ref')||'').trim()}catch(e){}if(rc){refFromUrl();window.__invAuto=1;welcomeInvite(rc)}}
   if(typeof ensureKey==='function')ensureKey().catch(()=>{});
   initInvite().catch(()=>{});
-  if(changed){sid=null;chatId=null;msgs=[];render();watchChats();await startSession();initInvite().catch(()=>{})}
+  if(changed){sid=null;chatId=null;msgs=[];render();watchChats();await startSession()}
   else await updateDoc(doc(db,'users',u.uid),{name:u.displayName||'زائر',email:u.email||'',photo:u.photoURL||'',isAnonymous:u.isAnonymous}).catch(()=>{});
 });
 
+function afterSignIn(u){
+  if(!u)return;
+  const changed=!user||user.uid!==u.uid;
+  user=u;
+  const w=document.getElementById('invWel');if(w)w.remove();
+  ui();
+  if(changed){sid=null;chatId=null;msgs=[];render();watchChats();startSession()}
+  initInvite().catch(()=>{});
+}
 async function googleSignIn(){
   const p=new GoogleAuthProvider();
   try{
     if(auth.currentUser&&auth.currentUser.isAnonymous){
-      try{await linkWithPopup(auth.currentUser,p);user=auth.currentUser;ui();await updateDoc(doc(db,'users',user.uid),{name:user.displayName||'',email:user.email||'',photo:user.photoURL||'',isAnonymous:false});toast('تم تسجيل الدخول وحفظ محادثاتك');initInvite().catch(()=>{})}
-      catch(e){if(e.code==='auth/credential-already-in-use'){await signInWithCredential(auth,GoogleAuthProvider.credentialFromError(e))}else throw e}
-    }else await signInWithPopup(auth,p);
-  }catch(e){if(e.code==='auth/popup-blocked')toast('المتصفح منع نافذة الدخول، اضغط زرار جوجل بنفسك');else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast('تعذر الدخول بجوجل: '+(e.code||''))}
+      try{
+        await linkWithPopup(auth.currentUser,p);
+        afterSignIn(auth.currentUser);
+        updateDoc(doc(db,'users',auth.currentUser.uid),{name:auth.currentUser.displayName||'',email:auth.currentUser.email||'',photo:auth.currentUser.photoURL||'',isAnonymous:false}).catch(()=>{});
+        toast('تم تسجيل الدخول وحفظ محادثاتك');
+      }catch(e){
+        if(e.code==='auth/credential-already-in-use'){
+          const cr=GoogleAuthProvider.credentialFromError(e);
+          if(!cr)throw e;
+          const r=await signInWithCredential(auth,cr);
+          afterSignIn(r.user);
+        }else throw e;
+      }
+    }else{
+      const r=await signInWithPopup(auth,p);
+      afterSignIn(r.user);
+    }
+    return true;
+  }catch(e){
+    if(e.code==='auth/popup-blocked')toast('المتصفح منع نافذة الدخول، اضغط زرار جوجل بنفسك');
+    else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast('تعذر الدخول بجوجل: '+(e.code||''));
+    return false;
+  }
 }
 $('gBtn').onclick=googleSignIn;
 
@@ -387,7 +415,7 @@ function openAuth(){
   $('aIn').onclick=async()=>{const{e,p}=vals();if(!e||!p)return msg('اكتب الإيميل وكلمة السر');if(bad(e))return;msg('...');try{await signInWithEmailAndPassword(auth,e,p);d.remove();toast('تم تسجيل الدخول')}catch(x){msg(authErr(x.code))}};
   $('aUp').onclick=async()=>{const{e,p}=vals();if(!e||!p)return msg('اكتب الإيميل وكلمة السر');if(bad(e))return;msg('...');try{
     const cr=EmailAuthProvider.credential(e,p);
-    if(auth.currentUser&&auth.currentUser.isAnonymous){await linkWithCredential(auth.currentUser,cr);user=auth.currentUser;await updateDoc(doc(db,'users',user.uid),{name:e.split('@')[0],email:e,isAnonymous:false}).catch(()=>{});ui()}
+    if(auth.currentUser&&auth.currentUser.isAnonymous){await linkWithCredential(auth.currentUser,cr);await updateDoc(doc(db,'users',auth.currentUser.uid),{name:e.split('@')[0],email:e,isAnonymous:false}).catch(()=>{});afterSignIn(auth.currentUser)}
     d.remove();toast('تم إنشاء الحساب وحفظ محادثاتك');initInvite().catch(()=>{})}catch(x){msg(authErr(x.code))}};
   $('aFg').onclick=async()=>{const{e}=vals();if(!e)return msg('اكتب الإيميل الأول');if(bad(e))return;try{await sendPasswordResetEmail(auth,e);msg('بعتنا رابط تغيير كلمة السر على الإيميل (شوف السبام كمان)')}catch(x){msg(authErr(x.code))}};
 }
@@ -523,9 +551,16 @@ async function welcomeInvite(code){
   if(document.getElementById('invWel'))return;
   if(!document.getElementById('invWelSt')){const st=document.createElement('style');st.id='invWelSt';st.textContent='.invwel{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;background:rgba(5,18,14,.86);backdrop-filter:blur(8px);padding:16px}.invwelc{background:#10291f;border:1px solid rgba(216,184,106,.4);border-radius:20px;padding:30px 22px;text-align:center;max-width:360px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5)}.invwelc .t{font-size:22px;font-weight:800;color:#e7d59a;margin-bottom:10px}.invwelc .s{color:#cfe0d6;font-size:15px;margin-bottom:20px}.invwelc .gogo{display:inline-block;background:linear-gradient(135deg,#d8b86a,#b98f3e);color:#1c2a22;font-weight:700;border:0;border-radius:12px;padding:12px 26px;font-size:15px;cursor:pointer}.invwelc .skip{display:block;margin:14px auto 0;background:none;border:0;color:#8fa79c;font-size:13px;cursor:pointer;text-decoration:underline}';document.head.appendChild(st)}
   const o=document.createElement('div');o.id='invWel';o.className='invwel';
-  o.innerHTML='<div class="invwelc"><div class="t">مرحبا بك في AYOUB Ai</div><div class="s" id="invWelBy">لقد دعاك صديقك</div><button class="gogo" id="invWelGo">التسجيل بحساب جوجل</button><button class="skip" id="invWelSkip">الدخول كزائر</button></div>';
+  o.innerHTML='<div class="invwelc"><div class="t">مرحبا بك في AYOUB Ai</div><div class="s" id="invWelBy">لقد دعاك صديقك</div><button class="gogo" id="invWelGo">التسجيل بحساب جوجل</button><div class="s" id="invWelMsg" style="display:none;font-size:13px;margin-top:10px;color:#ffb4a8"></div><button class="skip" id="invWelSkip">الدخول كزائر</button></div>';
   document.body.appendChild(o);
-  $('invWelGo').onclick=()=>googleSignIn();
+  $('invWelGo').onclick=async()=>{
+    const b=$('invWelGo'),m=$('invWelMsg');
+    if(!b||b.disabled)return;
+    b.disabled=true;b.textContent='جاري التسجيل...';
+    if(m)m.style.display='none';
+    const ok=await googleSignIn();
+    if(!ok){b.disabled=false;b.textContent='التسجيل بحساب جوجل';if(m){m.style.display='block';m.textContent='التسجيل ما كملش. لو المتصفح مانع نافذة جوجل، افتح اللينك في كروم أو جرّب تاني.'}}
+  };
   $('invWelSkip').onclick=()=>o.remove();
   try{
     const cs=await getDoc(doc(db,'codes',code));const d=cs.data()||{};const nm=String(d.ownerName||'').trim();
@@ -545,6 +580,8 @@ function invUI(){
   b.style.display=on?'flex':'none';
   if(!on)return;
   b.innerHTML=inv.vip?'👑 الدعوات <span class="vip">VIP</span>':'🎁 الدعوات'+(inv.loaded?' <span class="cnt">'+inv.n+'/'+INV_MAX+'</span>':'');
+  const who=$('who');
+  if(who&&user&&!user.isAnonymous&&!!who.querySelector('.vip')!==!!inv.vip)ui();
 }
 async function ensureCode(){
   const uref=doc(db,'users',user.uid);
@@ -599,8 +636,12 @@ async function redeem(){
       toast('تم تسجيلك بدعوة من صاحبك ✅');
       return;
     }catch(e){
-      console.warn('redeem try '+(attempt+1),(e&&e.code)||e);
-      await invSleep(700*(attempt+1));
+      const c=(e&&(e.code||e.message))||'';
+      console.warn('redeem try '+(attempt+1),c);
+      // أخطاء مش هتتحل بإعادة المحاولة: كودي أنا، الكود مش موجود، الدعوات خلصت
+      if(c==='own-code'||c==='invite-code-not-found'||c==='invites-full'){try{localStorage.removeItem('ay_ref')}catch(x){}return}
+      if(c==='permission-denied')return;
+      await invSleep(500*(attempt+1));
     }
   }
   console.warn('redeem: failed, will retry on next load');
@@ -612,7 +653,7 @@ function watchInvite(){
     const d=s.data()||{};
     if(d.invBy)inv.invBy=d.invBy;
     inv.vip=d.vip===true||user.email===ADMIN;
-    watchCode();grantVip();invUI();
+    watchCode();grantVip();invCacheSave();invUI();
   },()=>{});
   watchCode();
 }
@@ -624,7 +665,7 @@ function watchCode(){
   offInvCode=onSnapshot(query(collection(db,'codes'),where('owner','==',user.uid)),s=>{
     let total=0;
     s.docs.forEach(d=>{const v=d.data()||{};total+=(+v.n||0)});
-    inv.n=total;inv.loaded=true;grantVip();invUI();
+    inv.n=total;inv.loaded=true;grantVip();invCacheSave();invUI();
   },e=>console.warn('codes',e));
 }
 async function grantVip(){
@@ -632,22 +673,39 @@ async function grantVip(){
   vipTrying=true;
   try{await updateDoc(doc(db,'users',user.uid),{vip:true,vipAt:Date.now()})}catch(e){console.warn('vip',e)}finally{vipTrying=false}
 }
+function invCacheSave(){try{localStorage.setItem('ay_inv',JSON.stringify({uid:user.uid,code:inv.code,n:inv.n,vip:inv.vip,loaded:inv.loaded}))}catch(e){}}
+function invCacheLoad(){
+  try{const c=JSON.parse(localStorage.getItem('ay_inv')||'null');if(c&&c.uid===user.uid){inv.code=c.code||'';inv.n=+c.n||0;inv.vip=c.vip===true;inv.loaded=c.loaded===true;return true}}catch(e){}
+  return false;
+}
 async function initInvite(){
   if(!user||user.isAnonymous){
     inv={code:'',n:0,vip:false,invBy:'',loaded:false};codeWatched='';
+    try{localStorage.removeItem('ay_inv')}catch(e){}
     if(offInvUser){try{offInvUser()}catch(e){}offInvUser=null}
     if(offInvCode){try{offInvCode()}catch(e){}offInvCode=null}
     invUI();return;
   }
   refFromUrl();
-  try{
-    const d=(await getDoc(doc(db,'users',user.uid))).data()||{};
-    inv.invBy=d.invBy||'';inv.vip=d.vip===true||user.email===ADMIN;
-    inv.code=await ensureCode();
-    if(!inv.invBy)await redeem();
-    watchInvite();
-  }catch(e){console.warn('invite',e)}
+  invCacheLoad();
+  if(user.email===ADMIN)inv.vip=true;
+  // الزرار والشارة يظهروا فورًا (من الكاش لو موجود) من غير استنى أي قراءة
   invUI();
+  watchInvite();
+  // والباقي في الخلفية: مستند المستخدم، تجهيز الكود، تسجيل الدعوة
+  (async()=>{
+    try{
+      const d=(await getDoc(doc(db,'users',user.uid))).data()||{};
+      inv.invBy=d.invBy||'';
+      if(d.vip===true||user.email===ADMIN)inv.vip=true;
+      invUI();
+    }catch(e){}
+    try{
+      const code=await ensureCode();
+      if(code){inv.code=code;invCacheSave();invUI();if(inv.n>=VIP_AT)grantVip()}
+    }catch(e){console.warn('invite code',e)}
+    try{await redeem()}catch(e){console.warn('invite redeem',e)}
+  })();
 }
 function openInvites(){
   if(!user||user.isAnonymous){toast('سجل دخول بجوجل الأول');return}
