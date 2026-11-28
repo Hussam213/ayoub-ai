@@ -112,7 +112,8 @@ aside.open{transform:none}
 .dl{display:inline-block;margin-top:6px;font-size:13px;color:var(--c1)}
 .fl{margin-top:4px;font-size:12px}.fl a{color:var(--c1);text-decoration:none;margin:0 6px}.fl span{opacity:.5}
 .info{position:fixed;inset:0;background:rgba(5,18,15,.7);backdrop-filter:blur(6px);z-index:40;display:none;align-items:center;justify-content:center;padding:16px}.info.on{display:flex}
-.info .card{background:#0d2a25;border:1px solid var(--line);border-radius:20px;padding:22px;max-width:420px;width:100%;line-height:1.9}
+.info .card{background:#0d2a25;border:1px solid var(--line);border-radius:20px;padding:22px;max-width:420px;width:100%;line-height:1.9;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media(max-width:480px){.info{padding:10px}.info .card{padding:16px;max-height:calc(100dvh - 20px)}}
 .info h3{margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;color:var(--c1)}
 .info .row{display:flex;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.info .row a{color:var(--c1)}
 .mic{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;color:var(--c1);background:radial-gradient(circle at 30% 25%,#1d4a41,#0d2a25);border:1.5px solid rgba(205,184,140,.55);box-shadow:0 0 0 4px rgba(205,184,140,.08),0 6px 18px rgba(0,0,0,.35);transition:.2s;position:relative}
@@ -165,7 +166,7 @@ body.isvip #who b{background:linear-gradient(110deg,var(--c1) 25%,#fff 45%,var(-
 .fd{display:inline-block;margin-top:5px;padding:2px 10px;border-radius:99px;font-size:11.5px;font-weight:800;color:#3a2b05;background:linear-gradient(110deg,#d8b86a 25%,#fff6cf 45%,#d8b86a 65%);background-size:200% 100%;animation:shine 2.4s linear infinite}
 .fd[hidden]{display:none}
 .pk h4{font-size:14px;margin:16px 0 8px;color:var(--c1)}
-.pk .row{display:flex;gap:8px;flex-wrap:wrap}
+.pk .rw{display:flex;gap:8px;flex-wrap:wrap}
 .pk .sw{flex:1 1 44%;border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;font-size:12.5px;font-weight:700;background:var(--card)}
 .pk .sw i{display:block;height:26px;border-radius:9px;margin-bottom:6px}
 .pk .sw.on{border-color:var(--c1);box-shadow:0 0 14px rgba(255,255,255,.18)}
@@ -803,8 +804,8 @@ function openPerks(){
   if(!user||user.isAnonymous){toast('سجل دخول بجوجل الأول');return}
   const vip=inv.vip===true,ct=curTheme(),cp=curPersona();
   let h='<div class="pk"><div class="invnote">'+(vip?'👑 أنت VIP! اختار شكل الموقع وأسلوب المساعد. الثيم بيتعرض لك معاينة الأول وبعدين تأكد.':'🔒 المميزات دي لأصحاب VIP (ادعُ '+VIP_AT+' من أصحابك). تقدر تجرّب معاينة الثيمات حتى قبل ما تبقى VIP.')+'</div>';
-  h+='<h4>🎨 الثيمات</h4><div class="row">'+Object.keys(THEMES).map(k=>'<button class="sw'+(k===ct?' on':'')+((!vip&&k!=='green')?' lock':'')+'" data-th="'+k+'"><i style="background:'+THEMES[k].c+'"></i>'+THEMES[k].n+(k===ct?' ✓':'')+'</button>').join('')+'</div>';
-  h+='<h4>🧠 شخصية المساعد</h4><div class="row">'+'<button class="ps'+(!cp?' on':'')+'" data-ps="">💬 عادي<small>الأسلوب الافتراضي</small></button>'+Object.keys(PERSONAS).map(k=>'<button class="ps'+(k===cp?' on':'')+(vip?'':' lock')+'" data-ps="'+k+'">'+(vip?'':'🔒 ')+PERSONAS[k].n+(k===cp?' ✓':'')+'<small>'+PERSONAS[k].d+'</small></button>').join('')+'</div>';
+  h+='<h4>🎨 الثيمات</h4><div class="rw">'+Object.keys(THEMES).map(k=>'<button class="sw'+(k===ct?' on':'')+((!vip&&k!=='green')?' lock':'')+'" data-th="'+k+'"><i style="background:'+THEMES[k].c+'"></i>'+THEMES[k].n+(k===ct?' ✓':'')+'</button>').join('')+'</div>';
+  h+='<h4>🧠 شخصية المساعد</h4><div class="rw">'+'<button class="ps'+(!cp?' on':'')+'" data-ps="">💬 عادي<small>الأسلوب الافتراضي</small></button>'+Object.keys(PERSONAS).map(k=>'<button class="ps'+(k===cp?' on':'')+(vip?'':' lock')+'" data-ps="'+k+'">'+(vip?'':'🔒 ')+PERSONAS[k].n+(k===cp?' ✓':'')+'<small>'+PERSONAS[k].d+'</small></button>').join('')+'</div>';
   h+='<h4>🏅 شارة عضو مؤسس</h4><div class="invnote">'+(founder.n?'أنت <b>عضو مؤسس #'+founder.n+'</b> وشارتك معاك للأبد.':'أول <b>100</b> شخص يبقوا VIP ياخدوا شارة "عضو مؤسس" للأبد.'+(vip?' (بتتسجل لك تلقائي)':''))+'</div></div>';
   if(!vip)h=h.replace(/<\/div>$/,'<button class="btn" id="pkInv" style="width:100%;margin-top:14px;justify-content:center;display:flex">🎁 ادعُ '+Math.max(0,VIP_AT-inv.n)+' أصحاب وافتح كل المميزات</button></div>');
   showInfo('✨ مميزات VIP',h);
