@@ -345,7 +345,7 @@ const RESET=1795802060000;
 const isOwnerDev=()=>localStorage.getItem('ay_owner')==='1';
 async function startSession(){
   sid=null;
-  if(isOwnerDev()||(user&&user.email===ADMIN))return;
+  if(user&&user.email===ADMIN)return;if(isOwnerDev()&&(!user||user.isAnonymous))return;
   const dv=device();const ref=doc(db,'users',user.uid);
   const now=Date.now();
   let sv=null;try{sv=JSON.parse(localStorage.getItem('ay_sess')||'null')}catch(e){}
@@ -483,7 +483,7 @@ async function openAdmin0(){
     const us=[];SESS={};
     for(const u of raw){
       const ss=(await getDocs(query(collection(db,'users',u.id,'sessions'),orderBy('start','desc'),limit(100)))).docs.map(d=>d.data()).filter(x=>x.start>=RESET);
-      if(!ss.length)continue;SESS[u.id]=ss;
+      if(!ss.length){if(u.isAnonymous)continue;u.visits=0;u.totalSeconds=0;u.lastOpen=u.lastOpen||u.lastSeen;SESS[u.id]=[];us.push(u);continue}SESS[u.id]=ss;
       u.visits=ss.length;u.totalSeconds=ss.reduce((a,x)=>a+(x.seconds||0),0);u.lastOpen=ss[0].start;u.lastSeen=Math.max(...ss.map(x=>x.end||0));us.push(u);
     }
     us.sort((a,b)=>(b.lastSeen||0)-(a.lastSeen||0));
@@ -507,7 +507,6 @@ function adminUI(){
   const isA=!!(user&&!user.isAnonymous&&user.email===ADMIN&&user.providerData.some(p=>p.providerId==='google.com'));
   let b=document.getElementById('adminBtn');
   if(!isA){if(b)b.remove();const o=document.getElementById('adminOv');if(o)o.remove();adminShown=false;return}
-  localStorage.setItem('ay_owner','1');
   if(!b){b=document.createElement('button');b.className='btn';b.id='adminBtn';b.textContent='📊 لوحة الإدارة';b.onclick=openAdmin;document.querySelector('.acct').insertBefore(b,$('outBtn'))}
   if(!document.getElementById('adminOv')){const d=document.createElement('div');d.innerHTML=`<div class="ov" id="adminOv"><div class="panel"><h3><span>📊 لوحة الإدارة</span><button class="btn" id="closeAdmin">إغلاق</button></h3><div id="adminBody">...</div></div></div>`;document.body.appendChild(d.firstChild);$('closeAdmin').onclick=()=>$('adminOv').classList.remove('on')}
 }
