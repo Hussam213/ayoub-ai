@@ -242,7 +242,7 @@ function render(){
     w.querySelectorAll('.chip').forEach(b=>b.onclick=()=>send(b.textContent));
     return;
   }
-  w.innerHTML=msgs.map((m,i)=>'<div class="m '+m.role+(m.role==='model'&&i===selIdx?' sel':'')+'" data-i="'+i+'">'+(m.thumb?'<img class="thumb" src="'+m.thumb+'">':'')+(m.text?fmt(m.text):'<span class="typing"><i></i><i></i><i></i></span>')+(m.role==='model'&&m.text?'<button class="spk" data-s="'+i+'" aria-label="استمع"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" fill-opacity=".25"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>':'')+'</div>').join('');
+  w.innerHTML=msgs.map((m,i)=>'<div class="m '+m.role+(m.role==='model'&&i===selIdx?' sel':'')+'" data-i="'+i+'">'+(m.thumb?'<img class="thumb"'+(m.big?' style="width:100%;max-width:340px;height:auto;max-height:none;border-radius:12px;display:block;margin-bottom:6px"':'')+' src="'+m.thumb+'">':'')+(m.text?fmt(m.text):'<span class="typing"><i></i><i></i><i></i></span>')+(m.role==='model'&&m.text?'<button class="spk" data-s="'+i+'" aria-label="استمع"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" fill-opacity=".25"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>':'')+'</div>').join('');
   const s=$('msgs');s.scrollTop=s.scrollHeight;
 }
 function fmt(t){
@@ -276,6 +276,9 @@ async function stream(history,onChunk){
   throw new Error(last);
 }
 
+const IMG_API='https://ayoub-ai-wa.vercel.app/api/image';
+const IMG_RX=[/^\s*\/(?:image|img|imagine|draw)\s+([\s\S]+)$/i,/^\s*(?:ارسم|ارسمي|ارسملي|ارسم لي|صمم|صممي|صممللي|صمم لي|ولد|ولّد|ولدلي|ولّدلي)\s+([\s\S]+)$/i,/^\s*(?:اعمل|اعملي|اعمللي|اعمل لي|عايز|عاوز|عايزة|عاوزة|اصنع|أنشئ|انشئ|اطلب|هات)\s+(?:لي\s+|لى\s+)?(?:صورة|صوره|لوجو|شعار|رسمة|رسمه)\s+([\s\S]+)$/i,/^\s*(?:generate|create|make|draw)\s+(?:me\s+)?(?:an?\s+)?(?:image|picture|photo|drawing)\s+(?:of\s+)?([\s\S]+)$/i];
+function imgIntent(t){t=String(t||'').trim();if(!t||t.length>1500)return null;for(const r of IMG_RX){const m=r.exec(t);if(m&&m[1].trim().length>=2)return m[1].trim().slice(0,600)}return null}
 async function send(text,voice){
   text=(text||'').trim();if((!text&&!pend)||busy||!user)return;
   const img=pend;pend=null;$('prev').hidden=true;$('prev').innerHTML='';
@@ -294,6 +297,16 @@ async function send(text,voice){
     const hist=msgs.filter(m=>m.text).map(m=>({role:m.role,text:m.text+(m.note?' [وصف الصورة: '+m.note+']':'')})).concat([{role:'user',text,img}]);
     const uref=doc(mref);pw.push(setDoc(uref,{role:'user',text:shown,ts:Date.now()}));
     msgs.push({role:'user',text:shown,thumb:img&&img.url});const umsg=msgs[msgs.length-1];msgs.push({role:'model',text:''});render();
+    const ip=!img&&imgIntent(text);
+    if(ip){
+      let o,thumb;
+      try{const tok=await user.getIdToken();const r=await fetch(IMG_API,{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({prompt:ip})});const j=await r.json();if(j.image){thumb='data:image/jpeg;base64,'+j.image;o='🎨 '+ip}else o=j.msg||'⚠️ حصل خطأ في توليد الصورة. جرّب تاني بعد شوية.'}
+      catch(e){o='⚠️ حصل خطأ في توليد الصورة. جرّب تاني بعد شوية.'}
+      const lm=msgs[msgs.length-1];lm.text=o;if(thumb){lm.thumb=thumb;lm.big=1}render();
+      pw.push(addDoc(mref,{role:'model',text:thumb?'🎨 [صورة اتولدت عن: '+ip+']':o,ts:Date.now()}));
+      pw.push(updateDoc(doc(db,'users',user.uid,'chats',chatId),{updatedAt:serverTimestamp()}));
+      await Promise.all(pw);busy=false;$('sendBtn').disabled=false;return;
+    }
     let out='';
     let rq=0;try{await stream(hist,t=>{out+=t;msgs[msgs.length-1].text=out;if(!rq)rq=requestAnimationFrame(()=>{rq=0;render()})})}
     catch(e){out=out||'⚠️ حصل ضغط على الخدمة دلوقتي. جرّب تاني بعد شوية.'}
@@ -860,3 +873,4 @@ render();
 </script>
 </body>
 </html>
+
