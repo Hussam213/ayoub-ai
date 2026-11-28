@@ -128,6 +128,14 @@ aside.open{transform:none}
 .inst{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:30;background:#12332d;border:1px solid var(--c1);border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;max-width:92%;width:max-content;font-size:14px;line-height:1.6;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .inst button{border-radius:10px;padding:7px 12px;font-weight:700}.inst .go{background:linear-gradient(135deg,var(--c1),var(--c2));color:#07070f;border:0}.inst .no{background:none;border:0;color:var(--txt);opacity:.7;font-size:18px;padding:4px 8px}
 .att{width:42px;height:42px}.prev{max-width:820px;margin:0 auto 8px;display:flex;gap:8px;align-items:center}.prev[hidden]{display:none}.prev .pw{position:relative}.prev img{height:64px;width:64px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}.prev button{position:absolute;top:-6px;inset-inline-start:-6px;width:22px;height:22px;border-radius:50%;background:#a3321f;color:#fff;border:0;font-size:13px;line-height:22px;cursor:pointer}.thumb{display:block;max-width:220px;max-height:220px;border-radius:12px;margin-bottom:6px}.wabar{position:fixed;top:0;left:0;right:0;z-index:60;height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 40px;background:linear-gradient(90deg,#123a33,#1a4a40);border-bottom:1px solid rgba(205,184,140,.45);color:#f3eee0;font-size:13.5px;box-shadow:0 4px 18px rgba(0,0,0,.35)}.wabar a.go{background:#cdb88c;color:#0d2a25;font-weight:700;padding:5px 13px;border-radius:999px;text-decoration:none;white-space:nowrap}.wabar .x{position:absolute;inset-inline-end:8px;top:9px;width:26px;height:26px;border:0;background:transparent;color:#cdb88c;font-size:18px;cursor:pointer}.wabar .wbtns{display:flex;gap:8px;align-items:center}.wabar .wt{white-space:nowrap}.wabar .dot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 4px rgba(74,222,128,.18);flex:none}body.hasbar .app{padding-top:44px;box-sizing:border-box}@media(max-width:420px){.wabar{font-size:11.5px;gap:6px;padding:0 34px 0 34px}.wabar .wt{overflow:hidden;text-overflow:ellipsis;min-width:0}.wabar .wbtns{gap:5px;flex:none}.wabar a.go{padding:5px 10px;font-size:12px}}.vip{background:linear-gradient(135deg,#cdb88c,#efe6cf);color:#0d2a25;font-weight:800;font-size:11px;padding:2px 8px;border-radius:99px;letter-spacing:.3px;flex:none}
+.vipbar{display:flex;align-items:center;gap:11px;margin:10px 14px 2px;padding:11px 15px;border-radius:16px;background:linear-gradient(135deg,rgba(216,184,106,.20),rgba(216,184,106,.05));border:1px solid rgba(216,184,106,.5);box-shadow:0 8px 26px rgba(216,184,106,.14);animation:vipIn .55s ease both}
+.vipbar[hidden]{display:none!important}
+.vipbar .cr{font-size:21px;line-height:1;filter:drop-shadow(0 0 7px rgba(216,184,106,.65));flex:none}
+.vipbar .tx{min-width:0}
+.vipbar b{display:block;color:#e9d9a6;font-size:14px;font-weight:800;letter-spacing:.2px}
+.vipbar i{display:block;color:#cfe0d6;font-size:12px;font-style:normal;opacity:.9;margin-top:2px}
+@keyframes vipIn{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:none}}
+@media(max-width:420px){.vipbar{margin:8px 10px 2px;padding:9px 12px}.vipbar b{font-size:13px}.vipbar i{font-size:11px}}
 .cnt{font-size:12px;color:var(--c1);font-weight:700}
 .invnote{font-size:13px;line-height:2;opacity:.9;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .invrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 8px;font-size:14px}
@@ -156,6 +164,7 @@ aside.open{transform:none}
 </aside>
 <main>
   <header><button class="btn burger" id="burger">☰</button><h2 id="title">محادثة جديدة</h2></header>
+  <div class="vipbar" id="vipBar" hidden><span class="cr">👑</span><span class="tx"><b>أنت VIP في Ayoub Ai</b><i>عضو مميز — شكرًا لأنك بتشارك Ayoub Ai مع أصحابك</i></span></div>
   <div class="msgs" id="msgs"><div class="wrap" id="wrap"></div></div>
   <div class="compose"><div class="prev" id="prev" hidden></div><div class="box"><button class="mic att" id="attBtn" aria-label="صورة" title="أرفق صورة" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10.5" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button><input type="file" id="fileIn" accept="image/*" hidden><textarea id="inp" rows="1" placeholder="اكتب رسالتك..."></textarea><button class="mic" id="micBtn" aria-label="تحدث" title="تحدث"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor" fill-opacity=".18"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg></button><button class="send" id="sendBtn" aria-label="إرسال"><svg viewBox="0 0 24 24" fill="#07070f"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div></div>
   <footer>تم الإنشاء بواسطة <b>/HUSSAM AYOUB</b> · جميع الحقوق محفوظة<div class="fl"><a href="#" id="devLink">معلومات المطور</a><span>·</span><a href="#" id="ctLink">تواصل معنا</a></div></footer>
@@ -349,7 +358,7 @@ onAuthStateChanged(auth,async u=>{
   if(u.isAnonymous&&!window.__invAuto){let rc='';try{rc=(new URLSearchParams(location.search).get('ref')||'').trim()}catch(e){}if(rc){refFromUrl();window.__invAuto=1;welcomeInvite(rc);googleSignIn()}}
   if(typeof ensureKey==='function')ensureKey().catch(()=>{});
   initInvite().catch(()=>{});
-  if(changed){sid=null;chatId=null;msgs=[];render();watchChats();await startSession()}
+  if(changed){sid=null;chatId=null;msgs=[];render();watchChats();await startSession();initInvite().catch(()=>{})}
   else await updateDoc(doc(db,'users',u.uid),{name:u.displayName||'زائر',email:u.email||'',photo:u.photoURL||'',isAnonymous:u.isAnonymous}).catch(()=>{});
 });
 
@@ -514,11 +523,15 @@ async function welcomeInvite(code){
   if(document.getElementById('invWel'))return;
   if(!document.getElementById('invWelSt')){const st=document.createElement('style');st.id='invWelSt';st.textContent='.invwel{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;background:rgba(5,18,14,.86);backdrop-filter:blur(8px);padding:16px}.invwelc{background:#10291f;border:1px solid rgba(216,184,106,.4);border-radius:20px;padding:30px 22px;text-align:center;max-width:360px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5)}.invwelc .t{font-size:22px;font-weight:800;color:#e7d59a;margin-bottom:10px}.invwelc .s{color:#cfe0d6;font-size:15px;margin-bottom:20px}.invwelc .gogo{display:inline-block;background:linear-gradient(135deg,#d8b86a,#b98f3e);color:#1c2a22;font-weight:700;border:0;border-radius:12px;padding:12px 26px;font-size:15px;cursor:pointer}.invwelc .skip{display:block;margin:14px auto 0;background:none;border:0;color:#8fa79c;font-size:13px;cursor:pointer;text-decoration:underline}';document.head.appendChild(st)}
   const o=document.createElement('div');o.id='invWel';o.className='invwel';
-  o.innerHTML='<div class="invwelc"><div class="t">مرحبا بك في AYOUB Ai</div><div class="s" id="invWelBy">لقد دعاك صاحبك</div><button class="gogo" id="invWelGo">التسجيل بحساب جوجل</button><button class="skip" id="invWelSkip">الدخول كزائر</button></div>';
+  o.innerHTML='<div class="invwelc"><div class="t">مرحبا بك في AYOUB Ai</div><div class="s" id="invWelBy">لقد دعاك صديقك</div><button class="gogo" id="invWelGo">التسجيل بحساب جوجل</button><button class="skip" id="invWelSkip">الدخول كزائر</button></div>';
   document.body.appendChild(o);
   $('invWelGo').onclick=()=>googleSignIn();
   $('invWelSkip').onclick=()=>o.remove();
-  try{const cs=await getDoc(doc(db,'codes',code));const nm=(cs.data()||{}).ownerName||'';if(nm){const el=document.getElementById('invWelBy');if(el)el.textContent='لقد دعاك '+nm}}catch(e){}
+  try{
+    const cs=await getDoc(doc(db,'codes',code));const d=cs.data()||{};const nm=String(d.ownerName||'').trim();
+    const el=document.getElementById('invWelBy');
+    if(el)el.textContent=nm?('لقد دعاك '+nm):'لقد دعاك صديقك';
+  }catch(e){console.warn('invite name',e)}
 }
 function isGoogleUser(){return !!(user&&(user.providerData||[]).some(p=>p.providerId==='google.com'))}
 function freshAccount(){
@@ -526,6 +539,7 @@ function freshAccount(){
 }
 function invLink(){return 'https://hussam213.github.io/ayoub-ai/?ref='+inv.code}
 function invUI(){
+  const vb=$('vipBar');if(vb)vb.hidden=!(user&&!user.isAnonymous&&inv.vip===true);
   const b=$('invBtn');if(!b)return;
   const on=!!(user&&!user.isAnonymous);
   b.style.display=on?'flex':'none';
@@ -540,7 +554,13 @@ async function ensureCode(){
     try{
       const cs=await getDoc(cref);
       if(cs.exists()){
-        if((cs.data()||{}).owner===user.uid){await updateDoc(uref,{code:c}).catch(()=>{});return c}
+        const cd=cs.data()||{};
+        if(cd.owner===user.uid){
+          const nm=String(user.displayName||'').trim();
+          if(nm&&String(cd.ownerName||'').trim()!==nm)await updateDoc(cref,{ownerName:nm}).catch(()=>{});
+          await updateDoc(uref,{code:c}).catch(()=>{});
+          return c;
+        }
         continue;
       }
       await setDoc(cref,{owner:user.uid,n:0,at:Date.now(),ownerName:user.displayName||''});
@@ -550,26 +570,38 @@ async function ensureCode(){
   }
   return base;
 }
+const invSleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function redeem(){
   const code=refFromUrl();
   if(!code||!isGoogleUser()||!freshAccount()){try{localStorage.removeItem('ay_ref')}catch(e){}return}
   const uref=doc(db,'users',user.uid);
-  if(((await getDoc(uref)).data()||{}).invBy){try{localStorage.removeItem('ay_ref')}catch(e){}return}
-  try{
-    await runTransaction(db,async tx=>{
-      const me=await tx.get(uref);
-      if((me.data()||{}).invBy)return;
-      const cref=doc(db,'codes',code),cs=await tx.get(cref);
-      if(!cs.exists())throw new Error('code not found');
-      const cd=cs.data()||{};
-      if(!cd.owner||cd.owner===user.uid)throw new Error('own code');
-      if((cd.n||0)>=INV_MAX)throw new Error('invites full');
-      tx.update(cref,{n:(cd.n||0)+1});
-      tx.update(uref,{invBy:cd.owner,invCode:code,invAt:Date.now()});
-    });
-    try{localStorage.removeItem('ay_ref')}catch(e){}
-    toast('تم تسجيلك بدعوة من صاحبك ✅');
-  }catch(e){console.warn('redeem',e)}
+  for(let attempt=0;attempt<3;attempt++){
+    try{
+      // لازم مستند المستخدم يكون موجود قبل العملية، وإلا الـ transaction يفشل
+      await setDoc(uref,{uid:user.uid,name:user.displayName||'',email:user.email||'',photo:user.photoURL||'',isAnonymous:false,lastSeen:Date.now()},{merge:true});
+      const cur=(await getDoc(uref)).data()||{};
+      if(cur.invBy){try{localStorage.removeItem('ay_ref')}catch(e){}inv.invBy=cur.invBy;return}
+      await runTransaction(db,async tx=>{
+        const me=await tx.get(uref);
+        if((me.data()||{}).invBy)return;
+        const cref=doc(db,'codes',code),cs=await tx.get(cref);
+        if(!cs.exists())throw new Error('invite-code-not-found');
+        const cd=cs.data()||{};
+        if(!cd.owner||cd.owner===user.uid)throw new Error('own-code');
+        if((cd.n||0)>=INV_MAX)throw new Error('invites-full');
+        tx.update(cref,{n:(cd.n||0)+1});
+        tx.set(uref,{invBy:cd.owner,invCode:code,invAt:Date.now()},{merge:true});
+      });
+      try{localStorage.removeItem('ay_ref')}catch(e){}
+      inv.invBy='ok';
+      toast('تم تسجيلك بدعوة من صاحبك ✅');
+      return;
+    }catch(e){
+      console.warn('redeem try '+(attempt+1),(e&&e.code)||e);
+      await invSleep(700*(attempt+1));
+    }
+  }
+  console.warn('redeem: failed, will retry on next load');
 }
 function watchInvite(){
   if(!user||user.isAnonymous)return;
