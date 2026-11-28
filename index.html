@@ -397,7 +397,7 @@ $('newBtn').onclick=()=>{if(busy)return;openChat(null);$('side').classList.remov
 $('burger').onclick=()=>{if(document.body.classList.contains('sidehidden'))document.body.classList.remove('sidehidden');else $('side').classList.toggle('open')};
 let pend=null;
 try{if(localStorage.getItem('wabarX')==='1'){$('wabar').remove();document.body.classList.remove('hasbar')}}catch(e){}
-$('wabarX').onclick=()=>{$('wabar').remove();document.body.classList.remove('hasbar');try{localStorage.setItem('wabarX','1')}catch(e){}};
+{const wbX=$('wabarX');if(wbX)wbX.onclick=()=>{const wb=$('wabar');if(wb)wb.remove();document.body.classList.remove('hasbar');try{localStorage.setItem('wabarX','1')}catch(e){}};}
 function loadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const M=1280,k=Math.min(1,M/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);const url=c.toDataURL('image/jpeg',.82);URL.revokeObjectURL(u);res({mime:'image/jpeg',data:url.split(',')[1],url})};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};im.src=u})}
 $('attBtn').onclick=()=>$('fileIn').click();
 $('fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{pend=await loadImg(f);$('prev').innerHTML='<div class="pw"><img src="'+pend.url+'"><button type="button" id="prevX" aria-label="إزالة">×</button></div>';$('prev').hidden=false;$('prevX').onclick=()=>{pend=null;$('prev').hidden=true;$('prev').innerHTML=''}}catch(err){toast('تعذر فتح الصورة')}};
