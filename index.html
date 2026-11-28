@@ -345,21 +345,24 @@ onAuthStateChanged(auth,async u=>{
   const changed=!user||user.uid!==u.uid;
   if(sid)await beat(true);
   user=u;ui();
+  if(!u.isAnonymous){const w=document.getElementById('invWel');if(w)w.remove()}
+  if(u.isAnonymous&&!window.__invAuto){let rc='';try{rc=(new URLSearchParams(location.search).get('ref')||'').trim()}catch(e){}if(rc){refFromUrl();window.__invAuto=1;welcomeInvite(rc);googleSignIn()}}
   if(typeof ensureKey==='function')ensureKey().catch(()=>{});
   initInvite().catch(()=>{});
   if(changed){sid=null;chatId=null;msgs=[];render();watchChats();await startSession()}
   else await updateDoc(doc(db,'users',u.uid),{name:u.displayName||'زائر',email:u.email||'',photo:u.photoURL||'',isAnonymous:u.isAnonymous}).catch(()=>{});
 });
 
-$('gBtn').onclick=async()=>{
+async function googleSignIn(){
   const p=new GoogleAuthProvider();
   try{
     if(auth.currentUser&&auth.currentUser.isAnonymous){
       try{await linkWithPopup(auth.currentUser,p);user=auth.currentUser;ui();await updateDoc(doc(db,'users',user.uid),{name:user.displayName||'',email:user.email||'',photo:user.photoURL||'',isAnonymous:false});toast('تم تسجيل الدخول وحفظ محادثاتك');initInvite().catch(()=>{})}
       catch(e){if(e.code==='auth/credential-already-in-use'){await signInWithCredential(auth,GoogleAuthProvider.credentialFromError(e))}else throw e}
     }else await signInWithPopup(auth,p);
-  }catch(e){if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast('تعذر الدخول بجوجل: '+(e.code||''))}
-};
+  }catch(e){if(e.code==='auth/popup-blocked')toast('المتصفح منع نافذة الدخول، اضغط زرار جوجل بنفسك');else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast('تعذر الدخول بجوجل: '+(e.code||''))}
+}
+$('gBtn').onclick=googleSignIn;
 
 const IN_APP=/AyoubApp/.test(navigator.userAgent);
 if(IN_APP){const st=document.createElement('style');st.textContent='*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}';document.head.appendChild(st)}
@@ -507,6 +510,16 @@ function refFromUrl(){
   if(/^[A-Z0-9]{4,12}$/.test(c)){try{localStorage.setItem('ay_ref',c)}catch(e){}return c}
   try{return localStorage.getItem('ay_ref')||''}catch(e){return ''}
 }
+async function welcomeInvite(code){
+  if(document.getElementById('invWel'))return;
+  if(!document.getElementById('invWelSt')){const st=document.createElement('style');st.id='invWelSt';st.textContent='.invwel{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;background:rgba(5,18,14,.86);backdrop-filter:blur(8px);padding:16px}.invwelc{background:#10291f;border:1px solid rgba(216,184,106,.4);border-radius:20px;padding:30px 22px;text-align:center;max-width:360px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5)}.invwelc .t{font-size:22px;font-weight:800;color:#e7d59a;margin-bottom:10px}.invwelc .s{color:#cfe0d6;font-size:15px;margin-bottom:20px}.invwelc .gogo{display:inline-block;background:linear-gradient(135deg,#d8b86a,#b98f3e);color:#1c2a22;font-weight:700;border:0;border-radius:12px;padding:12px 26px;font-size:15px;cursor:pointer}.invwelc .skip{display:block;margin:14px auto 0;background:none;border:0;color:#8fa79c;font-size:13px;cursor:pointer;text-decoration:underline}';document.head.appendChild(st)}
+  const o=document.createElement('div');o.id='invWel';o.className='invwel';
+  o.innerHTML='<div class="invwelc"><div class="t">مرحبا بك في AYOUB Ai</div><div class="s" id="invWelBy">لقد دعاك صاحبك</div><button class="gogo" id="invWelGo">التسجيل بحساب جوجل</button><button class="skip" id="invWelSkip">الدخول كزائر</button></div>';
+  document.body.appendChild(o);
+  $('invWelGo').onclick=()=>googleSignIn();
+  $('invWelSkip').onclick=()=>o.remove();
+  try{const cs=await getDoc(doc(db,'codes',code));const nm=(cs.data()||{}).ownerName||'';if(nm){const el=document.getElementById('invWelBy');if(el)el.textContent='لقد دعاك '+nm}}catch(e){}
+}
 function isGoogleUser(){return !!(user&&(user.providerData||[]).some(p=>p.providerId==='google.com'))}
 function freshAccount(){
   try{const t=user&&user.metadata&&user.metadata.creationTime;return !t||(Date.now()-new Date(t).getTime())<6048e5}catch(e){return true}
@@ -530,7 +543,7 @@ async function ensureCode(){
         if((cs.data()||{}).owner===user.uid){await updateDoc(uref,{code:c}).catch(()=>{});return c}
         continue;
       }
-      await setDoc(cref,{owner:user.uid,n:0,at:Date.now()});
+      await setDoc(cref,{owner:user.uid,n:0,at:Date.now(),ownerName:user.displayName||''});
       await updateDoc(uref,{code:c}).catch(()=>{});
       return c;
     }catch(e){console.warn('code',e);break}
@@ -604,7 +617,7 @@ async function initInvite(){
 function openInvites(){
   if(!user||user.isAnonymous){toast('سجل دخول بجوجل الأول');return}
   const left=Math.max(0,INV_MAX-inv.n),pct=Math.min(100,Math.round(inv.n/INV_MAX*100)),toVip=Math.max(0,VIP_AT-inv.n);
-  let h='<div class="invnote">كل حساب عنده <b>'+INV_MAX+' دعوات</b> بس. الدعوة بتتحسب لما اللي بتدعوه <b>يسجل بحساب جوجل</b> من لينكك (الزائر أو الإيميل مش بيتحسبوا). وأول ما <b>'+VIP_AT+' مسجلين</b> يدخلوا بلينكك، حسابك يبقى <b>VIP</b>.</div>';
+  let h='<div class="invnote">كل حساب عنده <b>'+INV_MAX+' دعوات</b> بس. الدعوة بتتحسب لما اللي بتدعوه <b>يسجل بحساب جوجل</b> من لينكك. وأول ما <b>'+VIP_AT+' مسجلين</b> يدخلوا بلينكك، حسابك يبقى <b>VIP</b>.</div>';
   h+='<div class="invrow"><span>استخدمت <b>'+inv.n+'</b> من '+INV_MAX+'</span><span class="tag'+(inv.vip?' g':'')+'">'+(inv.vip?'👑 أنت VIP':'باقي لك '+left+' دعوة')+'</span></div>';
   h+='<div class="prg"><i style="width:'+pct+'%"></i></div>';
   h+='<div class="invlink" id="invLink">'+(inv.code?esc(invLink()):'جارٍ تجهيز اللينك...')+'</div>';
