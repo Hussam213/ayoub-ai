@@ -144,6 +144,38 @@ aside.open{transform:none}
 .invlink{direction:ltr;text-align:left;word-break:break-all;font-size:12px;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;padding:10px;margin:12px 0;color:var(--c2);font-family:ui-monospace,monospace}
 .invbtns{display:flex;gap:8px;flex-wrap:wrap}
 .invbtns .btn,.invbtns a.btn{flex:1 1 140px;text-align:center;display:flex;align-items:center;justify-content:center;color:var(--txt);text-decoration:none}
+
+body[data-theme=gold]{--bg:#1d1606;--c1:#f2c84b;--c2:#fff0b8;--c3:#8a6a12;--mut:#cbbf95}
+body[data-theme=royal]{--bg:#0a1330;--c1:#7aa7ff;--c2:#dbe6ff;--c3:#2447b8;--mut:#9fb0d6}
+body[data-theme=night]{--bg:#0c0717;--c1:#b794ff;--c2:#eadcff;--c3:#5a2fa8;--mut:#b3a6cf}
+body[data-theme] aside{background:color-mix(in srgb,var(--bg) 80%,transparent)}
+body[data-theme] .panel,body[data-theme] .info .card,body[data-theme] .gate .card,body[data-theme] th{background:var(--bg)}
+body[data-theme] .m.user{background:linear-gradient(135deg,var(--c3),color-mix(in srgb,var(--c3) 55%,#000))}
+body[data-theme] .bg i:nth-child(2){background:var(--c1)}
+body[data-theme] .prg i{background:linear-gradient(90deg,var(--c3),var(--c1))}
+body,aside{transition:background .5s}
+@keyframes crown{0%,100%{transform:translateY(0) rotate(-6deg) scale(1)}50%{transform:translateY(-3px) rotate(6deg) scale(1.15)}}
+@keyframes shine{to{background-position:-200% 0}}
+@keyframes glowp{0%,100%{box-shadow:0 0 0 rgba(242,200,75,0)}50%{box-shadow:0 0 18px rgba(242,200,75,.55)}}
+.vipbar .cr{animation:crown 2.6s ease-in-out infinite;display:inline-block}
+.vipbar{animation:vipIn .5s both,glowp 3.2s ease-in-out infinite}
+.vipbar b{background:linear-gradient(110deg,#e9d9a6 20%,#fff 40%,#e9d9a6 60%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 2.6s linear infinite}
+.vip{background:linear-gradient(110deg,#d8b86a 25%,#fff6cf 45%,#d8b86a 65%);background-size:200% 100%;color:#3a2b05!important;font-weight:800;animation:shine 2.4s linear infinite}
+body.isvip #who b{background:linear-gradient(110deg,var(--c1) 25%,#fff 45%,var(--c1) 65%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 3s linear infinite}
+.fd{display:inline-block;margin-top:5px;padding:2px 10px;border-radius:99px;font-size:11.5px;font-weight:800;color:#3a2b05;background:linear-gradient(110deg,#d8b86a 25%,#fff6cf 45%,#d8b86a 65%);background-size:200% 100%;animation:shine 2.4s linear infinite}
+.fd[hidden]{display:none}
+.pk h4{font-size:14px;margin:16px 0 8px;color:var(--c1)}
+.pk .row{display:flex;gap:8px;flex-wrap:wrap}
+.pk .sw{flex:1 1 90px;border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;font-size:12.5px;font-weight:700;background:var(--card)}
+.pk .sw i{display:block;height:26px;border-radius:9px;margin-bottom:6px}
+.pk .sw.on{border-color:var(--c1);box-shadow:0 0 14px rgba(255,255,255,.18)}
+.pk .ps{flex:1 1 100%;text-align:right;border:1px solid var(--line);border-radius:14px;padding:9px 12px;background:var(--card);font-size:13px}
+.pk .ps small{display:block;opacity:.75;font-weight:500;margin-top:2px}
+.pk .ps.on{border-color:var(--c1);background:color-mix(in srgb,var(--c1) 14%,transparent)}
+.pk .lock{opacity:.6}
+.thbar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:90;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(0,0,0,.78);backdrop-filter:blur(14px);border:1px solid var(--c1);border-radius:18px;padding:10px 14px;max-width:94vw;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.thbar span{font-size:13px;font-weight:700}
+.thbar[hidden]{display:none}
 </style>
 </head>
 <body class="hasbar">
@@ -159,12 +191,13 @@ aside.open{transform:none}
     <button class="btn gbtn" id="gBtn"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span>تسجيل الدخول بجوجل (اختياري)</span></button>
     <button class="btn" id="eBtn" style="justify-content:center">تسجيل بالإيميل وكلمة سر</button>
     <button class="btn" id="invBtn" style="display:none;justify-content:center">🎁 الدعوات</button>
+    <button class="btn" id="perkBtn" style="display:none;justify-content:center">✨ مميزات VIP</button>
     <button class="btn" id="outBtn" style="display:none">تسجيل الخروج</button>
   </div>
 </aside>
 <main>
   <header><button class="btn burger" id="burger">☰</button><h2 id="title">محادثة جديدة</h2></header>
-  <div class="vipbar" id="vipBar" hidden><span class="cr">👑</span><span class="tx"><b>أنت VIP في Ayoub Ai</b><i>عضو مميز — شكرًا لأنك بتشارك Ayoub Ai مع أصحابك</i></span></div>
+  <div class="vipbar" id="vipBar" hidden><span class="cr">👑</span><span class="tx"><b>أنت VIP في Ayoub Ai</b><i>عضو مميز — شكرًا لأنك بتشارك Ayoub Ai مع أصحابك</i><span class="fd" id="vipFd" hidden></span></span></div>
   <div class="msgs" id="msgs"><div class="wrap" id="wrap"></div></div>
   <div class="compose"><div class="prev" id="prev" hidden></div><div class="box"><button class="mic att" id="attBtn" aria-label="صورة" title="أرفق صورة" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10.5" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button><input type="file" id="fileIn" accept="image/*" hidden><textarea id="inp" rows="1" placeholder="اكتب رسالتك..."></textarea><button class="mic" id="micBtn" aria-label="تحدث" title="تحدث"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor" fill-opacity=".18"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg></button><button class="send" id="sendBtn" aria-label="إرسال"><svg viewBox="0 0 24 24" fill="#07070f"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div></div>
   <footer>تم الإنشاء بواسطة <b>/HUSSAM AYOUB</b> · جميع الحقوق محفوظة<div class="fl"><a href="#" id="devLink">معلومات المطور</a><span>·</span><a href="#" id="ctLink">تواصل معنا</a></div></footer>
@@ -172,6 +205,7 @@ aside.open{transform:none}
 </div>
 <div class="info" id="infoOv"><div class="card"><h3><span id="infoT"></span><button class="btn" id="infoX" style="width:34px;height:34px;padding:0">×</button></h3><div id="infoB"></div></div></div>
 <div class="toast" id="toast"></div>
+<div class="thbar" id="thBar" hidden><span id="thName"></span><button class="btn" id="thOk">✅ تطبيق</button><button class="btn" id="thNo">↩️ إلغاء</button></div>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -227,7 +261,7 @@ async function stream(history,onChunk){
     if((BAD[model]||0)>Date.now())continue;
     try{
       const lt=history.length?history[history.length-1].text:'';const tools=[];if(/(https?:\/\/|www\.)\S+/i.test(lt))tools.push({url_context:{}});if(/(آخر|اخر|أخبار|اخبار|خبر|النهاردة|النهارده|حاليا|حالياً|سعر|اسعار|أسعار|طقس|الطقس|نتيجة|مباراة|latest|news|today|price|weather|score|ابحث|دور على)/i.test(lt))tools.push({google_search:{}});
-      const call=ut=>fetch(BASE+model+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},body:JSON.stringify(Object.assign({systemInstruction:{parts:[{text:SYSTEM+(ut?'\n\nلو فيه رابط أو معلومات من الإنترنت اتجابت ليك، اعتمد عليها وماتألفش. لو الصفحة ماتفتحتش قول ده بصراحة.':'')}]},contents:history.map(m=>({role:m.role,parts:m.img?[{inline_data:{mime_type:m.img.mime,data:m.img.data}},{text:m.text}]:[{text:m.text}]}))},ut?{tools}:{}))});
+      const call=ut=>fetch(BASE+model+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},body:JSON.stringify(Object.assign({systemInstruction:{parts:[{text:SYSTEM+personaText()+(ut?'\n\nلو فيه رابط أو معلومات من الإنترنت اتجابت ليك، اعتمد عليها وماتألفش. لو الصفحة ماتفتحتش قول ده بصراحة.':'')}]},contents:history.map(m=>({role:m.role,parts:m.img?[{inline_data:{mime_type:m.img.mime,data:m.img.data}},{text:m.text}]:[{text:m.text}]}))},ut?{tools}:{}))});
       let r=await call(tools.length>0);if(!r.ok&&tools.length&&[429,400,403,404].includes(r.status))r=await call(false);
       if(!r.ok||!r.body){last=String(r.status);if([429,503,404,500].includes(r.status)){BAD[model]=Date.now()+180000;continue}throw new Error('HTTP '+r.status)}
       const rd=r.body.getReader(),dec=new TextDecoder();let buf='',got=false;
@@ -575,9 +609,11 @@ function freshAccount(){
 function invLink(){return 'https://hussam213.github.io/ayoub-ai/?ref='+inv.code}
 function invUI(){
   const vb=$('vipBar');if(vb)vb.hidden=!(user&&!user.isAnonymous&&inv.vip===true);
+  try{applyPerks()}catch(e){console.warn('perks',e)}
   const b=$('invBtn');if(!b)return;
   const on=!!(user&&!user.isAnonymous);
   b.style.display=on?'flex':'none';
+  {const pb=$('perkBtn');if(pb)pb.style.display=on?'flex':'none'}
   if(!on)return;
   b.innerHTML=inv.vip?'👑 الدعوات <span class="vip">VIP</span>':'🎁 الدعوات'+(inv.loaded?' <span class="cnt">'+inv.n+'/'+INV_MAX+'</span>':'');
   const who=$('who');
@@ -669,6 +705,7 @@ function watchCode(){
   },e=>console.warn('codes',e));
 }
 async function grantVip(){
+  if(inv.vip)claimFounder();
   if(!user||user.isAnonymous||!inv.code||inv.vip||inv.n<VIP_AT||vipTrying)return;
   vipTrying=true;
   try{await updateDoc(doc(db,'users',user.uid),{vip:true,vipAt:Date.now()})}catch(e){console.warn('vip',e)}finally{vipTrying=false}
@@ -729,6 +766,72 @@ function openInvites(){
 
 function showInfo(t,h){$('infoT').textContent=t;$('infoB').innerHTML=h;$('infoOv').classList.add('on')}
 $('invBtn').onclick=openInvites;
+// ===== مميزات VIP: ثيمات، شخصيات، عضو مؤسس =====
+const THEMES={green:{n:'أخضر (الأصلي)',c:'linear-gradient(135deg,#2d6a58,#cdb88c)',tc:'#0d2a25'},gold:{n:'ذهبي ملكي',c:'linear-gradient(135deg,#8a6a12,#f2c84b)',tc:'#1d1606'},royal:{n:'أزرق ملكي',c:'linear-gradient(135deg,#2447b8,#7aa7ff)',tc:'#0a1330'},night:{n:'ليلي',c:'linear-gradient(135deg,#5a2fa8,#b794ff)',tc:'#0c0717'}};
+const PERSONAS={teacher:{n:'👩‍🏫 مدرس صبور',d:'بيشرح خطوة خطوة ببساطة ويتأكد إنك فاهم',p:'اتصرف كمدرس صبور جدًا وودود. اشرح كل حاجة ببساطة وخطوة خطوة بأمثلة من الحياة، ولا تستعجل، وبعد الشرح اسأل سؤال قصير تتأكد بيه إن الطالب فهم. شجّعه دائمًا.'},exam:{n:'📚 مراجعة ليلة الامتحان',d:'ملخصات سريعة ونقاط مهمة وأسئلة متوقعة',p:'اتصرف كمدرس مراجعة ليلة الامتحان: اختصر الدرس في نقاط مركّزة، ركّز على اللي بيجي في الامتحان، اذكر القواعد والتعريفات المهمة، واختم بـ 3 أسئلة متوقعة مع إجاباتها المختصرة. خليك سريع ومباشر.'},letter:{n:'✉️ كاتب رسائل رسمية',d:'رسائل وطلبات وشكاوى بصياغة رسمية مرتبة',p:'اتصرف ككاتب رسائل رسمية محترف. اكتب الطلبات والشكاوى والرسائل بالفصحى المبسطة الرسمية بتنسيق مرتب (تحية، موضوع، صلب الرسالة، ختام). لو ناقص بيانات اسأل عنها باختصار قبل الكتابة.'}};
+let founder={n:0},founderTrying=false,thPrev=null;
+function lsGet(k){try{return localStorage.getItem(k+'_'+(user&&user.uid))}catch(e){return null}}
+function lsSet(k,v){try{if(v)localStorage.setItem(k+'_'+user.uid,v);else localStorage.removeItem(k+'_'+user.uid)}catch(e){}}
+function curTheme(){return inv.vip&&THEMES[lsGet('ay_theme')]?lsGet('ay_theme'):'green'}
+function curPersona(){return inv.vip&&PERSONAS[lsGet('ay_persona')]?lsGet('ay_persona'):''}
+function personaText(){try{const p=curPersona();return p?'\n\nأسلوبك الحالي (اختاره المستخدم): '+PERSONAS[p].p:''}catch(e){return ''}}
+function setThemeAttr(t){if(t&&t!=='green')document.body.dataset.theme=t;else delete document.body.dataset.theme;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).getPropertyValue('--bg').trim()||'#0d2a25'}
+function applyPerks(){
+  const on=!!(user&&!user.isAnonymous&&inv.vip===true);
+  document.body.classList.toggle('isvip',on);
+  if(!on){founder={n:0}}else if(!founder.n){const c=+lsGet('ay_founder')||0;if(c)founder.n=c}
+  if(!thPrev)setThemeAttr(on?curTheme():'green');
+  const fd=$('vipFd');if(fd){const p=curPersona();const parts=[];if(founder.n)parts.push('🏅 عضو مؤسس #'+founder.n);if(p)parts.push(PERSONAS[p].n);fd.hidden=!parts.length||!on;fd.textContent=parts.join('  ·  ')}
+  const who=$('who');if(who){let f=who.querySelector('.fdw');if(on&&founder.n){if(!f){f=document.createElement('span');f.className='vip fdw';f.style.marginInlineStart='4px';who.appendChild(f)}f.textContent='🏅 #'+founder.n}else if(f)f.remove()}
+}
+async function claimFounder(){
+  if(!user||user.isAnonymous||!inv.vip||founder.n||founderTrying)return;
+  founderTrying=true;
+  try{
+    for(let t=0;t<3&&!founder.n;t++){
+      const all=(await getDocs(collection(db,'founders'))).docs.map(d=>({id:+d.id,...d.data()}));
+      const mine=all.find(x=>x.uid===user.uid);
+      if(mine){founder.n=mine.id;break}
+      const used=new Set(all.map(x=>x.id));let n=0;for(let i=1;i<=100;i++)if(!used.has(i)){n=i;break}
+      if(!n)break;
+      try{await setDoc(doc(db,'founders',String(n)),{uid:user.uid,n:n,at:Date.now()});founder.n=n}catch(e){console.warn('founder try',n,e&&e.code)}
+    }
+    if(founder.n){lsSet('ay_founder',String(founder.n));applyPerks();toast('🏅 مبروك! بقيت عضو مؤسس #'+founder.n)}
+  }catch(e){console.warn('founder',e)}finally{founderTrying=false}
+}
+function openPerks(){
+  if(!user||user.isAnonymous){toast('سجل دخول بجوجل الأول');return}
+  const vip=inv.vip===true,ct=curTheme(),cp=curPersona();
+  let h='<div class="pk"><div class="invnote">'+(vip?'👑 أنت VIP! اختار شكل الموقع وأسلوب المساعد. الثيم بيتعرض لك معاينة الأول وبعدين تأكد.':'🔒 المميزات دي لأصحاب VIP (ادعُ '+VIP_AT+' من أصحابك). تقدر تجرّب معاينة الثيمات حتى قبل ما تبقى VIP.')+'</div>';
+  h+='<h4>🎨 الثيمات</h4><div class="row">'+Object.keys(THEMES).map(k=>'<button class="sw'+(k===ct?' on':'')+((!vip&&k!=='green')?' lock':'')+'" data-th="'+k+'"><i style="background:'+THEMES[k].c+'"></i>'+THEMES[k].n+(k===ct?' ✓':'')+'</button>').join('')+'</div>';
+  h+='<h4>🧠 شخصية المساعد</h4><div class="row">'+'<button class="ps'+(!cp?' on':'')+'" data-ps="">💬 عادي<small>الأسلوب الافتراضي</small></button>'+Object.keys(PERSONAS).map(k=>'<button class="ps'+(k===cp?' on':'')+(vip?'':' lock')+'" data-ps="'+k+'">'+(vip?'':'🔒 ')+PERSONAS[k].n+(k===cp?' ✓':'')+'<small>'+PERSONAS[k].d+'</small></button>').join('')+'</div>';
+  h+='<h4>🏅 شارة عضو مؤسس</h4><div class="invnote">'+(founder.n?'أنت <b>عضو مؤسس #'+founder.n+'</b> وشارتك معاك للأبد.':'أول <b>100</b> شخص يبقوا VIP ياخدوا شارة "عضو مؤسس" للأبد.'+(vip?' (بتتسجل لك تلقائي)':''))+'</div></div>';
+  if(!vip)h=h.replace(/<\/div>$/,'<button class="btn" id="pkInv" style="width:100%;margin-top:14px;justify-content:center;display:flex">🎁 ادعُ '+Math.max(0,VIP_AT-inv.n)+' أصحاب وافتح كل المميزات</button></div>');
+  showInfo('✨ مميزات VIP',h);
+  {const pi=$('pkInv');if(pi)pi.onclick=()=>{$('infoOv').classList.remove('on');openInvites()}}
+  document.querySelectorAll('#infoB .sw').forEach(b=>b.onclick=()=>previewTheme(b.dataset.th));
+  document.querySelectorAll('#infoB .ps').forEach(b=>b.onclick=()=>{
+    if(!inv.vip){toast('الشخصيات لأصحاب VIP بس 👑');return}
+    lsSet('ay_persona',b.dataset.ps);applyPerks();openPerks();toast(b.dataset.ps?'تم تفعيل: '+PERSONAS[b.dataset.ps].n:'رجعنا للأسلوب العادي');
+  });
+}
+function previewTheme(k){
+  thPrev={prev:curTheme(),k:k};
+  $('infoOv').classList.remove('on');
+  setThemeAttr(k);
+  $('thName').textContent='معاينة: '+THEMES[k].n;
+  $('thBar').hidden=false;
+}
+function endPreview(keep){
+  const p=thPrev;if(!p)return;thPrev=null;$('thBar').hidden=true;
+  if(keep){if(!inv.vip){setThemeAttr(p.prev);toast('تطبيق الثيم لأصحاب VIP بس 👑 ادعُ '+VIP_AT+' أصحاب');openPerks();return}lsSet('ay_theme',p.k);applyPerks();toast('تم تطبيق '+THEMES[p.k].n+' ✨')}
+  else{setThemeAttr(p.prev);}
+  openPerks();
+}
+$('perkBtn').onclick=openPerks;
+$('thOk').onclick=()=>endPreview(true);
+$('thNo').onclick=()=>endPreview(false);
+
 $('infoX').onclick=()=>$('infoOv').classList.remove('on');
 $('infoOv').onclick=e=>{if(e.target.id==='infoOv')$('infoOv').classList.remove('on')};
 let dTaps=[];
