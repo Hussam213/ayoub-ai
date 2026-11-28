@@ -176,7 +176,7 @@ aside.open{transform:none}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInAnonymously,GoogleAuthProvider,linkWithPopup,signInWithPopup,signInWithCredential,signOut,EmailAuthProvider,linkWithCredential,signInWithEmailAndPassword,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {initializeFirestore,getFirestore,doc,setDoc,updateDoc,addDoc,deleteDoc,collection,query,orderBy,limit,onSnapshot,getDocs,getDoc,serverTimestamp,increment,writeBatch,runTransaction} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {initializeFirestore,getFirestore,doc,setDoc,updateDoc,addDoc,deleteDoc,collection,query,orderBy,limit,onSnapshot,getDocs,getDoc,serverTimestamp,increment,writeBatch,runTransaction,where} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const ADMIN="ayophussam21@gmail.com";
 let GKEY='';
@@ -614,17 +614,18 @@ function watchInvite(){
     inv.vip=d.vip===true||user.email===ADMIN;
     watchCode();grantVip();invUI();
   },()=>{});
-  if(inv.code)watchCode();
+  watchCode();
 }
 function watchCode(){
-  if(!inv.code||codeWatched===inv.code)return;
+  if(!user||user.isAnonymous||codeWatched===user.uid)return;
   if(offInvCode){try{offInvCode()}catch(e){}offInvCode=null}
-  codeWatched=inv.code;
-  offInvCode=onSnapshot(doc(db,'codes',inv.code),s=>{
-    const d=s.data()||{};
-    if(!s.exists()||(d.owner&&d.owner!==user.uid))return;
-    inv.n=d.n||0;inv.loaded=true;grantVip();invUI();
-  },()=>{});
+  codeWatched=user.uid;
+  // بنجمع عدّاد كل أكواد الحساب (لو الكود اتغير مع الوقت، الدعوات القديمة تفضل محسوبة)
+  offInvCode=onSnapshot(query(collection(db,'codes'),where('owner','==',user.uid)),s=>{
+    let total=0;
+    s.docs.forEach(d=>{const v=d.data()||{};total+=(+v.n||0)});
+    inv.n=total;inv.loaded=true;grantVip();invUI();
+  },e=>console.warn('codes',e));
 }
 async function grantVip(){
   if(!user||user.isAnonymous||!inv.code||inv.vip||inv.n<VIP_AT||vipTrying)return;
