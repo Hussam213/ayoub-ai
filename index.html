@@ -495,7 +495,12 @@ $('micBtn').onclick=()=>{
 /* ===== نظام الدعوات ===== */
 const INV_MAX=10,VIP_AT=5;
 let inv={code:'',n:0,vip:false,invBy:'',loaded:false},offInvUser=null,offInvCode=null,codeWatched='',vipTrying=false;
-function randCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const a=new Uint8Array(6);crypto.getRandomValues(a);let s='';for(let i=0;i<6;i++)s+=A[a[i]%A.length];return s}
+async function deriveCode(uid){
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';
+  try{const b=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ayoub-invite-2026:'+uid)));for(let i=0;i<6;i++)s+=A[b[i]%A.length]}
+  catch(e){for(let i=0;i<6;i++)s+=A[(uid.charCodeAt(i%uid.length)*7+i*3)%A.length]}
+  return s;
+}
 function refFromUrl(){
   let c='';
   try{c=(new URLSearchParams(location.search).get('ref')||'').trim().toUpperCase()}catch(e){}
@@ -516,13 +521,24 @@ function invUI(){
 }
 async function ensureCode(){
   const uref=doc(db,'users',user.uid);
-  const d=(await getDoc(uref)).data()||{};
+  let d={};
+  try{d=(await getDoc(uref)).data()||{}}catch(e){}
   if(d.code)return d.code;
-  for(let i=0;i<8;i++){
-    const c=randCode();
-    try{await setDoc(doc(db,'codes',c),{owner:user.uid,n:0,at:Date.now()});await updateDoc(uref,{code:c});return c}catch(e){}
+  const base=await deriveCode(user.uid);
+  for(let i=0;i<4;i++){
+    const c=i?base+i:base,cref=doc(db,'codes',c);
+    try{
+      const cs=await getDoc(cref);
+      if(cs.exists()){
+        if((cs.data()||{}).owner===user.uid){await updateDoc(uref,{code:c}).catch(()=>{});return c}
+        continue;
+      }
+      await setDoc(cref,{owner:user.uid,n:0,at:Date.now()});
+      await updateDoc(uref,{code:c}).catch(()=>{});
+      return c;
+    }catch(e){console.warn('code',e);break}
   }
-  return '';
+  return base;
 }
 async function redeem(){
   const code=refFromUrl();
