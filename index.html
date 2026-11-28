@@ -549,6 +549,7 @@ function invUI(){
 async function ensureCode(){
   const uref=doc(db,'users',user.uid);
   const base=await deriveCode(user.uid);
+  const wantName=String(user.displayName||'').trim();
   for(let i=0;i<4;i++){
     const c=i?base+i:base,cref=doc(db,'codes',c);
     try{
@@ -556,14 +557,15 @@ async function ensureCode(){
       if(cs.exists()){
         const cd=cs.data()||{};
         if(cd.owner===user.uid){
-          const nm=String(user.displayName||'').trim();
-          if(nm&&String(cd.ownerName||'').trim()!==nm)await updateDoc(cref,{ownerName:nm}).catch(()=>{});
+          const nm=String(cd.ownerName||'').trim();
+          // كود قديم من غير اسم: بنعمل كود جديد بنفس الحساب واسمه علشان شاشة الدعوة توريه
+          if(wantName&&!nm&&!(cd.n||0))continue;
           await updateDoc(uref,{code:c}).catch(()=>{});
           return c;
         }
         continue;
       }
-      await setDoc(cref,{owner:user.uid,n:0,at:Date.now(),ownerName:user.displayName||''});
+      await setDoc(cref,{owner:user.uid,n:0,at:Date.now(),ownerName:wantName});
       await updateDoc(uref,{code:c}).catch(()=>{});
       return c;
     }catch(e){console.warn('code',e);break}
