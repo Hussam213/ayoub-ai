@@ -379,7 +379,7 @@ function openAuth(){
   $('aUp').onclick=async()=>{const{e,p}=vals();if(!e||!p)return msg('اكتب الإيميل وكلمة السر');if(bad(e))return;msg('...');try{
     const cr=EmailAuthProvider.credential(e,p);
     if(auth.currentUser&&auth.currentUser.isAnonymous){await linkWithCredential(auth.currentUser,cr);user=auth.currentUser;await updateDoc(doc(db,'users',user.uid),{name:e.split('@')[0],email:e,isAnonymous:false}).catch(()=>{});ui()}
-    d.remove();toast('تم إنشاء الحساب وحفظ محادثاتك')}catch(x){msg(authErr(x.code))}};
+    d.remove();toast('تم إنشاء الحساب وحفظ محادثاتك');initInvite().catch(()=>{})}catch(x){msg(authErr(x.code))}};
   $('aFg').onclick=async()=>{const{e}=vals();if(!e)return msg('اكتب الإيميل الأول');if(bad(e))return;try{await sendPasswordResetEmail(auth,e);msg('بعتنا رابط تغيير كلمة السر على الإيميل (شوف السبام كمان)')}catch(x){msg(authErr(x.code))}};
 }
 $('eBtn').onclick=openAuth;
