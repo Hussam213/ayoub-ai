@@ -521,9 +521,6 @@ function invUI(){
 }
 async function ensureCode(){
   const uref=doc(db,'users',user.uid);
-  let d={};
-  try{d=(await getDoc(uref)).data()||{}}catch(e){}
-  if(d.code)return d.code;
   const base=await deriveCode(user.uid);
   for(let i=0;i<4;i++){
     const c=i?base+i:base,cref=doc(db,'codes',c);
@@ -568,7 +565,6 @@ function watchInvite(){
     const d=s.data()||{};
     if(d.invBy)inv.invBy=d.invBy;
     inv.vip=d.vip===true;
-    if(d.code)inv.code=d.code;
     watchCode();grantVip();invUI();
   },()=>{});
   if(inv.code)watchCode();
@@ -598,8 +594,8 @@ async function initInvite(){
   refFromUrl();
   try{
     const d=(await getDoc(doc(db,'users',user.uid))).data()||{};
-    inv.invBy=d.invBy||'';inv.vip=d.vip===true;inv.code=d.code||'';
-    if(!inv.code)inv.code=await ensureCode();
+    inv.invBy=d.invBy||'';inv.vip=d.vip===true;
+    inv.code=await ensureCode();
     if(!inv.invBy)await redeem();
     watchInvite();
   }catch(e){console.warn('invite',e)}
