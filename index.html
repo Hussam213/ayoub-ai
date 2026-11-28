@@ -564,7 +564,7 @@ function watchInvite(){
   offInvUser=onSnapshot(doc(db,'users',user.uid),s=>{
     const d=s.data()||{};
     if(d.invBy)inv.invBy=d.invBy;
-    inv.vip=d.vip===true;
+    inv.vip=d.vip===true||user.email===ADMIN;
     watchCode();grantVip();invUI();
   },()=>{});
   if(inv.code)watchCode();
@@ -594,7 +594,7 @@ async function initInvite(){
   refFromUrl();
   try{
     const d=(await getDoc(doc(db,'users',user.uid))).data()||{};
-    inv.invBy=d.invBy||'';inv.vip=d.vip===true;
+    inv.invBy=d.invBy||'';inv.vip=d.vip===true||user.email===ADMIN;
     inv.code=await ensureCode();
     if(!inv.invBy)await redeem();
     watchInvite();
