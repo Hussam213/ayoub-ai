@@ -127,7 +127,16 @@ aside.open{transform:none}
 .gate button{width:100%;justify-content:center}
 .inst{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:30;background:#12332d;border:1px solid var(--c1);border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;max-width:92%;width:max-content;font-size:14px;line-height:1.6;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .inst button{border-radius:10px;padding:7px 12px;font-weight:700}.inst .go{background:linear-gradient(135deg,var(--c1),var(--c2));color:#07070f;border:0}.inst .no{background:none;border:0;color:var(--txt);opacity:.7;font-size:18px;padding:4px 8px}
-.att{width:42px;height:42px}.prev{max-width:820px;margin:0 auto 8px;display:flex;gap:8px;align-items:center}.prev[hidden]{display:none}.prev .pw{position:relative}.prev img{height:64px;width:64px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}.prev button{position:absolute;top:-6px;inset-inline-start:-6px;width:22px;height:22px;border-radius:50%;background:#a3321f;color:#fff;border:0;font-size:13px;line-height:22px;cursor:pointer}.thumb{display:block;max-width:220px;max-height:220px;border-radius:12px;margin-bottom:6px}.wabar{position:fixed;top:0;left:0;right:0;z-index:60;height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 40px;background:linear-gradient(90deg,#123a33,#1a4a40);border-bottom:1px solid rgba(205,184,140,.45);color:#f3eee0;font-size:13.5px;box-shadow:0 4px 18px rgba(0,0,0,.35)}.wabar a.go{background:#cdb88c;color:#0d2a25;font-weight:700;padding:5px 13px;border-radius:999px;text-decoration:none;white-space:nowrap}.wabar .x{position:absolute;inset-inline-end:8px;top:9px;width:26px;height:26px;border:0;background:transparent;color:#cdb88c;font-size:18px;cursor:pointer}.wabar .wbtns{display:flex;gap:8px;align-items:center}.wabar .wt{white-space:nowrap}.wabar .dot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 4px rgba(74,222,128,.18);flex:none}body.hasbar .app{padding-top:44px;box-sizing:border-box}@media(max-width:420px){.wabar{font-size:11.5px;gap:6px;padding:0 34px 0 34px}.wabar .wt{overflow:hidden;text-overflow:ellipsis;min-width:0}.wabar .wbtns{gap:5px;flex:none}.wabar a.go{padding:5px 10px;font-size:12px}}</style>
+.att{width:42px;height:42px}.prev{max-width:820px;margin:0 auto 8px;display:flex;gap:8px;align-items:center}.prev[hidden]{display:none}.prev .pw{position:relative}.prev img{height:64px;width:64px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}.prev button{position:absolute;top:-6px;inset-inline-start:-6px;width:22px;height:22px;border-radius:50%;background:#a3321f;color:#fff;border:0;font-size:13px;line-height:22px;cursor:pointer}.thumb{display:block;max-width:220px;max-height:220px;border-radius:12px;margin-bottom:6px}.wabar{position:fixed;top:0;left:0;right:0;z-index:60;height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 40px;background:linear-gradient(90deg,#123a33,#1a4a40);border-bottom:1px solid rgba(205,184,140,.45);color:#f3eee0;font-size:13.5px;box-shadow:0 4px 18px rgba(0,0,0,.35)}.wabar a.go{background:#cdb88c;color:#0d2a25;font-weight:700;padding:5px 13px;border-radius:999px;text-decoration:none;white-space:nowrap}.wabar .x{position:absolute;inset-inline-end:8px;top:9px;width:26px;height:26px;border:0;background:transparent;color:#cdb88c;font-size:18px;cursor:pointer}.wabar .wbtns{display:flex;gap:8px;align-items:center}.wabar .wt{white-space:nowrap}.wabar .dot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 4px rgba(74,222,128,.18);flex:none}body.hasbar .app{padding-top:44px;box-sizing:border-box}@media(max-width:420px){.wabar{font-size:11.5px;gap:6px;padding:0 34px 0 34px}.wabar .wt{overflow:hidden;text-overflow:ellipsis;min-width:0}.wabar .wbtns{gap:5px;flex:none}.wabar a.go{padding:5px 10px;font-size:12px}}.vip{background:linear-gradient(135deg,#cdb88c,#efe6cf);color:#0d2a25;font-weight:800;font-size:11px;padding:2px 8px;border-radius:99px;letter-spacing:.3px;flex:none}
+.cnt{font-size:12px;color:var(--c1);font-weight:700}
+.invnote{font-size:13px;line-height:2;opacity:.9;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.invrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 8px;font-size:14px}
+.prg{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.prg i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2d6a58,#cdb88c);transition:width .4s}
+.invlink{direction:ltr;text-align:left;word-break:break-all;font-size:12px;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;padding:10px;margin:12px 0;color:var(--c2);font-family:ui-monospace,monospace}
+.invbtns{display:flex;gap:8px;flex-wrap:wrap}
+.invbtns .btn,.invbtns a.btn{flex:1 1 140px;text-align:center;display:flex;align-items:center;justify-content:center;color:var(--txt);text-decoration:none}
+</style>
 </head>
 <body class="hasbar">
 <div class="wabar" id="wabar"><span class="dot"></span><span class="wt">Ayoub Ai متاح على واتساب وتيليجرام</span><span class="wbtns"><a class="go" href="https://wa.me/201124076875?text=Hey%20AYOUB%20Ai%21" target="_blank" rel="noopener">واتساب</a><a class="go" href="https://t.me/Ai_Ayoub_bot" target="_blank" rel="noopener">تيليجرام</a></span><button class="x" id="wabarX" aria-label="إغلاق" type="button">×</button></div>
@@ -141,6 +150,7 @@ aside.open{transform:none}
     <div class="who" id="who"></div>
     <button class="btn gbtn" id="gBtn"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span>تسجيل الدخول بجوجل (اختياري)</span></button>
     <button class="btn" id="eBtn" style="justify-content:center">تسجيل بالإيميل وكلمة سر</button>
+    <button class="btn" id="invBtn" style="display:none;justify-content:center">🎁 الدعوات</button>
     <button class="btn" id="outBtn" style="display:none">تسجيل الخروج</button>
   </div>
 </aside>
@@ -157,7 +167,7 @@ aside.open{transform:none}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInAnonymously,GoogleAuthProvider,linkWithPopup,signInWithPopup,signInWithCredential,signOut,EmailAuthProvider,linkWithCredential,signInWithEmailAndPassword,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {initializeFirestore,getFirestore,doc,setDoc,updateDoc,addDoc,deleteDoc,collection,query,orderBy,limit,onSnapshot,getDocs,getDoc,serverTimestamp,increment,writeBatch} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {initializeFirestore,getFirestore,doc,setDoc,updateDoc,addDoc,deleteDoc,collection,query,orderBy,limit,onSnapshot,getDocs,getDoc,serverTimestamp,increment,writeBatch,runTransaction} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const ADMIN="ayophussam21@gmail.com";
 let GKEY='';
@@ -321,7 +331,7 @@ function ui(){
   const w=$('who');
   if(user&&!user.isAnonymous){
     w.innerHTML=(user.photoURL?'<img src="'+user.photoURL+'" referrerpolicy="no-referrer">':'')+'<div><b></b><span></span></div>';
-    w.querySelector('b').textContent=user.displayName||'مستخدم';w.querySelector('span').textContent=user.email||'';
+    w.querySelector('b').textContent=user.displayName||'مستخدم';w.querySelector('span').textContent=user.email||'';if(inv.vip){const v=document.createElement('span');v.className='vip';v.textContent='VIP';w.appendChild(v)}
   }else w.innerHTML='<div><b>زائر</b><span>محادثاتك محفوظة على هذا الجهاز. سجّل دخول لحفظها على حسابك.</span></div>';
   $('gBtn').style.display=(user&&!user.isAnonymous)||IN_APP?'none':'flex';
   $('eBtn').style.display=user&&!user.isAnonymous?'none':'flex';
@@ -336,6 +346,7 @@ onAuthStateChanged(auth,async u=>{
   if(sid)await beat(true);
   user=u;ui();
   if(typeof ensureKey==='function')ensureKey().catch(()=>{});
+  initInvite().catch(()=>{});
   if(changed){sid=null;chatId=null;msgs=[];render();watchChats();await startSession()}
   else await updateDoc(doc(db,'users',u.uid),{name:u.displayName||'زائر',email:u.email||'',photo:u.photoURL||'',isAnonymous:u.isAnonymous}).catch(()=>{});
 });
@@ -344,7 +355,7 @@ $('gBtn').onclick=async()=>{
   const p=new GoogleAuthProvider();
   try{
     if(auth.currentUser&&auth.currentUser.isAnonymous){
-      try{await linkWithPopup(auth.currentUser,p);user=auth.currentUser;ui();await updateDoc(doc(db,'users',user.uid),{name:user.displayName||'',email:user.email||'',photo:user.photoURL||'',isAnonymous:false});toast('تم تسجيل الدخول وحفظ محادثاتك')}
+      try{await linkWithPopup(auth.currentUser,p);user=auth.currentUser;ui();await updateDoc(doc(db,'users',user.uid),{name:user.displayName||'',email:user.email||'',photo:user.photoURL||'',isAnonymous:false});toast('تم تسجيل الدخول وحفظ محادثاتك');initInvite().catch(()=>{})}
       catch(e){if(e.code==='auth/credential-already-in-use'){await signInWithCredential(auth,GoogleAuthProvider.credentialFromError(e))}else throw e}
     }else await signInWithPopup(auth,p);
   }catch(e){if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast('تعذر الدخول بجوجل: '+(e.code||''))}
@@ -481,7 +492,125 @@ $('micBtn').onclick=()=>{
   try{rec.start()}catch(e){rec=null;$('micBtn').classList.remove('rec')}
 };
 
+/* ===== نظام الدعوات ===== */
+const INV_MAX=10,VIP_AT=5;
+let inv={code:'',n:0,vip:false,invBy:'',loaded:false},offInvUser=null,offInvCode=null,codeWatched='',vipTrying=false;
+function randCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const a=new Uint8Array(6);crypto.getRandomValues(a);let s='';for(let i=0;i<6;i++)s+=A[a[i]%A.length];return s}
+function refFromUrl(){
+  let c='';
+  try{c=(new URLSearchParams(location.search).get('ref')||'').trim().toUpperCase()}catch(e){}
+  if(/^[A-Z0-9]{4,12}$/.test(c)){try{localStorage.setItem('ay_ref',c)}catch(e){}return c}
+  try{return localStorage.getItem('ay_ref')||''}catch(e){return ''}
+}
+function isGoogleUser(){return !!(user&&(user.providerData||[]).some(p=>p.providerId==='google.com'))}
+function freshAccount(){
+  try{const t=user&&user.metadata&&user.metadata.creationTime;return !t||(Date.now()-new Date(t).getTime())<6048e5}catch(e){return true}
+}
+function invLink(){return 'https://hussam213.github.io/ayoub-ai/?ref='+inv.code}
+function invUI(){
+  const b=$('invBtn');if(!b)return;
+  const on=!!(user&&!user.isAnonymous);
+  b.style.display=on?'flex':'none';
+  if(!on)return;
+  b.innerHTML=inv.vip?'👑 الدعوات <span class="vip">VIP</span>':'🎁 الدعوات'+(inv.loaded?' <span class="cnt">'+inv.n+'/'+INV_MAX+'</span>':'');
+}
+async function ensureCode(){
+  const uref=doc(db,'users',user.uid);
+  const d=(await getDoc(uref)).data()||{};
+  if(d.code)return d.code;
+  for(let i=0;i<8;i++){
+    const c=randCode();
+    try{await setDoc(doc(db,'codes',c),{owner:user.uid,n:0,at:Date.now()});await updateDoc(uref,{code:c});return c}catch(e){}
+  }
+  return '';
+}
+async function redeem(){
+  const code=refFromUrl();
+  if(!code||!isGoogleUser()||!freshAccount()){try{localStorage.removeItem('ay_ref')}catch(e){}return}
+  const uref=doc(db,'users',user.uid);
+  if(((await getDoc(uref)).data()||{}).invBy){try{localStorage.removeItem('ay_ref')}catch(e){}return}
+  try{
+    await runTransaction(db,async tx=>{
+      const me=await tx.get(uref);
+      if((me.data()||{}).invBy)return;
+      const cref=doc(db,'codes',code),cs=await tx.get(cref);
+      if(!cs.exists())throw new Error('code not found');
+      const cd=cs.data()||{};
+      if(!cd.owner||cd.owner===user.uid)throw new Error('own code');
+      if((cd.n||0)>=INV_MAX)throw new Error('invites full');
+      tx.update(cref,{n:(cd.n||0)+1});
+      tx.update(uref,{invBy:cd.owner,invCode:code,invAt:Date.now()});
+    });
+    try{localStorage.removeItem('ay_ref')}catch(e){}
+    toast('تم تسجيلك بدعوة من صاحبك ✅');
+  }catch(e){console.warn('redeem',e)}
+}
+function watchInvite(){
+  if(!user||user.isAnonymous)return;
+  if(offInvUser){try{offInvUser()}catch(e){}offInvUser=null}
+  offInvUser=onSnapshot(doc(db,'users',user.uid),s=>{
+    const d=s.data()||{};
+    if(d.invBy)inv.invBy=d.invBy;
+    inv.vip=d.vip===true;
+    if(d.code)inv.code=d.code;
+    watchCode();grantVip();invUI();
+  },()=>{});
+  if(inv.code)watchCode();
+}
+function watchCode(){
+  if(!inv.code||codeWatched===inv.code)return;
+  if(offInvCode){try{offInvCode()}catch(e){}offInvCode=null}
+  codeWatched=inv.code;
+  offInvCode=onSnapshot(doc(db,'codes',inv.code),s=>{
+    const d=s.data()||{};
+    if(!s.exists()||(d.owner&&d.owner!==user.uid))return;
+    inv.n=d.n||0;inv.loaded=true;grantVip();invUI();
+  },()=>{});
+}
+async function grantVip(){
+  if(!user||user.isAnonymous||!inv.code||inv.vip||inv.n<VIP_AT||vipTrying)return;
+  vipTrying=true;
+  try{await updateDoc(doc(db,'users',user.uid),{vip:true,vipAt:Date.now()})}catch(e){console.warn('vip',e)}finally{vipTrying=false}
+}
+async function initInvite(){
+  if(!user||user.isAnonymous){
+    inv={code:'',n:0,vip:false,invBy:'',loaded:false};codeWatched='';
+    if(offInvUser){try{offInvUser()}catch(e){}offInvUser=null}
+    if(offInvCode){try{offInvCode()}catch(e){}offInvCode=null}
+    invUI();return;
+  }
+  refFromUrl();
+  try{
+    const d=(await getDoc(doc(db,'users',user.uid))).data()||{};
+    inv.invBy=d.invBy||'';inv.vip=d.vip===true;inv.code=d.code||'';
+    if(!inv.code)inv.code=await ensureCode();
+    if(!inv.invBy)await redeem();
+    watchInvite();
+  }catch(e){console.warn('invite',e)}
+  invUI();
+}
+function openInvites(){
+  if(!user||user.isAnonymous){toast('سجل دخول بجوجل الأول');return}
+  const left=Math.max(0,INV_MAX-inv.n),pct=Math.min(100,Math.round(inv.n/INV_MAX*100)),toVip=Math.max(0,VIP_AT-inv.n);
+  let h='<div class="invnote">كل حساب عنده <b>'+INV_MAX+' دعوات</b> بس. الدعوة بتتحسب لما اللي بتدعوه <b>يسجل بحساب جوجل</b> من لينكك (الزائر أو الإيميل مش بيتحسبوا). وأول ما <b>'+VIP_AT+' مسجلين</b> يدخلوا بلينكك، حسابك يبقى <b>VIP</b>.</div>';
+  h+='<div class="invrow"><span>استخدمت <b>'+inv.n+'</b> من '+INV_MAX+'</span><span class="tag'+(inv.vip?' g':'')+'">'+(inv.vip?'👑 أنت VIP':'باقي لك '+left+' دعوة')+'</span></div>';
+  h+='<div class="prg"><i style="width:'+pct+'%"></i></div>';
+  h+='<div class="invlink" id="invLink">'+(inv.code?esc(invLink()):'جارٍ تجهيز اللينك...')+'</div>';
+  h+='<div class="invbtns"><button class="btn" id="invCopy"'+(inv.code?'':' disabled')+'>نسخ اللينك</button><a class="btn" id="invShare"'+(inv.code?'':' style="opacity:.5;pointer-events:none"')+' target="_blank" rel="noopener">مشاركة على واتساب</a></div>';
+  h+='<div class="invnote" style="margin-top:12px">'+(inv.vip?'👑 حسابك على خطة VIP. شكرًا لأنك بتجيب أصحابك.':'لسه فاضل <b>'+toVip+'</b> مسجلين عشان تاخد شارة VIP.')+'</div>';
+  showInfo('🎁 الدعوات',h);
+  const cp=$('invCopy');
+  if(cp&&inv.code)cp.onclick=async()=>{
+    const t=invLink();
+    try{await navigator.clipboard.writeText(t);toast('تم نسخ اللينك')}
+    catch(e){const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('تم نسخ اللينك')}catch(x){toast('حدد اللينك وانسخه')}ta.remove()}
+  };
+  const sh=$('invShare');
+  if(sh&&inv.code)sh.href='https://wa.me/?text='+encodeURIComponent('جرّب Ayoub Ai، مساعد ذكي بيرد عليك في ثواني 👇\n'+invLink());
+}
+
 function showInfo(t,h){$('infoT').textContent=t;$('infoB').innerHTML=h;$('infoOv').classList.add('on')}
+$('invBtn').onclick=openInvites;
 $('infoX').onclick=()=>$('infoOv').classList.remove('on');
 $('infoOv').onclick=e=>{if(e.target.id==='infoOv')$('infoOv').classList.remove('on')};
 let dTaps=[];
