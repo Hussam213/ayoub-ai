@@ -823,7 +823,7 @@ $('infoX').onclick=()=>$('infoOv').classList.remove('on');
 $('infoOv').onclick=e=>{if(e.target.id==='infoOv')$('infoOv').classList.remove('on')};
 let dTaps=[];
 $('devLink').onclick=e=>{e.preventDefault();const n=Date.now();dTaps=dTaps.filter(t=>n-t<4000);dTaps.push(n);if(dTaps.length>=5){dTaps=[];const on=!isOwnerDev();localStorage.setItem('ay_owner',on?'1':'0');if(on){sid=null;localStorage.removeItem('ay_sess')}toast(on?'وضع المالك شغّال: الجهاز ده مش هيتسجّل':'وضع المالك اتقفل');return}showInfo('معلومات المطور','<div>اسم المطور: <b>/HUSSAM AYOUB</b></div>')};
-$('ctLink').onclick=e=>{e.preventDefault();showInfo('تواصل معنا','<div>للشكاوي واقتراح تحسينات تواصل معنا:</div><div class="row"><span>فون:</span><a href="tel:+201032240733" dir="ltr">01032240733</a></div><div class="row"><span>واتساب:</span><a href="https://wa.me/201032240733" target="_blank" rel="noopener" dir="ltr">01032240733</a></div>')};
+$('ctLink').onclick=e=>{e.preventDefault();showInfo('تواصل معنا','<div>للشكاوي واقتراح تحسينات تواصل معنا:</div><div class="row"><span>فون:</span><a href="tel:+201032240733" dir="ltr">01032240733</a></div><div class="row"><span>واتساب:</span><a href="https://wa.me/201032240733" target="_blank" rel="noopener" dir="ltr">01032240733</a></div><div class="row"><span>إيميل:</span><a href="mailto:ayoub.ai.info@gmail.com" dir="ltr">ayoub.ai.info@gmail.com</a></div>')};
 
 let guestSecs=+(localStorage.getItem('ay_g')||0);const LIMIT=120;
 function gate(){
