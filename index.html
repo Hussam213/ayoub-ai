@@ -300,7 +300,7 @@ const WEB_SYS='أنت تحوّل طلب المستخدم إلى خطة تنفي�
 async function webPlan(q){
   for(const model of ['gemini-3.5-flash','gemini-3.5-flash-lite']){
     try{
-      const r=await fetch(BASE+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},body:JSON.stringify({systemInstruction:{parts:[{text:WEB_SYS}]},contents:[{role:'user',parts:[{text:q}]}],generationConfig:{responseMimeType:'application/json',responseSchema:WEB_SCHEMA,temperature:0}})});
+      const r=await fetch(BASE+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},signal:AbortSignal.timeout(20000),body:JSON.stringify({systemInstruction:{parts:[{text:WEB_SYS}]},contents:[{role:'user',parts:[{text:q}]}],generationConfig:{responseMimeType:'application/json',responseSchema:WEB_SCHEMA,temperature:0}})});
       if(!r.ok)continue;
       const j=await r.json();
       const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
@@ -337,13 +337,13 @@ function webCode(steps){
 }
 
 async function webRun(url,steps){
-  const r=await fetch(FC+'/scrape',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:url,formats:['markdown']})});
+  const r=await fetch(FC+'/scrape',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(30000),body:JSON.stringify({url:url,formats:['markdown']})});
   const sj=await r.json().catch(()=>({}));
   if(!sj||!sj.success)throw new Error('الصفحة ماتفتحتش');
   const sid=sj.data&&sj.data.metadata&&sj.data.metadata.scrapeId;
   let res=null,err='';
   try{
-    const ir=await fetch(FC+'/scrape/'+sid+'/interact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:webCode(steps),language:'node'})});
+    const ir=await fetch(FC+'/scrape/'+sid+'/interact',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(80000),body:JSON.stringify({code:webCode(steps),language:'node'})});
     const j=await ir.json().catch(()=>({}));
     err=j.error||'';
     if(j.result){try{res=JSON.parse(j.result)}catch(e){res={text:String(j.result).slice(0,12000)}}}
@@ -371,18 +371,20 @@ async function runWeb(q){
   const page=String((res.text||res.fallback||'')).trim();
   if(!page)return '⚠️ الصفحة مافتحتش أو مافيهاش نص. جرّب رابط تاني أو خطوات أبسط.';
   let ans='';
-  const ask='طلب المستخدم: '+q+'\n\nمحتوى الصفحة بعد تنفيذ الخطوات (من '+res.url+'):\n'+page.slice(0,9000)+'\n\nردّ بالمصري في حدود 6 سطور: الأول قول عملت إيه بالظبط، وبعدين الإجابة أو اللي لقيته. لو الصفحة فيها تحقق أمني أو منع دخول أو رسالة خطأ، قول كده بصراحة وماتألفش نتيجة. لو المحتوى مش فيه إجابة السؤال قول إنه مش موجود في الصفحة.';
+  const clean=String(res.fallback||'').replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\n{3,}/g,'\n\n').trim();
+  const body=(clean.length>300?clean:page).slice(0,6000);
+  const ask='طلب المستخدم: '+q+'\n\nمحتوى الصفحة بعد تنفيذ الخطوات (من '+res.url+'):\n'+body+'\n\nردّ بالمصري في حدود 6 سطور: الأول قول عملت إيه بالظبط، وبعدين الإجابة أو اللي لقيته. لو الصفحة فيها تحقق أمني أو منع دخول أو رسالة خطأ، قول كده بصراحة وماتألفش نتيجة. لو المحتوى مش فيه إجابة السؤال قول إنه مش موجود في الصفحة.';
   for(const model of ['gemini-3.5-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.6-flash']){
     if((BAD[model]||0)>Date.now())continue;
     try{
-      const r=await fetch(BASE+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},body:JSON.stringify({contents:[{role:'user',parts:[{text:ask}]}]})});
-      if(!r.ok){if([429,503,404,500].includes(r.status))BAD[model]=Date.now()+180000;continue}
+      const r=await fetch(BASE+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},signal:AbortSignal.timeout(25000),body:JSON.stringify({contents:[{role:'user',parts:[{text:ask}]}],generationConfig:{maxOutputTokens:1024}})});
+      if(!r.ok){console.log('websum',model,r.status);if([429,503,404,500].includes(r.status))BAD[model]=Date.now()+180000;continue}
       const j=await r.json();
       ans=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
       if(ans)break;
-    }catch(e){BAD[model]=Date.now()+120000}
+    }catch(e){console.log('websum err',model,String(e&&e.message||e).slice(0,80));BAD[model]=Date.now()+120000}
   }
-  if(!ans)ans=String(res.fallback||page).replace(/\s+/g,' ').trim().slice(0,450);
+  if(!ans)ans=(clean||page.replace(/\s+/g,' ')).slice(0,600);
   const head=(interactive?'🌐 نفّذت الخطوات على ':'🌐 قرأت ')+(res.title||res.url);
   return head+'\n\n'+ans+(res.stepError?'\n\n(ملاحظة: خطوة ماكملتش: '+String(res.stepError).slice(0,120)+')':'');
 }
