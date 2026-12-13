@@ -224,3 +224,12 @@ same guard as the bot (one cheap Gemini call, only for signed-in users), then ca
 the user's Firebase ID token: /login-link to mint, /vault to list, /vault/delete to forget.
 One link per message, host+path site keys, and a short acknowledgement is never treated as a
 request - exactly the bot's rules. Anonymous visitors are untouched: no classifier call, no vault.
+
+## Dec 13, 17:10 - site chat: same sign-in-wall honesty as the bot
+
+The site chat already ran owner tasks inside the saved session via the Worker `/run`.
+What it lacked was the honest wall: `res.session` from the Worker only means a login is
+stored, so a Google-only site was reported as "🔐 دخلت بجلستك المحفوظة" while the page
+was still a login form. Now `loginGate()` checks the page: Google-only walls and
+password walls are named, the header only claims the saved session when we are really
+through, and a Google-only site says no saved password can open it (send a screenshot).

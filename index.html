@@ -460,7 +460,9 @@ async function runWeb(q){
   let ans='';
   const clean=String(res.fallback||'').replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\n{3,}/g,'\n\n').trim();
   const body=(clean.length>300?clean:page).slice(0,6000);
-  const ask='طلب المستخدم: '+q+'\n\nمحتوى الصفحة بعد تنفيذ الخطوات (من '+res.url+'):\n'+body+'\n\nردّ بالمصري في حدود 6 سطور: الأول قول عملت إيه بالظبط، وبعدين الإجابة أو اللي لقيته. لو الصفحة فيها تحقق أمني أو منع دخول أو رسالة خطأ، قول كده بصراحة وماتألفش نتيجة. لو المحتوى مش فيه إجابة السؤال قول إنه مش موجود في الصفحة.';
+  const gate=/باستخدام\s*Google|Sign in with Google|Continue with Google|تسجيل الدخول متاح بحساب Google/i.test(page)?'google':(/(تسجيل الدخول|تسجيل دخول|Sign in|Log in|Login)/i.test(page)&&/(باسورد|كلمة المرور|password)/i.test(page)?'password':'');
+  const inside=!!res.session&&!gate;
+  const ask='طلب المستخدم: '+q+'\n\nمحتوى الصفحة بعد تنفيذ الخطوات (من '+res.url+'):\n'+body+'\n\nردّ بالمصري في حدود 6 سطور: الأول قول عملت إيه بالظبط، وبعدين الإجابة أو اللي لقيته. لو الصفحة فيها تحقق أمني أو منع دخول أو رسالة خطأ، قول كده بصراحة وماتألفش نتيجة. لو المحتوى مش فيه إجابة السؤال قول إنه مش موجود في الصفحة.'+(inside?'\n\nمهم: انت شغال جوه حساب المستخدم المسجل على الموقع ده (جلسة محفوظة). ماتقولش أبدًا إنك مش قادر تسجل دخول.':(gate?'\n\nمهم: الصفحة دي بتطلب تسجيل دخول وانت مش داخل بحساب. قول كده بصراحة، وماتقولش إنك شوفت حاجة مش ظاهرة في المحتوى.':''));
   for(const model of ['gemini-3.5-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.6-flash']){
     if((BAD[model]||0)>Date.now())continue;
     try{
@@ -472,8 +474,9 @@ async function runWeb(q){
     }catch(e){console.log('websum err',model,String(e&&e.message||e).slice(0,80));BAD[model]=Date.now()+120000}
   }
   if(!ans)ans=(clean||page.replace(/\s+/g,' ')).slice(0,600);
-  const head=(res.session?'🔐 دخلت بجلستك المحفوظة على ':(interactive?'🌐 نفّذت الخطوات على ':'🌐 قرأت '))+(res.title||res.url);
-  return head+'\n\n'+ans+(res.stepError?'\n\n(ملاحظة: خطوة ماكملتش: '+String(res.stepError).slice(0,120)+')':'');
+  const head=(inside?'🔐 دخلت بجلستك المحفوظة على ':(interactive?'🌐 نفّذت الخطوات على ':'🌐 قرأت '))+(res.title||res.url);
+  const gtail=gate==='google'?'\n\nبس خد بالك: الموقع ده بيسجل دخول بجوجل بس، فمفيش باسورد محفوظ هيفتحه. سجّل دخول من متصفحك وابعتلي سكرين شوت للصفحة أو الـQR وأنا أقراهولك.':(gate==='password'?'\n\nالموقع ده محتاج تسجيل دخول. دوس على "🔐 اربط موقع بحسابك" وسجّل دخول مرة واحدة، وبعدها هقدر أدخل مكانك.':'');
+  return head+'\n\n'+ans+gtail+(res.stepError?'\n\n(ملاحظة: خطوة ماكملتش: '+String(res.stepError).slice(0,120)+')':'');
 }
 function shrinkImg(url){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.88))};im.onerror=()=>rej(new Error('img'));im.src=url})}
 async function send(text,voice){
