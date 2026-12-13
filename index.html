@@ -305,7 +305,8 @@ async function hasSavedLogin(u){
   if(!user||user.isAnonymous)return false;
   const h=siteOf(u);if(!h)return false;
   const list=await savedSites();
-  return list.some(s=>h===s||h.endsWith('.'+s));
+  const host=x=>String(x).split('/')[0];
+  return list.some(s=>s===h||host(s)===host(h)||host(h).endsWith('.'+host(s)));
 }
 async function webRunSession(url,steps){
   const tok=await user.getIdToken();
@@ -622,8 +623,8 @@ $('lnkBtn').onclick=async()=>{
   if(!user||user.isAnonymous){toast('سجّل دخول بجوجل الأول عشان تربط موقع بحسابك.');return}
   const raw=prompt('اكتب اسم الموقع اللي عايز تربطه (مثال: github.com)');
   if(raw===null)return;
-  const site=String(raw).trim().toLowerCase().replace(/^https?:\/\//,'').replace(/^www\./,'').split('/')[0];
-  if(!/^[a-z0-9.-]{3,80}$/.test(site)){toast('اسم الموقع مش مفهوم. مثال: github.com');return}
+  const site=String(raw).trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//,'').replace(/^www\./,'').replace(/[?#].*$/,'').replace(/\/+$/,'');
+  if(!/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s"'<>]*)?$/.test(site)||site.length>120){toast('اسم الموقع مش مفهوم. مثال: github.com أو example.github.io/project');return}
   try{
     const tok=await user.getIdToken();
     const r=await fetch(WEB_API+'/login-link',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({site:site})});

@@ -160,10 +160,28 @@ async function readToken(env, token) {
   return d;
 }
 
+/*
+ * The site key is host plus path: s82461363-glitch.github.io/Elite-Center and
+ * github.com are different sites, and the key is what the record, the login page
+ * and the list all show. Browser sessions are still reused per host (see
+ * profileFor), because two paths on one host usually share one login.
+ */
 function siteKey(site) {
-  const s = String(site || '').toLowerCase().replace(/^https?:\/\//, '').split('/')[0].trim();
-  if (!/^[a-z0-9.-]{3,80}$/.test(s)) throw new Error('bad site');
-  return s;
+  let s = String(site || '').trim().toLowerCase();
+  s = s.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/^www\./, '');
+  s = s.split('#')[0].split('?')[0].replace(/\/+$/, '');
+  const parts = s.split('/').filter(Boolean);
+  const host = parts.shift() || '';
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) || host.length > 100) throw new Error('bad site');
+  const path = parts.map((p) => p.replace(/[^A-Za-z0-9._~%!$&'()*+,;=:@-]/g, '')).filter(Boolean).slice(0, 6).join('/');
+  const key = path ? host + '/' + path : host;
+  if (key.length > 120) throw new Error('bad site');
+  return key;
+}
+
+/** The host part of a site key: sessions live per host, labels live per host+path. */
+function hostKey(site) {
+  return String(site || '').split('/')[0];
 }
 
 async function audit(env, entry) {
@@ -245,7 +263,7 @@ function stepCode(steps, cred) {
 /* A per-owner browser profile: cookies and sessions stay tied to one verified id. */
 function profileFor(owner, site, stored) {
   return (stored ? 'acct-' : 'u-') +
-    owner.replace(/[^A-Za-z0-9-]/g, '').slice(0, 40) + '-' + site.replace(/[^A-Za-z0-9-]/g, '');
+    owner.replace(/[^A-Za-z0-9-]/g, '').slice(0, 40) + '-' + hostKey(site).replace(/[^A-Za-z0-9-]/g, '');
 }
 
 /* -------------------------------------------------------------- pages */
@@ -418,6 +436,30 @@ export default {
         }, 200, origin);
       }
 
+      /* ---- temporary probe: which handler served a message, and which branch it took ---- */
+      if (url.pathname === '/log' && request.method === 'POST') {
+        const me = await whoami(request, env);
+        const b = await request.json();
+        const k = 'p:' + Date.now() + ':' + b64u(crypto.getRandomValues(new Uint8Array(3)));
+        await env.VAULT.put(k, JSON.stringify({
+          t: new Date().toISOString(), owner: me.owner,
+          branch: String(b.branch || '').slice(0, 60),
+          msg: String(b.msg || '').slice(0, 200),
+          sha: String(b.sha || '').slice(0, 10),
+          dep: String(b.dep || '').slice(0, 30),
+          site: String(b.site || '').slice(0, 80)
+        }), { expirationTtl: 3600 });
+        return json({ ok: true }, 200, origin);
+      }
+      if (url.pathname === '/log' && request.method === 'GET') {
+        await whoami(request, env);
+        const list = await env.VAULT.list({ prefix: 'p:', limit: 1000 });
+        const keys = list.keys.slice(-30);
+        const entries = [];
+        for (const k of keys) { const v = await env.VAULT.get(k.name); if (v) { try { entries.push(JSON.parse(v)); } catch (e) {} } }
+        return json({ ok: true, entries }, 200, origin);
+      }
+
       /* ---- run a short step list in a real browser, inside the owner's session ---- */
       if (url.pathname === '/run' && request.method === 'POST') {
         const me = await whoami(request, env);
@@ -429,9 +471,10 @@ export default {
         if (!/^https?:\/\//i.test(start)) return json({ ok: false, error: 'bad url' }, 400, origin);
         let host = '';
         try { host = new URL(start).hostname.toLowerCase(); } catch (e) { return json({ ok: false, error: 'bad url' }, 400, origin); }
-        const site = siteKey(host);
+        const site = siteKey(start);
         const steps = cleanSteps(b.steps);
-        const blob = await env.VAULT.get('c:' + me.owner + ':' + site);
+        let blob = await env.VAULT.get('c:' + me.owner + ':' + site);
+        if (!blob && site.indexOf('/') > 0) blob = await env.VAULT.get('c:' + me.owner + ':' + hostKey(site));
         let cred = null;
         if (blob) { try { cred = await open(env, blob); } catch (e) { cred = null; } }
         const profile = profileFor(me.owner, site, !!blob);
