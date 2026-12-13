@@ -91,3 +91,34 @@ want the account-owned quota.
 - Selector drift: a site redesign breaks recorded steps silently. Prefer text-based steps.
 - The plan is only as good as the model's guess at the page structure. If it guesses wrong the
   page text still comes back, so the answer degrades to "here is what the page says".
+
+---
+
+## Update 13 Dec 2026, later the same day
+
+### The bot has it too
+`github.com/Hussam213/ayoub-ai-wa` (the WhatsApp webhook + Telegram bot, deployed on Vercel) now has the
+same flow in `lib/web.js`, wired into `api/webhook.js` (WhatsApp) and `api/telegram.js` (Telegram), with
+`lib/brain.js`'s system prompt updated so the bot knows it can open a site and do steps. Vercel deploys
+from `main`. Untested end to end from a real chat: verifying it means messaging the bot as the user.
+
+### Bug found on the first live run, and fixed
+The first live test returned the raw page text instead of an answer. Cause: the Gemini 3 models default to
+heavy thinking, so the planning and summary calls stalled until their timeouts. Fix: every web-path call
+now passes `thinkingConfig:{thinkingLevel:'low'}`. After that fix the live site answered properly.
+
+Also added: `AbortSignal.timeout` on every call in the web path, and a 95-second watchdog in `send()` so a
+stuck task can never leave the chat frozen in its busy state.
+
+### What is still shaky
+- Multi-step flows on heavy sites are hit or miss: one live run typed the query, clicked, and reported
+  honestly that the article had not loaded. The plan prompt now prefers `press Enter` after typing and
+  clicking the first result, but a task like "search Wikipedia and tell me the population" may still need
+  a second try.
+- The site's guest trial limit (120s) blocks anonymous testing. Signing in with Google is the way in.
+- Keyless Firecrawl is capped per IP per day; a real Firecrawl key (free, no card) removes that.
+
+### Credentials created
+A fine-grained GitHub token named `ayoub-ai agent push` (Contents: read/write, only `ayoub-ai` and
+`ayoub-ai-wa`, expires 12 Jan 2027) was created through the GitHub UI and saved in the vault as
+`GitHub token (Ayoub Ai agent push)` for `github.com`. Revoke it in GitHub settings if it is not wanted.
