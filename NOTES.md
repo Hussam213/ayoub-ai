@@ -197,3 +197,21 @@ returns the owner's list, and a non-owner number sending the same words gets no 
 
 Still not done: the site itself still calls Firecrawl directly with no per-user gate, and this
 Worker has no `/run` step-runner route.
+
+### Stored sessions on the site (13 Dec 2026)
+
+Signed-in users (Google, not the anonymous visitor) get a "🔐 اربط موقع بحسابك" button in the
+sidebar. It asks for the site, mints a single-use 10-minute link through the Worker
+(`POST /login-link` with the user's Firebase ID token) and opens it. The login is stored under
+`fb-<firebase uid>` in the vault, never in Firestore, localStorage or the repo.
+
+After that, a web task whose URL matches a saved site goes through the Worker's `POST /run` with
+the ID token, so the step list runs inside that user's own saved browser session. Every other task
+keeps the old path: Firecrawl straight from the page, no key, no login. Anonymous visitors never
+touch the Worker, which is why the free browsing the app is known for stays as it is.
+
+`/run` limits: 12 steps, 400 chars per typed value, one per-owner browser profile, 40 runs per
+owner per day, and the page text comes back capped at 12000 chars.
+
+The bot and the site keep separate identities on purpose (`wa-<phone>` vs `fb-<uid>`), so a login
+saved through WhatsApp is not visible to the web account and the other way round.
