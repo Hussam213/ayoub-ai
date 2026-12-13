@@ -249,7 +249,7 @@ function cleanSteps(raw) {
 function stepCode(steps, cred, shot) {
   const J = JSON.stringify;
   const out = [
-    'const T=8000;const out={text:"",title:"",url:"",stepError:""};',
+    'const T=8000;const out={text:"",title:"",url:"",stepError:"",pw:false};',
     'const bad=e=>{out.stepError=out.stepError||String(e&&e.message||e).slice(0,200)};',
     'const pick=c=>c.css?page.locator(c.css):(c.role?page.getByRole(c.role,{name:c.text,exact:false}):page.getByText(c.text,{exact:false}));',
     'async function grab(cs){let last;for(const c of cs){try{const b=pick(c);const n=await b.count();for(let i=0;i<Math.min(n,6);i++){const l=b.nth(i);try{if(await l.isVisible())return l}catch(e2){}}last=new Error("not visible: "+String(c.css||c.text||c.role))}catch(e){last=e}}throw last||new Error("no target")}',
@@ -272,6 +272,7 @@ function stepCode(steps, cred, shot) {
     else if (a === 'wait') out.push('await page.waitForTimeout(' + Math.max(300, Math.min(6000, Number(s.ms) || 1500)) + ');');
     else if (a === 'scroll') out.push('await page.mouse.wheel(0,800);await page.waitForTimeout(800);');
   }
+  out.push('try{out.pw=[...document.querySelectorAll("input[type=password]")].some(e=>e.offsetParent!==null)}catch(e){}');
   out.push('try{out.title=await page.title();out.url=page.url();out.text=(await page.innerText("body")).slice(0,' + MAX_OUT + ')}catch(e){bad(e)}');
   // One screenshot of the page we ended on, taken inside the same interact session
   // (no second browser session, no extra credit). JPEG so the payload stays small.
@@ -482,22 +483,42 @@ export default {
         const profile = profileFor(me.owner, site, !!blob);
         const sres = await fetch(FIRECRAWL + '/scrape', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: start, formats: ['markdown'], profile: { name: profile, saveChanges: true } })
+          body: JSON.stringify({ url: start, formats: ['markdown', 'screenshot'], profile: { name: profile, saveChanges: true } })
         });
         const sj = await sres.json();
         if (!sj || !sj.success) throw new Error('الصفحة ماتفتحتش');
         const sid = sj.data && sj.data.metadata && sj.data.metadata.scrapeId;
         let out = null, runErr = '';
+        const code = stepCode(steps, cred, wantShot);
+        // The keyless interact call comes back "Forbidden." now and then (rate limit).
+        // One retry turns that into a normal answer instead of a page with no text or image.
+        for (let attempt = 0; attempt < 3 && !out; attempt++) {
+          try {
+            const ir = await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ code, language: 'node' })
+            });
+            const ij = await ir.json();
+            runErr = ij.error || '';
+            if (ij.result) { try { out = JSON.parse(ij.result); } catch (e) { out = { text: String(ij.result).slice(0, MAX_OUT) }; } }
+          } catch (e) { runErr = runErr || String((e && e.message) || e).slice(0, 200); }
+          if (!out) await new Promise((r) => setTimeout(r, 1500 + attempt * 1500));
+        }
         try {
-          const ir = await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code: stepCode(steps, cred, wantShot), language: 'node' })
-          });
-          const ij = await ir.json();
-          runErr = ij.error || '';
-          if (ij.result) { try { out = JSON.parse(ij.result); } catch (e) { out = { text: String(ij.result).slice(0, MAX_OUT) }; } }
-        } finally {
           await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', { method: 'DELETE' }).catch(() => {});
+        } catch (e) {}
+        let shotOut = (out && typeof out.shot === 'string') ? out.shot : '';
+        if (wantShot && !shotOut) {
+          // The interact call died (Firecrawl answers "Forbidden." now and then). The scrape
+          // already rendered this page in the same profile, so its screenshot still shows
+          // the page in the owner's session rather than no image at all.
+          const sUrl = sj && sj.data && sj.data.screenshot;
+          if (sUrl) {
+            try {
+              const ir2 = await fetch(sUrl);
+              if (ir2.ok) shotOut = Buffer.from(await ir2.arrayBuffer()).toString('base64');
+            } catch (e) { shotOut = ''; }
+          }
         }
         await audit(env, { action: 'ran', owner: me.owner, site, via: me.via, steps: steps.length, session: !!blob });
         return json({
@@ -506,7 +527,8 @@ export default {
           url: (out && out.url) || start,
           text: (out && out.text) || '',
           stepError: (out && out.stepError) || runErr || '',
-          shot: (out && typeof out.shot === 'string' && out.shot.length < 3000000) ? out.shot : '',
+          shot: (typeof shotOut === 'string' && shotOut.length < 3000000) ? shotOut : '',
+          hasPassword: !!(out && out.pw),
           fallback: String((sj.data && sj.data.markdown) || '').slice(0, MAX_OUT)
         }, 200, origin);
       }

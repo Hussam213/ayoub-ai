@@ -240,3 +240,10 @@ A session run (`/run` with `shot: true`) now returns a JPEG of the page it ended
 reply bubble renders it under the text (`webShot` -> `thumb` + `big`). Only session runs ask
 for it, so the image is only ever of a page reached in the signed-in user's own session. The
 anonymous Firecrawl path is unchanged and produces no image.
+
+## Dec 13, 17:45 - site: screenshot wording, real password-box gate
+
+Screenshot words now count as a web action ("افتح <link> وابعت سكرين" routes to the run).
+The answer prompt is told when an image is attached, so it cannot claim a text-only limit.
+The sign-in gate now uses the Worker's `hasPassword` (a visible password box) instead of
+matching the word "password" in the page text.

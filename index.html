@@ -370,10 +370,10 @@ async function webRunSession(url,steps){
   const r=await fetch(WEB_API+'/run',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},signal:AbortSignal.timeout(150000),body:JSON.stringify({url:url,steps:steps,shot:true})});
   const j=await r.json().catch(()=>({}));
   if(!j||!j.ok)throw new Error((j&&j.error)||'run failed');
-  return {text:j.text||'',title:j.title||'',url:j.url||url,stepError:j.stepError||'',fallback:j.fallback||'',session:!!j.session,shot:j.shot||''};
+  return {text:j.text||'',title:j.title||'',url:j.url||url,stepError:j.stepError||'',fallback:j.fallback||'',session:!!j.session,shot:j.shot||'',hasPassword:j.hasPassword===true};
 }
 const WEB_RX=/^\s*\/(?:web|browse|open)\s+([\s\S]+)$/i;
-const WEB_ACT=/(افتح|ادخل|دخل|روح|خش|نفّذ|نفذ|دوس|اضغط|اكتب|ابحث|سجّل|سجل|املأ|اختار|open|go to|click|type|search|fill|submit)/i;
+const WEB_ACT=/(افتح|ادخل|دخل|روح|خش|نفّذ|نفذ|دوس|اضغط|اكتب|ابحث|سجّل|سجل|املأ|اختار|سكرين|screenshot|صور|open|go to|click|type|search|fill|submit)/i;
 function webIntent(t){
   t=String(t||'').trim();if(!t||t.length>1200)return null;
   const m=WEB_RX.exec(t);if(m){const q=m[1].trim();return q||null}
@@ -463,9 +463,9 @@ async function runWeb(q){
   let ans='';
   const clean=String(res.fallback||'').replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\n{3,}/g,'\n\n').trim();
   const body=(clean.length>300?clean:page).slice(0,6000);
-  const gate=/باستخدام\s*Google|Sign in with Google|Continue with Google|تسجيل الدخول متاح بحساب Google/i.test(page)?'google':(/(تسجيل الدخول|تسجيل دخول|Sign in|Log in|Login)/i.test(page)&&/(باسورد|كلمة المرور|password)/i.test(page)?'password':'');
+  const gate=/باستخدام\s*Google|Sign in with Google|Continue with Google|تسجيل الدخول متاح بحساب Google/i.test(page)?'google':(res.hasPassword===true?'password':(res.hasPassword===false?'':(/(تسجيل الدخول|تسجيل دخول|Sign in|Log in|Login)/i.test(page)&&/(باسورد|كلمة المرور|password)/i.test(page)?'password':'')));
   const inside=!!res.session&&!gate;
-  const ask='طلب المستخدم: '+q+'\n\nمحتوى الصفحة بعد تنفيذ الخطوات (من '+res.url+'):\n'+body+'\n\nردّ بالمصري في حدود 6 سطور: الأول قول عملت إيه بالظبط، وبعدين الإجابة أو اللي لقيته. لو الصفحة فيها تحقق أمني أو منع دخول أو رسالة خطأ، قول كده بصراحة وماتألفش نتيجة. لو المحتوى مش فيه إجابة السؤال قول إنه مش موجود في الصفحة.'+(inside?'\n\nمهم: انت شغال جوه حساب المستخدم المسجل على الموقع ده (جلسة محفوظة). ماتقولش أبدًا إنك مش قادر تسجل دخول.':(gate?'\n\nمهم: الصفحة دي بتطلب تسجيل دخول وانت مش داخل بحساب. قول كده بصراحة، وماتقولش إنك شوفت حاجة مش ظاهرة في المحتوى.':''));
+  const ask='طلب المستخدم: '+q+'\n\nمحتوى الصفحة بعد تنفيذ الخطوات (من '+res.url+'):\n'+body+'\n\nردّ بالمصري في حدود 6 سطور: الأول قول عملت إيه بالظبط، وبعدين الإجابة أو اللي لقيته. لو الصفحة فيها تحقق أمني أو منع دخول أو رسالة خطأ، قول كده بصراحة وماتألفش نتيجة. لو المحتوى مش فيه إجابة السؤال قول إنه مش موجود في الصفحة.'+(inside?'\n\nمهم: انت شغال جوه حساب المستخدم المسجل على الموقع ده (جلسة محفوظة). ماتقولش أبدًا إنك مش قادر تسجل دخول.':(gate?'\n\nمهم: الصفحة دي بتطلب تسجيل دخول وانت مش داخل بحساب. قول كده بصراحة، وماتقولش إنك شوفت حاجة مش ظاهرة في المحتوى.':''))+(res.shot?'\n\nمهم: هيتبعت مع ردك صورة (سكرين شوت) للصفحة اللي وقفت عليها. ماتقولش أبدًا إنك مساعد نصي أو إنك مش قادر تبعت صور؛ ولو المستخدم طلب صورة قول إنك بعتّها مع الرد.':'\n\nمهم: مفيش صورة متاحة المرة دي. ماتقولش إن إمكانياتك نصية؛ قول إن الصورة ماجاتش المرة دي ولو عايزها يجرب تاني.');
   for(const model of ['gemini-3.5-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.6-flash']){
     if((BAD[model]||0)>Date.now())continue;
     try{
