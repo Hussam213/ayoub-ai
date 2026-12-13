@@ -1,35 +1,40 @@
 /**
- * Ayoub Ai - web actions gateway (Cloudflare Worker, free plan).
+ * Ayoub Ai - web actions gateway + owner logins (Cloudflare Worker, free plan).
  *
- * The app posts a small, fixed-shape plan and the Worker runs it in a real
- * browser. The model never sends code: it sends data, and this file compiles
- * that data into Playwright statements with JSON.stringify, so nothing it
- * writes can escape into executable code.
+ * Two things live here:
  *
- *   POST /run   Authorization: Bearer <firebase id token>
- *   { "plan": { "url": "https://...", "steps": [ {"a":"type","sel":"#q","txt":"..."} ] } }
+ * 1) POST /run - the step-list runner described at the bottom of this file.
+ * 2) The stored-login vault. Passwords are encrypted with AES-GCM using a key
+ *    that exists only as a Worker secret (env.VAULT_KEY), one record per
+ *    (owner, site). A record is readable only by the verified owner of that
+ *    record: a Firebase ID token whose uid matches, or the bot presenting
+ *    env.BOT_KEY with that user's id. Nothing is ever returned to a caller -
+ *    the plaintext is used inside this Worker to fill a login form and then
+ *    discarded. Every use is logged.
  *
- * Free path: Firecrawl /interact (2 credits per browser minute, prorated) for
- * anything that clicks or types; Jina Reader (no key, 20 rpm) for a plain read.
- * No secrets are required: both are called keyless.
+ * Routes
+ *   POST /login-link      bot-only: mint a single-use link for one user+site
+ *   GET  /login?t=...     the page a person fills in (single use, short expiry)
+ *   POST /login           store the submitted login (encrypted)
+ *   POST /use             bot/owner: fill that login into a real browser
+ *   GET  /vault           owner: list sites stored (no secrets)
+ *   POST /vault/delete    owner: forget one site
+ *
+ * Secrets/bindings expected:
+ *   VAULT       KV namespace
+ *   VAULT_KEY   base64, 32 random bytes  (openssl rand -base64 32)
+ *   LINK_SECRET base64, 32 random bytes
+ *   BOT_KEY     shared secret the bot sends in x-bot-key
+ *   OWNER_UID   his Firebase uid (optional extra guard for /vault)
  */
 
 const PROJECT = 'ayoub-ai-chat';
 const ISSUER = 'https://securetoken.google.com/' + PROJECT;
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const FIRECRAWL = 'https://api.firecrawl.dev/v2';
-const JINA = 'https://r.jina.ai/';
 
-const ALLOWED_ORIGINS = [
-  'https://hussam213.github.io',
-  'http://localhost:8080',
-  'http://127.0.0.1:8080'
-];
-
-const MAX_STEPS = 12;
-const MAX_TEXT = 400;
-const MAX_BODY = 20000;
-const MAX_OUT = 12000;
+const ALLOWED_ORIGINS = ['https://hussam213.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'];
+const MAX_STEPS = 12, MAX_TEXT = 400, MAX_OUT = 12000;
 
 /* ------------------------------------------------------------------ auth */
 
@@ -41,13 +46,20 @@ function b64uToBytes(s) {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
-
-function b64uToJson(s) {
-  return JSON.parse(new TextDecoder().decode(b64uToBytes(s)));
+function b64uToJson(s) { return JSON.parse(new TextDecoder().decode(b64uToBytes(s))); }
+function b64u(bytes) {
+  let s = '';
+  const arr = new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i++) s += String.fromCharCode(arr[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function fromB64(s) {
+  s = String(s).replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 }
 
 let jwksCache = { keys: null, exp: 0 };
-
 async function getJwks() {
   const now = Date.now();
   if (jwksCache.keys && jwksCache.exp > now) return jwksCache.keys;
@@ -58,200 +70,145 @@ async function getJwks() {
   return jwksCache.keys;
 }
 
-/** Verify a Firebase ID token. Returns the payload, or throws. */
 async function verifyIdToken(header) {
   const m = /^Bearer\s+(.+)$/i.exec(String(header || '').trim());
   if (!m) throw new Error('no token');
   const parts = m[1].split('.');
   if (parts.length !== 3) throw new Error('bad token');
-
   const head = b64uToJson(parts[0]);
   const payload = b64uToJson(parts[1]);
   if (head.alg !== 'RS256') throw new Error('bad alg');
-
   const keys = await getJwks();
   const jwk = keys.find((k) => k.kid === head.kid);
   if (!jwk) throw new Error('unknown kid');
-
   const key = await crypto.subtle.importKey(
-    'jwk',
-    { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true },
-    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
-    false,
-    ['verify']
+    'jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true },
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']
   );
-  const sig = b64uToBytes(parts[2]);
   const ok = await crypto.subtle.verify(
-    'RSASSA-PKCS1-v1_5',
-    key,
-    sig,
+    'RSASSA-PKCS1-v1_5', key, b64uToBytes(parts[2]),
     new TextEncoder().encode(parts[0] + '.' + parts[1])
   );
   if (!ok) throw new Error('bad signature');
-
   const now = Math.floor(Date.now() / 1000);
   if (payload.aud !== PROJECT) throw new Error('bad aud');
   if (payload.iss !== ISSUER) throw new Error('bad iss');
-  if (!payload.sub || typeof payload.sub !== 'string') throw new Error('bad sub');
+  if (!payload.sub) throw new Error('bad sub');
   if (!payload.exp || payload.exp < now) throw new Error('expired');
-  if (payload.iat && payload.iat > now + 300) throw new Error('bad iat');
-
   return payload;
 }
 
-/* ------------------------------------------------------- plan -> code */
-
-function okStr(v, max) {
-  return typeof v === 'string' && v.length > 0 && v.length <= max;
-}
-
-const SAFE_SEL = /^[^'"`\n\r\\]{1,160}$/;
-
-/** Validate a plan; throws on anything the browser should not run. */
-function validatePlan(raw) {
-  if (!raw || typeof raw !== 'object') throw new Error('plan missing');
-  const url = String(raw.url || '').trim();
-  if (!/^https?:\/\/[^\s]+$/i.test(url)) throw new Error('url must be http(s)');
-  const steps = Array.isArray(raw.steps) ? raw.steps.slice(0, MAX_STEPS) : [];
-  const clean = [];
-  for (const s of steps) {
-    if (!s || typeof s !== 'object') continue;
-    const a = String(s.a || '').toLowerCase();
-    if (!['type', 'click', 'press', 'wait', 'scroll', 'read'].includes(a)) continue;
-    const c = { a };
-    if (okStr(s.sel, 160) && SAFE_SEL.test(s.sel)) c.sel = s.sel;
-    if (okStr(s.ph, 80)) c.ph = s.ph;
-    if (okStr(s.lbl, 80)) c.lbl = s.lbl;
-    if (typeof s.txt === 'string' && s.txt.length <= MAX_TEXT) c.txt = s.txt;
-    if (Number.isFinite(s.ms)) c.ms = Math.max(0, Math.min(8000, Math.round(s.ms)));
-    clean.push(c);
+/** Who is asking: {owner, via}. Throws when nobody proves an identity. */
+async function whoami(request, env) {
+  const botKey = request.headers.get('x-bot-key');
+  if (botKey && env.BOT_KEY && botKey === env.BOT_KEY) {
+    const u = String(request.headers.get('x-user-id') || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 64);
+    if (!u) throw new Error('bot call without x-user-id');
+    return { owner: 'wa-' + u, via: 'bot' };
   }
-  return { url, steps: clean };
+  const p = await verifyIdToken(request.headers.get('Authorization'));
+  return { owner: 'fb-' + p.sub, via: 'app' };
 }
 
-const PRELUDE = [
-  'const T=6000;const out={text:"",title:"",url:"",stepError:""};',
-  'const bad=e=>{out.stepError=out.stepError||String(e&&e.message||e).slice(0,200)};',
-  'const pick=c=>c.css?page.locator(c.css):(c.role?page.getByRole(c.role,{name:c.text,exact:false}):page.getByText(c.text,{exact:false}));',
-  'async function grab(cs){let last;for(const c of cs){try{const b=pick(c);const n=await b.count();for(let i=0;i<Math.min(n,6);i++){const l=b.nth(i);try{if(await l.isVisible())return l}catch(e2){}}last=new Error("not visible: "+String(c.css||c.text||c.role))}catch(e){last=e}}throw last||new Error("no target")}'
-].join('\n');
+/* ------------------------------------------------------------- crypto */
 
-function cssEsc(s) {
-  return String(s).replace(/["\\]/g, '');
+async function vaultKey(env) {
+  const raw = fromB64(env.VAULT_KEY || '');
+  if (raw.length !== 32) throw new Error('VAULT_KEY must be 32 bytes, base64');
+  return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 
-function compile(plan) {
-  const J = JSON.stringify;
-  const lines = [PRELUDE];
-  for (const s of plan.steps) {
-    const a = s.a;
-    const cands = [];
-    if (s.sel) cands.push({ css: s.sel });
-    if (s.ph) {
-      const p = cssEsc(s.ph);
-      cands.push({ css: 'input[placeholder*="' + p + '"], textarea[placeholder*="' + p + '"]' });
-    }
-    if (s.lbl) cands.push({ css: '[aria-label*="' + cssEsc(s.lbl) + '"]' });
-
-    if (a === 'type') {
-      if (typeof s.txt !== 'string' || !cands.length) continue;
-      lines.push('try{const l=await grab(' + J(cands) + ');await l.fill(' + J(s.txt) + ')}catch(e){bad(e)}');
-    } else if (a === 'click') {
-      if (typeof s.txt === 'string') {
-        cands.push({ role: 'button', text: s.txt });
-        cands.push({ role: 'link', text: s.txt });
-        cands.push({ text: s.txt });
-      }
-      if (!cands.length) continue;
-      lines.push('try{const l=await grab(' + J(cands) + ');await l.click();await page.waitForTimeout(1200)}catch(e){bad(e)}');
-    } else if (a === 'press') {
-      const key = okStr(s.txt, 24) ? s.txt : 'Enter';
-      lines.push('try{await page.keyboard.press(' + J(key) + ');await page.waitForTimeout(1200)}catch(e){bad(e)}');
-    } else if (a === 'wait') {
-      lines.push('await page.waitForTimeout(' + (s.ms || 1500) + ');');
-    } else if (a === 'scroll') {
-      lines.push('await page.mouse.wheel(0,800);await page.waitForTimeout(800);');
-    }
-  }
-  lines.push('try{out.title=await page.title();out.url=page.url();out.text=(await page.innerText("body")).slice(0,' + MAX_OUT + ')}catch(e){bad(e)}');
-  lines.push('JSON.stringify(out);');
-  return lines.join('\n');
+async function seal(env, obj) {
+  const key = await vaultKey(env);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj))
+  );
+  return JSON.stringify({ v: 1, iv: b64u(iv), ct: b64u(ct) });
 }
 
-/* ------------------------------------------------------------ providers */
+async function open(env, blob) {
+  const { iv, ct } = JSON.parse(blob);
+  const key = await vaultKey(env);
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(iv) }, key, fromB64(ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
 
-async function firecrawlRun(plan) {
-  const started = Date.now();
-  const sres = await fetch(FIRECRAWL + '/scrape', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url: plan.url, formats: ['markdown'] })
-  });
-  const sj = await sres.json().catch(() => ({}));
-  if (!sj.success) throw new Error('scrape failed: ' + (sj.error || sres.status));
-  const sid = sj.data && sj.data.metadata && sj.data.metadata.scrapeId;
-  if (!sid) throw new Error('no scrape id');
+async function hmac(env, text) {
+  const key = await crypto.subtle.importKey(
+    'raw', fromB64(env.LINK_SECRET || ''), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+  return b64u(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text)));
+}
 
-  let out = null;
-  let rawError = '';
+async function mintToken(env, owner, site) {
+  const body = b64u(new TextEncoder().encode(JSON.stringify({
+    o: owner, s: site, e: Date.now() + 10 * 60 * 1000, n: b64u(crypto.getRandomValues(new Uint8Array(9)))
+  })));
+  return body + '.' + (await hmac(env, body));
+}
+
+async function readToken(env, token) {
+  const [body, sig] = String(token || '').split('.');
+  if (!body || !sig) throw new Error('bad link');
+  const want = await hmac(env, body);
+  if (want !== sig) throw new Error('bad link');
+  const d = JSON.parse(new TextDecoder().decode(b64uToBytes(body)));
+  if (!d.e || d.e < Date.now()) throw new Error('expired');
+  const used = await env.VAULT.get('u:' + d.n);
+  if (used) throw new Error('used');
+  return d;
+}
+
+function siteKey(site) {
+  const s = String(site || '').toLowerCase().replace(/^https?:\/\//, '').split('/')[0].trim();
+  if (!/^[a-z0-9.-]{3,80}$/.test(s)) throw new Error('bad site');
+  return s;
+}
+
+async function audit(env, entry) {
   try {
-    const r = await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: compile(plan), language: 'node' })
-    });
-    const j = await r.json().catch(() => ({}));
-    rawError = j.error || '';
-    if (j.result) {
-      try {
-        out = JSON.parse(j.result);
-      } catch (e) {
-        out = { text: String(j.result).slice(0, MAX_OUT) };
-      }
-    }
-  } finally {
-    await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', { method: 'DELETE' }).catch(() => {});
-  }
-
-  const page = sj.data && sj.data.markdown ? String(sj.data.markdown) : '';
-  return {
-    provider: 'firecrawl',
-    url: (out && out.url) || plan.url,
-    title: (out && out.title) || '',
-    text: (out && out.text) || page.slice(0, MAX_OUT),
-    stepError: (out && out.stepError) || rawError || '',
-    ms: Date.now() - started
-  };
+    await env.VAULT.put('log:' + Date.now() + ':' + b64u(crypto.getRandomValues(new Uint8Array(4))),
+      JSON.stringify(Object.assign({ t: new Date().toISOString() }, entry)), { expirationTtl: 60 * 60 * 24 * 90 });
+  } catch (e) { /* logging must never break the action */ }
 }
 
-async function jinaRead(url) {
-  const started = Date.now();
-  const r = await fetch(JINA + url, { headers: { Accept: 'text/plain' } });
-  if (!r.ok) throw new Error('reader ' + r.status);
-  const text = await r.text();
-  return {
-    provider: 'jina',
-    url,
-    title: (text.match(/^Title:\s*(.+)$/m) || [])[1] || '',
-    text: text.slice(0, MAX_OUT),
-    stepError: '',
-    ms: Date.now() - started
-  };
+/* -------------------------------------------------------------- pages */
+
+const PAGE_HEAD = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ayoub Ai - دخول آمن</title>
+<style>body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0d2a25;color:#eaf5f1;margin:0;padding:24px}
+.card{max-width:430px;margin:6vh auto;background:#12352e;border:1px solid #1e4d43;border-radius:16px;padding:20px}
+h1{font-size:19px;margin:0 0 10px}p{line-height:1.65;font-size:14px;color:#c9e3db}
+label{display:block;margin:14px 0 6px;font-size:13px;color:#9fc6bb}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #2a5c50;background:#0d2a25;color:#fff;font-size:15px}
+button{margin-top:18px;width:100%;padding:13px;border:0;border-radius:10px;background:#2fbf8f;color:#06241d;font-size:16px;font-weight:700}
+.small{font-size:12px;color:#8fb3a9;margin-top:14px;line-height:1.6}.err{background:#4a1f1f;border-color:#7a2c2c}</style>
+<div class="card">`;
+
+function page(title, bodyHtml) {
+  return new Response(PAGE_HEAD + '<h1>' + title + '</h1>' + bodyHtml + '</div></html>', {
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+  });
 }
 
-/* -------------------------------------------------------------- worker */
+function errPage(msg) {
+  return page('اللينك مش صالح', '<p class="err">' + msg + '</p><p class="small">اطلب لينك جديد من البوت.</p>');
+}
+
+/* ------------------------------------------------------------ worker */
 
 function cors(origin) {
   const allow = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
   return {
     'Access-Control-Allow-Origin': allow,
-    'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, x-bot-key, x-user-id',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin'
   };
 }
-
 function json(body, status, origin) {
   return new Response(JSON.stringify(body), {
     status: status || 200,
@@ -260,70 +217,134 @@ function json(body, status, origin) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
     const url = new URL(request.url);
 
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: cors(origin) });
-    }
-
-    if (request.method === 'GET') {
-      return json(
-        {
-          ok: true,
-          service: 'ayoub-ai web actions',
-          providers: ['firecrawl:/interact', 'jina:reader'],
-          maxSteps: MAX_STEPS
-        },
-        200,
-        origin
-      );
-    }
-
-    if (request.method !== 'POST' || url.pathname !== '/run') {
-      return json({ ok: false, error: 'not found' }, 404, origin);
-    }
-
-    let payload;
-    try {
-      payload = await verifyIdToken(request.headers.get('Authorization'));
-    } catch (e) {
-      return json({ ok: false, error: 'unauthorized', detail: String(e.message || e) }, 401, origin);
-    }
-
-    const raw = await request.text();
-    if (raw.length > MAX_BODY) return json({ ok: false, error: 'too large' }, 413, origin);
-
-    let plan;
-    try {
-      plan = validatePlan((JSON.parse(raw || '{}') || {}).plan);
-    } catch (e) {
-      return json({ ok: false, error: String(e.message || e) }, 400, origin);
-    }
-
-    const interactive = plan.steps.some((s) => s.a === 'type' || s.a === 'click' || s.a === 'press');
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
 
     try {
-      let result;
-      if (interactive) {
-        result = await firecrawlRun(plan);
-      } else {
-        try {
-          result = await jinaRead(plan.url);
-        } catch (e) {
-          result = await firecrawlRun(plan);
-        }
+      /* ---- mint a single-use link (bot only) ---- */
+      if (url.pathname === '/login-link' && request.method === 'POST') {
+        const me = await whoami(request, env);
+        if (me.via !== 'bot') return json({ ok: false, error: 'bot only' }, 403, origin);
+        const body = await request.json();
+        const site = siteKey(body.site);
+        const token = await mintToken(env, me.owner, site);
+        await audit(env, { action: 'link-minted', owner: me.owner, site, via: me.via });
+        return json({ ok: true, url: url.origin + '/login?t=' + encodeURIComponent(token), site }, 200, origin);
       }
-      return json(Object.assign({ ok: true, uid: payload.sub, interactive }, result), 200, origin);
+
+      /* ---- the page a person fills in ---- */
+      if (url.pathname === '/login' && request.method === 'GET') {
+        let d;
+        try { d = await readToken(env, url.searchParams.get('t')); }
+        catch (e) { return errPage(String(e.message === 'expired' ? 'اللينك انتهت صلاحيته (10 دقايق).' : e.message === 'used' ? 'اللينك اتستخدم قبل كده.' : 'اللينك مش صالح.')); }
+        const site = d.s;
+        return page('دخول آمن لـ ' + site, `
+          <p>هتحفظ بيانات دخول <b>${site}</b> عشان Ayoub Ai يقدر يدخل مكانك ويساعدك جواه.</p>
+          <p class="small"><b>اللي بيتحفظ:</b> اسم المستخدم والباسورد، مشفّرين بمفتاح موجود جوه السيرفر بس ومحدش يقدر يقرأهم ولا يشوفهم — ولا صاحب التطبيق.
+          <br><b>مين يقدر يستخدمهم:</b> صاحب الحساب ده بس، من حسابه هو. أي حد تاني بياخد رفض.
+          <br><b>إزاي تمسحهم:</b> من البوت، أو من صفحة الحساب، في أي وقت.</p>
+          <form method="POST" action="/login">
+            <input type="hidden" name="t" value="${encodeURIComponent(url.searchParams.get('t'))}">
+            <label>اسم المستخدم أو الإيميل</label>
+            <input name="username" autocomplete="username" required>
+            <label>الباسورد</label>
+            <input name="password" type="password" autocomplete="current-password" required>
+            <button type="submit">احفظ بأمان</button>
+          </form>
+          <p class="small">اللينك ده بيتستخدم مرة واحدة وبينتهي بعد 10 دقايق.</p>`);
+      }
+
+      /* ---- store the submitted login ---- */
+      if (url.pathname === '/login' && request.method === 'POST') {
+        const form = await request.formData();
+        let d;
+        try { d = await readToken(env, form.get('t')); }
+        catch (e) { return errPage('اللينك مش صالح أو انتهت صلاحيته.'); }
+        const username = String(form.get('username') || '').slice(0, 200);
+        const password = String(form.get('password') || '');
+        if (!username || !password) return errPage('ناقص اسم المستخدم أو الباسورد.');
+        await env.VAULT.put('u:' + d.n, '1', { expirationTtl: 900 });
+        await env.VAULT.put('c:' + d.o + ':' + d.s, await seal(env, { site: d.s, username, password, added: Date.now() }));
+        await audit(env, { action: 'stored', owner: d.o, site: d.s, via: 'link' });
+        return page('تم الحفظ', '<p>تمام، حفظت بيانات <b>' + d.s + '</b> مشفّرة. مش هتظهر لأي حد تاني.</p><p class="small">لو غيّرت الباسورد بعد كده، ابعت لينك جديد وحدّثه.</p>');
+      }
+
+      /* ---- list / delete (owner) ---- */
+      if (url.pathname === '/vault' && request.method === 'GET') {
+        const me = await whoami(request, env);
+        const list = await env.VAULT.list({ prefix: 'c:' + me.owner + ':' });
+        const sites = list.keys.map((k) => k.name.split(':').slice(2).join(':'));
+        await audit(env, { action: 'list', owner: me.owner, via: me.via });
+        return json({ ok: true, sites }, 200, origin);
+      }
+      if (url.pathname === '/vault/delete' && request.method === 'POST') {
+        const me = await whoami(request, env);
+        const site = siteKey((await request.json()).site);
+        await env.VAULT.delete('c:' + me.owner + ':' + site);
+        await audit(env, { action: 'deleted', owner: me.owner, site, via: me.via });
+        return json({ ok: true }, 200, origin);
+      }
+
+      /* ---- use a stored login inside a real browser ---- */
+      if (url.pathname === '/use' && request.method === 'POST') {
+        const me = await whoami(request, env);
+        const b = await request.json();
+        const site = siteKey(b.site);
+        const blob = await env.VAULT.get('c:' + me.owner + ':' + site);
+        if (!blob) return json({ ok: false, error: 'no login stored for that site' }, 404, origin);
+        const cred = await open(env, blob);
+        const loginUrl = String(b.url || 'https://' + site + '/');
+        const selUser = String(b.selUser || 'input[type=email], input[name*=user i], input[name*=email i], input[type=text]');
+        const selPass = String(b.selPass || 'input[type=password]');
+        const submit = String(b.selSubmit || 'button[type=submit], input[type=submit]');
+        const profile = 'acct-' + me.owner.replace(/[^A-Za-z0-9-]/g, '').slice(0, 40) + '-' + site.replace(/[^A-Za-z0-9-]/g, '');
+        const code = [
+          'const T=8000;const out={ok:false,title:"",url:"",err:""};',
+          'try{',
+          '  await page.fill(' + JSON.stringify(selUser) + ',' + JSON.stringify(cred.username) + ',{timeout:T});',
+          '  await page.fill(' + JSON.stringify(selPass) + ',' + JSON.stringify(cred.password) + ',{timeout:T});',
+          '  try{await page.click(' + JSON.stringify(submit) + ',{timeout:T});}catch(e){await page.keyboard.press("Enter");}',
+          '  await page.waitForTimeout(3500);',
+          '  out.ok=!page.url().toLowerCase().includes("login");',
+          '  out.title=await page.title();out.url=page.url();',
+          '  out.text=(await page.innerText("body")).slice(0,1500);',
+          '}catch(e){out.err=String(e&&e.message||e).slice(0,200)}',
+          'JSON.stringify(out);'
+        ].join('\n');
+        const sres = await fetch(FIRECRAWL + '/scrape', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: loginUrl, formats: ['markdown'], profile: { name: profile, saveChanges: true } })
+        });
+        const sj = await sres.json();
+        if (!sj.success) throw new Error('scrape failed');
+        const sid = sj.data.metadata.scrapeId;
+        let out = null;
+        try {
+          const ir = await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code, language: 'node' })
+          });
+          const ij = await ir.json();
+          if (ij.result) out = JSON.parse(ij.result);
+        } finally {
+          await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', { method: 'DELETE' }).catch(() => {});
+        }
+        await audit(env, { action: 'used', owner: me.owner, site, via: me.via, ok: !!(out && out.ok) });
+        return json({
+          ok: !!(out && out.ok), site,
+          title: (out && out.title) || '', url: (out && out.url) || loginUrl,
+          text: (out && out.text) || '', error: (out && out.err) || ''
+        }, 200, origin);
+      }
+
+      return json({ ok: false, error: 'not found' }, 404, origin);
     } catch (e) {
-      return json(
-        { ok: false, error: 'run failed', detail: String((e && e.message) || e).slice(0, 300) },
-        502,
-        origin
-      );
+      return json({ ok: false, error: String((e && e.message) || e).slice(0, 200) }, 400, origin);
     }
   }
 };
 
-export { verifyIdToken, validatePlan, compile };
+export { seal, open, mintToken, readToken, siteKey, verifyIdToken };

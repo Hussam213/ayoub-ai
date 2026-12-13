@@ -122,3 +122,44 @@ stuck task can never leave the chat frozen in its busy state.
 A fine-grained GitHub token named `ayoub-ai agent push` (Contents: read/write, only `ayoub-ai` and
 `ayoub-ai-wa`, expires 12 Jan 2027) was created through the GitHub UI and saved in the vault as
 `GitHub token (Ayoub Ai agent push)` for `github.com`. Revoke it in GitHub settings if it is not wanted.
+
+---
+
+## The stored-login vault (worker/index.js, 13 Dec 2026, not deployed)
+
+He chose to store logins rather than only reuse sessions. `worker/index.js` now implements it, and
+nothing else does: the site and the bot still call Firecrawl directly, and the session (profile)
+path in `ayoub-ai-wa/lib/web.js` remains the fallback for sites where no password is stored.
+
+What it guarantees:
+- AES-GCM, per-record random IV, key only as the `VAULT_KEY` Worker secret (write-only, unreadable
+  from the dashboard). One KV record per (owner, site): `c:<owner>:<site>`.
+- Owner resolution: a Firebase ID token whose uid matches, or the bot presenting `x-bot-key`
+  plus `x-user-id`. A caller can only ever reach records under its own owner prefix.
+- The plaintext is never returned to any caller. `/use` decrypts inside the Worker, types it into a
+  login form through Firecrawl, and returns only success, title, url and page text.
+- The link is our own `/login?t=...`: HMAC-signed, 10-minute expiry, single use (nonce burned in
+  KV), bound to owner+site. No credential ever appears in a URL.
+- Every mint, store, use, list and delete writes an audit row to KV (`log:*`, 90-day TTL).
+- The form says plainly what is stored, who can use it, and how to delete it.
+
+Verified locally in Node against a KV stub: password absent from the stored blob, encrypt/decrypt
+roundtrip with quotes and backslashes, token mint/validate, reuse blocked ("used"), tampered
+signature blocked, siteKey normalisation and rejection of a non-http scheme.
+
+To deploy (needs a Cloudflare API token with Workers Scripts:Edit and Workers KV Storage:Edit,
+plus the account ID):
+1. Create the KV namespace `ayoub-vault`.
+2. Generate two keys: `openssl rand -base64 32` twice, for VAULT_KEY and LINK_SECRET, and set them
+   with `PUT /accounts/<id>/workers/scripts/ayoub-ai-web/secrets` (`{"name","text","type":"secret_text"}`).
+   Set BOT_KEY the same way (any long random string).
+3. Upload the script:
+   `PUT /accounts/<id>/workers/scripts/ayoub-ai-web` with
+   `metadata={"main_module":"index.js","bindings":[{"type":"kv_namespace","name":"VAULT","namespace_id":"<id>"}]}`
+   and the module part `index.js`.
+4. Point the bot at it: `POST /login-link` with `x-bot-key` and `x-user-id`, then send the returned
+   url to that user.
+
+Honest risk, recorded so nobody forgets it: his app is public and the bot answers strangers, so the
+gate is the whole security model. If the uid check or the bot key ever leaks, the bot becomes a
+machine that logs into his accounts for whoever asks.
