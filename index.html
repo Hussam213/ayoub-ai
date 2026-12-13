@@ -371,12 +371,18 @@ async function runWeb(q){
   const page=String((res.text||res.fallback||'')).trim();
   if(!page)return '⚠️ الصفحة مافتحتش أو مافيهاش نص. جرّب رابط تاني أو خطوات أبسط.';
   let ans='';
-  try{
-    const ask='طلب المستخدم: '+q+'\n\nمحتوى الصفحة بعد تنفيذ الخطوات (من '+res.url+'):\n'+page.slice(0,9000)+'\n\nردّ بالمصري في حدود 6 سطور: الأول قول عملت إيه بالظبط، وبعدين الإجابة أو اللي لقيته. لو الصفحة فيها تحقق أمني أو منع دخول أو رسالة خطأ، قول كده بصراحة وماتألفش نتيجة. لو المحتوى مش فيه إجابة السؤال قول إنه مش موجود في الصفحة.';
-    const r=await fetch(BASE+'gemini-3.5-flash:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},body:JSON.stringify({contents:[{role:'user',parts:[{text:ask}]}]})});
-    if(r.ok){const j=await r.json();ans=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim()}
-  }catch(e){}
-  if(!ans)ans=page.slice(0,900);
+  const ask='طلب المستخدم: '+q+'\n\nمحتوى الصفحة بعد تنفيذ الخطوات (من '+res.url+'):\n'+page.slice(0,9000)+'\n\nردّ بالمصري في حدود 6 سطور: الأول قول عملت إيه بالظبط، وبعدين الإجابة أو اللي لقيته. لو الصفحة فيها تحقق أمني أو منع دخول أو رسالة خطأ، قول كده بصراحة وماتألفش نتيجة. لو المحتوى مش فيه إجابة السؤال قول إنه مش موجود في الصفحة.';
+  for(const model of ['gemini-3.5-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.6-flash']){
+    if((BAD[model]||0)>Date.now())continue;
+    try{
+      const r=await fetch(BASE+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},body:JSON.stringify({contents:[{role:'user',parts:[{text:ask}]}]})});
+      if(!r.ok){if([429,503,404,500].includes(r.status))BAD[model]=Date.now()+180000;continue}
+      const j=await r.json();
+      ans=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
+      if(ans)break;
+    }catch(e){BAD[model]=Date.now()+120000}
+  }
+  if(!ans)ans=String(res.fallback||page).replace(/\s+/g,' ').trim().slice(0,450);
   const head=(interactive?'🌐 نفّذت الخطوات على ':'🌐 قرأت ')+(res.title||res.url);
   return head+'\n\n'+ans+(res.stepError?'\n\n(ملاحظة: خطوة ماكملتش: '+String(res.stepError).slice(0,120)+')':'');
 }
