@@ -179,6 +179,23 @@ function siteKey(site) {
   return key;
 }
 
+/*
+ * Per-owner index of site keys. KV's list call can lag a fresh write by a few
+ * seconds, so the list is read from here first and the KV list is unioned in.
+ */
+async function indexRead(env, owner) {
+  try { const v = await env.VAULT.get('i:' + owner); const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+async function indexAdd(env, owner, site) {
+  const a = await indexRead(env, owner);
+  if (a.indexOf(site) < 0) a.push(site);
+  await env.VAULT.put('i:' + owner, JSON.stringify(a.slice(-50)));
+}
+async function indexDel(env, owner, site) {
+  const a = await indexRead(env, owner);
+  await env.VAULT.put('i:' + owner, JSON.stringify(a.filter((x) => x !== site)));
+}
+
 /** The host part of a site key: sessions live per host, labels live per host+path. */
 function hostKey(site) {
   return String(site || '').split('/')[0];
@@ -360,6 +377,7 @@ export default {
         if (!username || !password) return errPage('ناقص اسم المستخدم أو الباسورد.');
         await env.VAULT.put('u:' + d.n, '1', { expirationTtl: 900 });
         await env.VAULT.put('c:' + d.o + ':' + d.s, await seal(env, { site: d.s, username, password, added: Date.now() }));
+        await indexAdd(env, d.o, d.s);
         await audit(env, { action: 'stored', owner: d.o, site: d.s, via: 'link' });
         return page('تم الحفظ', '<p>تمام، حفظت بيانات <b>' + d.s + '</b> مشفّرة. مش هتظهر لأي حد تاني.</p><p class="small">لو غيّرت الباسورد بعد كده، ابعت لينك جديد وحدّثه.</p>');
       }
@@ -368,10 +386,13 @@ export default {
       if (url.pathname === '/vault' && request.method === 'GET') {
         const me = await whoami(request, env);
         const list = await env.VAULT.list({ prefix: 'c:' + me.owner + ':' });
-        // KV's list can lag behind a delete by up to a minute, so confirm each key still exists.
+        // KV's list can lag behind a write or a delete by up to a minute, so take the
+        // owner's index too and confirm every candidate key still exists.
+        const cand = new Set(await indexRead(env, me.owner));
+        for (const k of list.keys) cand.add(k.name.split(':').slice(2).join(':'));
         const sites = [];
-        for (const k of list.keys) {
-          if (await env.VAULT.get(k.name)) sites.push(k.name.split(':').slice(2).join(':'));
+        for (const s of cand) {
+          if (await env.VAULT.get('c:' + me.owner + ':' + s)) sites.push(s);
         }
         await audit(env, { action: 'list', owner: me.owner, via: me.via });
         return json({ ok: true, sites }, 200, origin);
@@ -380,6 +401,7 @@ export default {
         const me = await whoami(request, env);
         const site = siteKey((await request.json()).site);
         await env.VAULT.delete('c:' + me.owner + ':' + site);
+        await indexDel(env, me.owner, site);
         await audit(env, { action: 'deleted', owner: me.owner, site, via: me.via });
         return json({ ok: true }, 200, origin);
       }
