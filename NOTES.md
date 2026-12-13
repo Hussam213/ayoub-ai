@@ -181,3 +181,19 @@ user id sees an empty list; /use after delete says "no login stored"; delete the
 Bot-side call to wire next: `POST /login-link` with headers `x-bot-key` and `x-user-id`, body
 `{"site":"example.com"}`; send the returned `url` to that user. The Worker needs BOT_KEY in the bot's
 environment as VAULT_BOT_KEY.
+
+
+### Wired to the bot (13 Dec 2026)
+
+The bot side is live now: `Hussam213/ayoub-ai-wa` on Vercel calls this Worker from `lib/web.js`
+(`loginLink`, `vaultList`, `vaultDelete`), and the commands are gated to the owner's number.
+`VAULT_BOT_KEY` is set on the Vercel project for production + preview, and the project was
+redeployed so the function picks it up. Owner phrases: `اربط <site>` (also ربط / سجل دخول /
+ضيف حساب) sends the one-time link, `حساباتي` lists the saved sites, `امسح <site>` deletes one.
+
+Verified against the deployed Worker on 13 Dec 2026, not just locally: the minted link's page
+answers 200 with the username/password form, a second open of the same link is refused, `حساباتي`
+returns the owner's list, and a non-owner number sending the same words gets no vault reply.
+
+Still not done: the site itself still calls Firecrawl directly with no per-user gate, and this
+Worker has no `/run` step-runner route.
