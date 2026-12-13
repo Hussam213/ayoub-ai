@@ -276,7 +276,11 @@ export default {
       if (url.pathname === '/vault' && request.method === 'GET') {
         const me = await whoami(request, env);
         const list = await env.VAULT.list({ prefix: 'c:' + me.owner + ':' });
-        const sites = list.keys.map((k) => k.name.split(':').slice(2).join(':'));
+        // KV's list can lag behind a delete by up to a minute, so confirm each key still exists.
+        const sites = [];
+        for (const k of list.keys) {
+          if (await env.VAULT.get(k.name)) sites.push(k.name.split(':').slice(2).join(':'));
+        }
         await audit(env, { action: 'list', owner: me.owner, via: me.via });
         return json({ ok: true, sites }, 200, origin);
       }

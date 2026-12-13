@@ -163,3 +163,21 @@ plus the account ID):
 Honest risk, recorded so nobody forgets it: his app is public and the bot answers strangers, so the
 gate is the whole security model. If the uid check or the bot key ever leaks, the bot becomes a
 machine that logs into his accounts for whoever asks.
+
+### Deployed 13 Dec 2026
+
+Live at https://ayoub-ai-web.ayoub-ai-1979231978.workers.dev (script `ayoub-ai-web`,
+account `07ca984c66774544e88000e24e8ad354`, KV namespace `ayoub-vault` =
+`be5b9fb775714969b78a3775b2ac017e`). Secrets VAULT_KEY, LINK_SECRET and BOT_KEY are set and cannot
+be read back. The Cloudflare API token used to deploy is in the vault as
+"Cloudflare API token (ayoub-ai worker deploy)".
+
+Verified against the deployed Worker, not just locally: an unauthenticated caller gets 400; the bot
+key mints a link; the form page renders with the site name; submitting stores it ("تم الحفظ"); the
+same link reused is refused ("اتستخدم قبل كده"); the owner's list shows the site while a different
+user id sees an empty list; /use after delete says "no login stored"; delete then list returns empty
+(list needed a fix - KV's list lags a delete by up to a minute, so it now confirms each key).
+
+Bot-side call to wire next: `POST /login-link` with headers `x-bot-key` and `x-user-id`, body
+`{"site":"example.com"}`; send the returned `url` to that user. The Worker needs BOT_KEY in the bot's
+environment as VAULT_BOT_KEY.
