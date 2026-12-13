@@ -308,6 +308,63 @@ async function hasSavedLogin(u){
   const host=x=>String(x).split('/')[0];
   return list.some(s=>s===h||host(s)===host(h)||host(h).endsWith('.'+host(s)));
 }
+/* ===== حسابات المواقع المحفوظة في شات الموقع: نفس منطق البوت ===== */
+const V_KEY=/(اربط|أربط|ربط|تربط|نربط|ربطي|ربطلي|سجل|سجّل|دخول|دخّل|دخلني|ضيف|أضيف|اضيف|احفظ|حفظ|وصّل|وصل|امسح|أمسح|احذف|أحذف|شيل|حساب|حسابات|بيانات)/i;
+const V_SYS='أنت تصنّف رسالة صاحب التطبيق في شات الموقع. أرجع JSON فقط حسب المخطط.\n'+
+'action: connect لو عايز يربط/يحفظ/يسجّل دخول حساب على موقع، list لو عايز يشوف الحسابات المحفوظة، delete لو عايز يمسح حساب محفوظ، none لأي كلام تاني.\n'+
+'التأكيد والشكر والردود القصيرة والأسئلة عن الميزة كلها none.\n'+
+'site: الدومين، ولو كتب لينك رجّع نفس اللينك من غير https ولا www ومن غير / في الآخر مع المسار لو موجود.\n'+
+'أمثلة: "اربط github.com"->{"action":"connect","site":"github.com"} ، "عايز أربط حسابي في جيت هاب"->{"action":"connect","site":"github.com"} ، "شوف الحسابات"->{"action":"list","site":""} ، "امسح فيسبوك"->{"action":"delete","site":"facebook.com"} ، "ضفته"->{"action":"none","site":""}.';
+const V_SCHEMA={type:'object',properties:{action:{type:'string',enum:['connect','list','delete','none']},site:{type:'string'}},required:['action','site']};
+function vSite(t){const m=/((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s"'<>()]*)?)/i.exec(String(t||''));return m?m[1].toLowerCase().replace(/[?#].*$/,'').replace(/\/+$/,''):''}
+function vNoLink(s){return String(s||'').replace(/\./g,'.\u200B')}
+async function vIntent(text){
+  const q=String(text||'').trim();if(!q||q.length>240)return null;
+  for(const model of ['gemini-3.1-flash-lite','gemini-3.5-flash-lite']){
+    try{
+      const r=await fetch(BASE+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},signal:AbortSignal.timeout(9000),body:JSON.stringify({systemInstruction:{parts:[{text:V_SYS}]},contents:[{role:'user',parts:[{text:q}]}],generationConfig:{responseMimeType:'application/json',responseSchema:V_SCHEMA,temperature:0,maxOutputTokens:200,thinkingConfig:{thinkingLevel:'low'}}})});
+      if(!r.ok)continue;
+      const j=await r.json();
+      const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+      const o=JSON.parse(t);
+      if(o&&o.action)return {action:String(o.action).toLowerCase(),site:String(o.site||'').toLowerCase().trim()};
+    }catch(e){}
+  }
+  return null;
+}
+async function vSay(text){
+  if(!user||user.isAnonymous)return null;
+  let vi=null;try{vi=await vIntent(text)}catch(e){vi=null}
+  if(!vi){const t=String(text||'').trim();
+    if(/^(?:اربط|أربط|ربط|سجل\s+دخول|ضيف\s+حساب)/i.test(t))vi={action:'connect',site:vSite(t)};
+    else if(/^(?:امسح|أمسح|احذف|أحذف|شيل)/i.test(t))vi={action:'delete',site:vSite(t)};
+    else if(/^(?:الحسابات|حساباتي|حساباتى)\s*$/i.test(t))vi={action:'list',site:''};
+  }
+  if(vi&&vi.action!=='none'&&!vSite(text)&&!V_KEY.test(String(text||'')))vi={action:'none',site:''};
+  if(!vi||['connect','list','delete'].indexOf(vi.action)<0)return null;
+  const site=vSite(text)||vSite(vi.site);
+  try{
+    if(vi.action==='list'){
+      const list=await savedSites();
+      return list.length?'الحسابات المحفوظة عندك:\n- '+list.map(vNoLink).join('\n- '):'لسه مفيش حسابات محفوظة.';
+    }
+    if(!site)return vi.action==='delete'?'أي موقع تحب أمسح بياناته؟':'أي موقع تحب أربطه؟ ابعتهولي وأنا أجهّزلك لينك تسجيل الدخول.';
+    const tok=await user.getIdToken();
+    if(vi.action==='delete'){
+      const r=await fetch(WEB_API+'/vault/delete',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({site:site})});
+      const j=await r.json().catch(()=>({}));
+      savedSitesCache=null;savedSitesAt=0;
+      return j&&j.ok?'تم مسح بيانات '+site+'.':'⚠️ مش قادر أمسح دلوقتي.';
+    }
+    const r=await fetch(WEB_API+'/login-link',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({site:site})});
+    const j=await r.json().catch(()=>({}));
+    if(!j||!j.ok)return '⚠️ مش قادر أجهّز لينك دلوقتي.';
+    savedSitesCache=null;savedSitesAt=0;
+    try{window.open(j.url,'_blank','noopener')}catch(e){}
+    return 'تمام. افتح اللينك ده وسجّل دخول (صالح مرة واحدة ولمدة 10 دقايق):\n'+j.url;
+  }catch(e){return '⚠️ مش قادر أوصل للخزنة دلوقتي.'}
+}
+
 async function webRunSession(url,steps){
   const tok=await user.getIdToken();
   const r=await fetch(WEB_API+'/run',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},signal:AbortSignal.timeout(150000),body:JSON.stringify({url:url,steps:steps})});
@@ -437,6 +494,15 @@ async function send(text,voice){
     const hist=msgs.filter(m=>m.text).map(m=>({role:m.role,text:m.text+(m.note?' [وصف الصورة: '+m.note+']':'')})).concat([{role:'user',text,img}]);
     const uref=doc(mref);pw.push(setDoc(uref,{role:'user',text:shown,ts:Date.now()}));
     msgs.push({role:'user',text:shown,thumb:img&&img.url});const umsg=msgs[msgs.length-1];msgs.push({role:'model',text:''});render();
+    if(!img){
+      const vr=await vSay(text);
+      if(vr){
+        const lm=msgs[msgs.length-1];lm.text=vr;render();
+        pw.push(addDoc(mref,{role:'model',text:vr,ts:Date.now()}));
+        pw.push(updateDoc(doc(db,'users',user.uid,'chats',chatId),{updatedAt:serverTimestamp()}));
+        await Promise.all(pw);busy=false;$('sendBtn').disabled=false;return;
+      }
+    }
     const ep=img&&editIntentW(text);
     if(ep){
       let o,thumb;

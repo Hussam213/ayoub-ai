@@ -215,3 +215,12 @@ owner per day, and the page text comes back capped at 12000 chars.
 
 The bot and the site keep separate identities on purpose (`wa-<phone>` vs `fb-<uid>`), so a login
 saved through WhatsApp is not visible to the web account and the other way round.
+
+### Vault commands in the site chat (13 Dec 2026)
+
+Signed-in users can now type the vault commands in the site chat, not only press the button:
+"اربط github.com", "شوف الحسابات", "امسح github.com". The site runs the same classifier and the
+same guard as the bot (one cheap Gemini call, only for signed-in users), then calls the Worker with
+the user's Firebase ID token: /login-link to mint, /vault to list, /vault/delete to forget.
+One link per message, host+path site keys, and a short acknowledgement is never treated as a
+request - exactly the bot's rules. Anonymous visitors are untouched: no classifier call, no vault.

@@ -458,30 +458,6 @@ export default {
         }, 200, origin);
       }
 
-      /* ---- temporary probe: which handler served a message, and which branch it took ---- */
-      if (url.pathname === '/log' && request.method === 'POST') {
-        const me = await whoami(request, env);
-        const b = await request.json();
-        const k = 'p:' + Date.now() + ':' + b64u(crypto.getRandomValues(new Uint8Array(3)));
-        await env.VAULT.put(k, JSON.stringify({
-          t: new Date().toISOString(), owner: me.owner,
-          branch: String(b.branch || '').slice(0, 60),
-          msg: String(b.msg || '').slice(0, 200),
-          sha: String(b.sha || '').slice(0, 10),
-          dep: String(b.dep || '').slice(0, 30),
-          site: String(b.site || '').slice(0, 80)
-        }), { expirationTtl: 3600 });
-        return json({ ok: true }, 200, origin);
-      }
-      if (url.pathname === '/log' && request.method === 'GET') {
-        await whoami(request, env);
-        const list = await env.VAULT.list({ prefix: 'p:', limit: 1000 });
-        const keys = list.keys.slice(-30);
-        const entries = [];
-        for (const k of keys) { const v = await env.VAULT.get(k.name); if (v) { try { entries.push(JSON.parse(v)); } catch (e) {} } }
-        return json({ ok: true, entries }, 200, origin);
-      }
-
       /* ---- run a short step list in a real browser, inside the owner's session ---- */
       if (url.pathname === '/run' && request.method === 'POST') {
         const me = await whoami(request, env);
