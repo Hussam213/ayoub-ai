@@ -286,6 +286,33 @@ function editIntentW(t){t=String(t||'').trim();return t&&t.length<=800&&EDIT_RX.
 
 /* ===== تنفيذ خطوات في مواقع حقيقية (مجاني، من غير أي مفتاح) ===== */
 const FC='https://api.firecrawl.dev/v2', JN='https://r.jina.ai/';
+/* الجلسات المحفوظة بس اللي بتعدي من الـWorker بهوية متأكدة. التصفح العادي لسه مباشر ومجاني. */
+const WEB_API='https://ayoub-ai-web.ayoub-ai-1979231978.workers.dev';
+let savedSitesCache=null,savedSitesAt=0;
+async function savedSites(){
+  if(savedSitesCache&&Date.now()-savedSitesAt<300000)return savedSitesCache;
+  try{
+    const tok=await user.getIdToken();
+    const r=await fetch(WEB_API+'/vault',{headers:{Authorization:'Bearer '+tok},signal:AbortSignal.timeout(12000)});
+    const j=await r.json();
+    savedSitesCache=Array.isArray(j&&j.sites)?j.sites:[];savedSitesAt=Date.now();
+    return savedSitesCache;
+  }catch(e){return savedSitesCache||[]}
+}
+function siteOf(u){try{return (new URL(u)).hostname.replace(/^www\./,'').toLowerCase()}catch(e){return ''}}
+async function hasSavedLogin(u){
+  if(!user||user.isAnonymous)return false;
+  const h=siteOf(u);if(!h)return false;
+  const list=await savedSites();
+  return list.some(s=>h===s||h.endsWith('.'+s));
+}
+async function webRunSession(url,steps){
+  const tok=await user.getIdToken();
+  const r=await fetch(WEB_API+'/run',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},signal:AbortSignal.timeout(150000),body:JSON.stringify({url:url,steps:steps})});
+  const j=await r.json().catch(()=>({}));
+  if(!j||!j.ok)throw new Error((j&&j.error)||'run failed');
+  return {text:j.text||'',title:j.title||'',url:j.url||url,stepError:j.stepError||'',fallback:j.fallback||'',session:!!j.session};
+}
 const WEB_RX=/^\s*\/(?:web|browse|open)\s+([\s\S]+)$/i;
 const WEB_ACT=/(افتح|ادخل|دخل|روح|خش|نفّذ|نفذ|دوس|اضغط|اكتب|ابحث|سجّل|سجل|املأ|اختار|open|go to|click|type|search|fill|submit)/i;
 function webIntent(t){
@@ -366,8 +393,9 @@ async function runWeb(q){
   if(!url)return '⚠️ مش فاهم الخطوات. اكتبها كده: افتح https://example.com واكتب في البحث كذا واضغط بحث.';
   const steps=(plan.steps||[]).slice(0,8);
   const interactive=steps.some(s=>['type','click','press'].indexOf(String(s.a))>=0);
-  let res=interactive?null:await webRead(url);
-  if(!res||!res.text)res=await webRun(url,steps);
+  let res=null;
+  if(await hasSavedLogin(url)){try{res=await webRunSession(url,steps)}catch(e){res=null}}
+  if(!res){res=interactive?null:await webRead(url); if(!res||!res.text)res=await webRun(url,steps);}
   const page=String((res.text||res.fallback||'')).trim();
   if(!page)return '⚠️ الصفحة مافتحتش أو مافيهاش نص. جرّب رابط تاني أو خطوات أبسط.';
   let ans='';
@@ -385,7 +413,7 @@ async function runWeb(q){
     }catch(e){console.log('websum err',model,String(e&&e.message||e).slice(0,80));BAD[model]=Date.now()+120000}
   }
   if(!ans)ans=(clean||page.replace(/\s+/g,' ')).slice(0,600);
-  const head=(interactive?'🌐 نفّذت الخطوات على ':'🌐 قرأت ')+(res.title||res.url);
+  const head=(res.session?'🔐 دخلت بجلستك المحفوظة على ':(interactive?'🌐 نفّذت الخطوات على ':'🌐 قرأت '))+(res.title||res.url);
   return head+'\n\n'+ans+(res.stepError?'\n\n(ملاحظة: خطوة ماكملتش: '+String(res.stepError).slice(0,120)+')':'');
 }
 function shrinkImg(url){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.88))};im.onerror=()=>rej(new Error('img'));im.src=url})}

@@ -13,7 +13,7 @@
  *    discarded. Every use is logged.
  *
  * Routes
- *   POST /login-link      bot-only: mint a single-use link for one user+site
+ *   POST /login-link      mint a single-use link: bot (x-bot-key + x-user-id) or the app's own verified user
  *   GET  /login?t=...     the page a person fills in (single use, short expiry)
  *   POST /login           store the submitted login (encrypted)
  *   POST /use             bot/owner: fill that login into a real browser
@@ -173,6 +173,81 @@ async function audit(env, entry) {
   } catch (e) { /* logging must never break the action */ }
 }
 
+/* ------------------------------------------------------------ step runner */
+
+/* Per-owner daily cap so one account cannot burn the free Firecrawl credits. */
+async function rateOk(env, owner, cap) {
+  const day = new Date().toISOString().slice(0, 10);
+  const k = 'r:' + owner + ':' + day;
+  const n = Number(await env.VAULT.get(k)) || 0;
+  if (n >= cap) return false;
+  await env.VAULT.put(k, String(n + 1), { expirationTtl: 60 * 60 * 36 });
+  return true;
+}
+
+/* Keep only steps we know how to run, and never let a caller inject code. */
+function cleanSteps(raw) {
+  const list = Array.isArray(raw) ? raw.slice(0, MAX_STEPS) : [];
+  const plain = (s) => String(s == null ? '' : s).replace(/["\\]/g, '');
+  const out = [];
+  for (const s of list) {
+    if (!s || typeof s !== 'object') continue;
+    const a = String(s.a || '');
+    if (['type', 'click', 'press', 'wait', 'scroll'].indexOf(a) < 0) continue;
+    const o = { a };
+    if (typeof s.sel === 'string' && s.sel.length && s.sel.length <= 160 && !/['"`\n\\]/.test(s.sel)) o.sel = s.sel;
+    if (typeof s.ph === 'string' && s.ph.length) o.ph = plain(s.ph).slice(0, 80);
+    if (typeof s.lbl === 'string' && s.lbl.length) o.lbl = plain(s.lbl).slice(0, 80);
+    if (typeof s.txt === 'string' && s.txt.length) o.txt = s.txt.slice(0, MAX_TEXT);
+    if (typeof s.ms === 'number') o.ms = s.ms;
+    out.push(o);
+  }
+  return out;
+}
+
+/*
+ * Builds the Playwright snippet Firecrawl runs inside the page. Every value goes
+ * through JSON.stringify, so a step can only ever be data. When the owner has a
+ * stored login for the site, that login is filled first if the page asks for it
+ * (an expired session), then the steps run in the same page.
+ */
+function stepCode(steps, cred) {
+  const J = JSON.stringify;
+  const out = [
+    'const T=8000;const out={text:"",title:"",url:"",stepError:""};',
+    'const bad=e=>{out.stepError=out.stepError||String(e&&e.message||e).slice(0,200)};',
+    'const pick=c=>c.css?page.locator(c.css):(c.role?page.getByRole(c.role,{name:c.text,exact:false}):page.getByText(c.text,{exact:false}));',
+    'async function grab(cs){let last;for(const c of cs){try{const b=pick(c);const n=await b.count();for(let i=0;i<Math.min(n,6);i++){const l=b.nth(i);try{if(await l.isVisible())return l}catch(e2){}}last=new Error("not visible: "+String(c.css||c.text||c.role))}catch(e){last=e}}throw last||new Error("no target")}',
+  ];
+  if (cred && cred.username && cred.password) {
+    out.push('try{const pi=await page.$("input[type=password]");if(pi){try{await page.fill(' + J('input[type=email], input[name*=user i], input[name*=email i], input[type=text]') + ',' + J(cred.username) + ',{timeout:T})}catch(e){}await page.fill(' + J('input[type=password]') + ',' + J(cred.password) + ',{timeout:T});try{await page.click(' + J('button[type=submit], input[type=submit]') + ',{timeout:T})}catch(e){await page.keyboard.press("Enter")}await page.waitForTimeout(3500)}}catch(e){bad(e)}');
+  }
+  const clean = (s) => String(s).replace(/["\\]/g, '');
+  for (const s of steps) {
+    const a = s.a;
+    const cs = [];
+    if (s.sel) cs.push({ css: s.sel });
+    if (s.ph) cs.push({ css: 'input[placeholder*="' + clean(s.ph) + '"], textarea[placeholder*="' + clean(s.ph) + '"]' });
+    if (s.lbl) cs.push({ css: '[aria-label*="' + clean(s.lbl) + '"]' });
+    if (a === 'type' && s.txt && cs.length) out.push('try{const l=await grab(' + J(cs) + ');await l.fill(' + J(s.txt) + ')}catch(e){bad(e)}');
+    else if (a === 'click') {
+      if (s.txt && s.txt.length <= 80) { cs.push({ role: 'button', text: s.txt }); cs.push({ role: 'link', text: s.txt }); cs.push({ text: s.txt }); }
+      if (cs.length) out.push('try{const l=await grab(' + J(cs) + ');await l.click();await page.waitForTimeout(1200)}catch(e){bad(e)}');
+    } else if (a === 'press') out.push('try{await page.keyboard.press(' + J(String(s.txt || 'Enter').slice(0, 24)) + ');await page.waitForTimeout(1200)}catch(e){bad(e)}');
+    else if (a === 'wait') out.push('await page.waitForTimeout(' + Math.max(300, Math.min(6000, Number(s.ms) || 1500)) + ');');
+    else if (a === 'scroll') out.push('await page.mouse.wheel(0,800);await page.waitForTimeout(800);');
+  }
+  out.push('try{out.title=await page.title();out.url=page.url();out.text=(await page.innerText("body")).slice(0,' + MAX_OUT + ')}catch(e){bad(e)}');
+  out.push('JSON.stringify(out);');
+  return out.join('\n');
+}
+
+/* A per-owner browser profile: cookies and sessions stay tied to one verified id. */
+function profileFor(owner, site, stored) {
+  return (stored ? 'acct-' : 'u-') +
+    owner.replace(/[^A-Za-z0-9-]/g, '').slice(0, 40) + '-' + site.replace(/[^A-Za-z0-9-]/g, '');
+}
+
 /* -------------------------------------------------------------- pages */
 
 const PAGE_HEAD = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
@@ -224,10 +299,9 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
 
     try {
-      /* ---- mint a single-use link (bot only) ---- */
+      /* ---- mint a single-use link: the bot for its user, or the app for its own signed-in user ---- */
       if (url.pathname === '/login-link' && request.method === 'POST') {
         const me = await whoami(request, env);
-        if (me.via !== 'bot') return json({ ok: false, error: 'bot only' }, 403, origin);
         const body = await request.json();
         const site = siteKey(body.site);
         const token = await mintToken(env, me.owner, site);
@@ -341,6 +415,53 @@ export default {
           ok: !!(out && out.ok), site,
           title: (out && out.title) || '', url: (out && out.url) || loginUrl,
           text: (out && out.text) || '', error: (out && out.err) || ''
+        }, 200, origin);
+      }
+
+      /* ---- run a short step list in a real browser, inside the owner's session ---- */
+      if (url.pathname === '/run' && request.method === 'POST') {
+        const me = await whoami(request, env);
+        if (!(await rateOk(env, me.owner, 40))) {
+          return json({ ok: false, error: 'وصلت لحد الاستخدام النهاردة. جرّب تاني بكرة.' }, 429, origin);
+        }
+        const b = await request.json();
+        const start = String(b.url || '').trim();
+        if (!/^https?:\/\//i.test(start)) return json({ ok: false, error: 'bad url' }, 400, origin);
+        let host = '';
+        try { host = new URL(start).hostname.toLowerCase(); } catch (e) { return json({ ok: false, error: 'bad url' }, 400, origin); }
+        const site = siteKey(host);
+        const steps = cleanSteps(b.steps);
+        const blob = await env.VAULT.get('c:' + me.owner + ':' + site);
+        let cred = null;
+        if (blob) { try { cred = await open(env, blob); } catch (e) { cred = null; } }
+        const profile = profileFor(me.owner, site, !!blob);
+        const sres = await fetch(FIRECRAWL + '/scrape', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: start, formats: ['markdown'], profile: { name: profile, saveChanges: true } })
+        });
+        const sj = await sres.json();
+        if (!sj || !sj.success) throw new Error('الصفحة ماتفتحتش');
+        const sid = sj.data && sj.data.metadata && sj.data.metadata.scrapeId;
+        let out = null, runErr = '';
+        try {
+          const ir = await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: stepCode(steps, cred), language: 'node' })
+          });
+          const ij = await ir.json();
+          runErr = ij.error || '';
+          if (ij.result) { try { out = JSON.parse(ij.result); } catch (e) { out = { text: String(ij.result).slice(0, MAX_OUT) }; } }
+        } finally {
+          await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', { method: 'DELETE' }).catch(() => {});
+        }
+        await audit(env, { action: 'ran', owner: me.owner, site, via: me.via, steps: steps.length, session: !!blob });
+        return json({
+          ok: true, session: !!blob, site,
+          title: (out && out.title) || '',
+          url: (out && out.url) || start,
+          text: (out && out.text) || '',
+          stepError: (out && out.stepError) || runErr || '',
+          fallback: String((sj.data && sj.data.markdown) || '').slice(0, MAX_OUT)
         }, 200, origin);
       }
 
