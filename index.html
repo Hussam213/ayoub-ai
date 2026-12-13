@@ -340,6 +340,7 @@ async function vSay(text){
     else if(/^(?:امسح|أمسح|احذف|أحذف|شيل)/i.test(t))vi={action:'delete',site:vSite(t)};
     else if(/^(?:الحسابات|حساباتي|حساباتى)\s*$/i.test(t))vi={action:'list',site:''};
   }
+  if(vi&&vi.action!=='none'&&/(سكرين|screenshot|صورة\s*من\s*الصفحة)/i.test(String(text||'')))vi={action:'none',site:''};
   if(vi&&vi.action!=='none'&&!vSite(text)&&!V_KEY.test(String(text||'')))vi={action:'none',site:''};
   if(!vi||['connect','list','delete'].indexOf(vi.action)<0)return null;
   const site=vSite(text)||vSite(vi.site);
