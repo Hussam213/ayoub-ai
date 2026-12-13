@@ -283,6 +283,103 @@ const Q_RX=/^\s*(?:\/quality|\/q|بجودة عالية|بجوده عاليه|ب�
 function qIntent(t){t=String(t||'').trim();if(!t||t.length>1500)return null;const m=Q_RX.exec(t);if(!m)return null;const r=m[1].trim();if(r.length<2)return null;return imgIntent(r)||r.slice(0,600)}
 const EDIT_RX=/^\s*(?:\/edit\s+|(?:عدل|عدّل|عدلي|غير|غيّر|غيري|شيل|امسح|ضيف|ضيفي|حط|خلي|خلّي|حوّل|حول|لوّن|لون|حسّن|حسن|edit|change|remove|add|make|turn|replace)(?![\u0600-\u06FFa-z]))/i;
 function editIntentW(t){t=String(t||'').trim();return t&&t.length<=800&&EDIT_RX.test(t)?t.replace(/^\/edit\s+/i,'').slice(0,600):null}
+
+/* ===== تنفيذ خطوات في مواقع حقيقية (مجاني، من غير أي مفتاح) ===== */
+const FC='https://api.firecrawl.dev/v2', JN='https://r.jina.ai/';
+const WEB_RX=/^\s*\/(?:web|browse|open)\s+([\s\S]+)$/i;
+const WEB_ACT=/(افتح|ادخل|دخل|روح|خش|نفّذ|نفذ|دوس|اضغط|اكتب|ابحث|سجّل|سجل|املأ|اختار|open|go to|click|type|search|fill|submit)/i;
+function webIntent(t){
+  t=String(t||'').trim();if(!t||t.length>1200)return null;
+  const m=WEB_RX.exec(t);if(m){const q=m[1].trim();return q||null}
+  if(!/https?:\/\/|www\./i.test(t))return null;
+  if(!WEB_ACT.test(t))return null;
+  return t;
+}
+const WEB_SCHEMA={type:'object',properties:{url:{type:'string'},steps:{type:'array',items:{type:'object',properties:{a:{type:'string',enum:['type','click','press','wait','scroll']},sel:{type:'string'},ph:{type:'string'},lbl:{type:'string'},txt:{type:'string'},ms:{type:'integer'}},required:['a']}}},required:['url','steps']};
+const WEB_SYS='أنت تحوّل طلب المستخدم إلى خطة تنفيذ في متصفح حقيقي. أرجع JSON فقط حسب المخطط.\n'+'url: صفحة البداية الكاملة https://...\n'+'steps: خطوات بالترتيب، أقصاها 8.\n'+'a: type أو click أو press أو wait أو scroll.\n'+'- click: txt = النص الظاهر على الزر أو الرابط (ده الأفضل)، أو sel = محدد CSS.\n'+'- type: txt = النص اللي هيتكتب، وحدد الحقل بـ sel مثل input[name=q] أو #search، أو ph = نص الplaceholder.\n'+'- press: txt = اسم المفتاح زي Enter أو Tab.\n'+'- wait: ms من 1000 لـ 4000 بعد أي تحميل.\n'+'استخدم محددات عامة معروفة بس، وماتخترعش روابط ولا نتايج. لو الطلب ناقص أرجع url فاضي و steps فاضية.';
+async function webPlan(q){
+  for(const model of ['gemini-3.5-flash','gemini-3.5-flash-lite']){
+    try{
+      const r=await fetch(BASE+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},body:JSON.stringify({systemInstruction:{parts:[{text:WEB_SYS}]},contents:[{role:'user',parts:[{text:q}]}],generationConfig:{responseMimeType:'application/json',responseSchema:WEB_SCHEMA,temperature:0}})});
+      if(!r.ok)continue;
+      const j=await r.json();
+      const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+      const o=JSON.parse(t);
+      if(o&&typeof o.url==='string'&&o.url.trim())return o;
+    }catch(e){}
+  }
+  return null;
+}
+function webCode(steps){
+  const J=JSON.stringify;
+  const out=['const T=6000;const out={text:"",title:"",url:"",stepError:""};',
+    'const bad=e=>{out.stepError=out.stepError||String(e&&e.message||e).slice(0,200)};',
+    'const pick=c=>c.css?page.locator(c.css):(c.role?page.getByRole(c.role,{name:c.text,exact:false}):page.getByText(c.text,{exact:false}));',
+    'async function grab(cs){let last;for(const c of cs){try{const b=pick(c);const n=await b.count();for(let i=0;i<Math.min(n,6);i++){const l=b.nth(i);try{if(await l.isVisible())return l}catch(e2){}}last=new Error("not visible: "+String(c.css||c.text||c.role))}catch(e){last=e}}throw last||new Error("no target")}'];
+  const clean=s=>String(s).replace(/["\\]/g,'');
+  (steps||[]).slice(0,8).forEach(s=>{
+    const a=String(s.a||''), cs=[];
+    if(typeof s.sel==='string'&&s.sel.length&&s.sel.length<=160&&!/['"`\n\\]/.test(s.sel))cs.push({css:s.sel});
+    if(typeof s.ph==='string'&&s.ph.length&&s.ph.length<=80){const p=clean(s.ph);cs.push({css:'input[placeholder*="'+p+'"], textarea[placeholder*="'+p+'"]'})}
+    if(typeof s.lbl==='string'&&s.lbl.length&&s.lbl.length<=80){const p=clean(s.lbl);cs.push({css:'[aria-label*="'+p+'"]'})}
+    if(a==='type'&&typeof s.txt==='string'&&cs.length)out.push('try{const l=await grab('+J(cs)+');await l.fill('+J(s.txt.slice(0,400))+')}catch(e){bad(e)}');
+    else if(a==='click'){
+      if(typeof s.txt==='string'&&s.txt.length<=80){cs.push({role:'button',text:s.txt});cs.push({role:'link',text:s.txt});cs.push({text:s.txt})}
+      if(cs.length)out.push('try{const l=await grab('+J(cs)+');await l.click();await page.waitForTimeout(1200)}catch(e){bad(e)}');
+    }
+    else if(a==='press')out.push('try{await page.keyboard.press('+J(String(s.txt||'Enter').slice(0,24))+');await page.waitForTimeout(1200)}catch(e){bad(e)}');
+    else if(a==='wait')out.push('await page.waitForTimeout('+Math.max(300,Math.min(6000,Number(s.ms)||1500))+');');
+    else if(a==='scroll')out.push('await page.mouse.wheel(0,800);await page.waitForTimeout(800);');
+  });
+  out.push('try{out.title=await page.title();out.url=page.url();out.text=(await page.innerText("body")).slice(0,12000)}catch(e){bad(e)}');
+  out.push('JSON.stringify(out);');
+  return out.join('\n');
+}
+
+async function webRun(url,steps){
+  const r=await fetch(FC+'/scrape',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:url,formats:['markdown']})});
+  const sj=await r.json().catch(()=>({}));
+  if(!sj||!sj.success)throw new Error('الصفحة ماتفتحتش');
+  const sid=sj.data&&sj.data.metadata&&sj.data.metadata.scrapeId;
+  let res=null,err='';
+  try{
+    const ir=await fetch(FC+'/scrape/'+sid+'/interact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:webCode(steps),language:'node'})});
+    const j=await ir.json().catch(()=>({}));
+    err=j.error||'';
+    if(j.result){try{res=JSON.parse(j.result)}catch(e){res={text:String(j.result).slice(0,12000)}}}
+  }finally{try{await fetch(FC+'/scrape/'+sid+'/interact',{method:'DELETE'})}catch(e){}}
+  return {text:(res&&res.text)||'',title:(res&&res.title)||'',url:(res&&res.url)||url,stepError:(res&&res.stepError)||err,fallback:((sj.data&&sj.data.markdown)||'').slice(0,12000)};
+}
+async function webRead(url){
+  try{
+    const r=await fetch(JN+url);
+    if(!r.ok)return null;
+    const t=await r.text();
+    return {text:t.slice(0,12000),title:(t.match(/^Title:\s*(.+)$/m)||[])[1]||'',url:url,stepError:'',fallback:''};
+  }catch(e){return null}
+}
+async function runWeb(q){
+  if(!GKEY)await ensureKey();
+  const plan=await webPlan(q);
+  let url=plan&&typeof plan.url==='string'?plan.url.trim():'';
+  if(url&&!/^https?:\/\//i.test(url))url='https://'+url.replace(/^\/+/,'');
+  if(!url)return '⚠️ مش فاهم الخطوات. اكتبها كده: افتح https://example.com واكتب في البحث كذا واضغط بحث.';
+  const steps=(plan.steps||[]).slice(0,8);
+  const interactive=steps.some(s=>['type','click','press'].indexOf(String(s.a))>=0);
+  let res=interactive?null:await webRead(url);
+  if(!res||!res.text)res=await webRun(url,steps);
+  const page=String((res.text||res.fallback||'')).trim();
+  if(!page)return '⚠️ الصفحة مافتحتش أو مافيهاش نص. جرّب رابط تاني أو خطوات أبسط.';
+  let ans='';
+  try{
+    const ask='طلب المستخدم: '+q+'\n\nمحتوى الصفحة بعد تنفيذ الخطوات (من '+res.url+'):\n'+page.slice(0,9000)+'\n\nردّ بالمصري في حدود 6 سطور: الأول قول عملت إيه بالظبط، وبعدين الإجابة أو اللي لقيته. لو الصفحة فيها تحقق أمني أو منع دخول أو رسالة خطأ، قول كده بصراحة وماتألفش نتيجة. لو المحتوى مش فيه إجابة السؤال قول إنه مش موجود في الصفحة.';
+    const r=await fetch(BASE+'gemini-3.5-flash:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},body:JSON.stringify({contents:[{role:'user',parts:[{text:ask}]}]})});
+    if(r.ok){const j=await r.json();ans=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim()}
+  }catch(e){}
+  if(!ans)ans=page.slice(0,900);
+  const head=(interactive?'🌐 نفّذت الخطوات على ':'🌐 قرأت ')+(res.title||res.url);
+  return head+'\n\n'+ans+(res.stepError?'\n\n(ملاحظة: خطوة ماكملتش: '+String(res.stepError).slice(0,120)+')':'');
+}
 function shrinkImg(url){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.88))};im.onerror=()=>rej(new Error('img'));im.src=url})}
 async function send(text,voice){
   text=(text||'').trim();if((!text&&!pend)||busy||!user)return;
@@ -320,6 +417,16 @@ async function send(text,voice){
       catch(e){o='⚠️ حصل خطأ في توليد الصورة. جرّب تاني بعد شوية.'}
       const lm=msgs[msgs.length-1];lm.text=o;if(thumb){lm.thumb=thumb;lm.big=1}render();
       pw.push(addDoc(mref,{role:'model',text:thumb?'🎨 [صورة اتولدت عن: '+ip+']':o,ts:Date.now()}));
+      pw.push(updateDoc(doc(db,'users',user.uid,'chats',chatId),{updatedAt:serverTimestamp()}));
+      await Promise.all(pw);busy=false;$('sendBtn').disabled=false;return;
+    }
+    const wq=!img&&webIntent(text);
+    if(wq){
+      let o='';
+      try{o=await runWeb(wq)}
+      catch(e){o='⚠️ مش قادر أنفّذ الطلب ده دلوقتي. جرّب تاني بعد شوية.'}
+      const lm=msgs[msgs.length-1];lm.text=o;render();
+      pw.push(addDoc(mref,{role:'model',text:o,ts:Date.now()}));
       pw.push(updateDoc(doc(db,'users',user.uid,'chats',chatId),{updatedAt:serverTimestamp()}));
       await Promise.all(pw);busy=false;$('sendBtn').disabled=false;return;
     }
