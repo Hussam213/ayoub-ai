@@ -246,7 +246,7 @@ function cleanSteps(raw) {
  * stored login for the site, that login is filled first if the page asks for it
  * (an expired session), then the steps run in the same page.
  */
-function stepCode(steps, cred) {
+function stepCode(steps, cred, shot) {
   const J = JSON.stringify;
   const out = [
     'const T=8000;const out={text:"",title:"",url:"",stepError:""};',
@@ -273,6 +273,9 @@ function stepCode(steps, cred) {
     else if (a === 'scroll') out.push('await page.mouse.wheel(0,800);await page.waitForTimeout(800);');
   }
   out.push('try{out.title=await page.title();out.url=page.url();out.text=(await page.innerText("body")).slice(0,' + MAX_OUT + ')}catch(e){bad(e)}');
+  // One screenshot of the page we ended on, taken inside the same interact session
+  // (no second browser session, no extra credit). JPEG so the payload stays small.
+  if (shot) out.push('try{const b=await page.screenshot({type:"jpeg",quality:60});out.shot=b?(b.toString?b.toString("base64"):""):""}catch(e){out.shot=""}');
   out.push('JSON.stringify(out);');
   return out.join('\n');
 }
@@ -471,6 +474,7 @@ export default {
         try { host = new URL(start).hostname.toLowerCase(); } catch (e) { return json({ ok: false, error: 'bad url' }, 400, origin); }
         const site = siteKey(start);
         const steps = cleanSteps(b.steps);
+        const wantShot = b.shot === true;
         let blob = await env.VAULT.get('c:' + me.owner + ':' + site);
         if (!blob && site.indexOf('/') > 0) blob = await env.VAULT.get('c:' + me.owner + ':' + hostKey(site));
         let cred = null;
@@ -487,7 +491,7 @@ export default {
         try {
           const ir = await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code: stepCode(steps, cred), language: 'node' })
+            body: JSON.stringify({ code: stepCode(steps, cred, wantShot), language: 'node' })
           });
           const ij = await ir.json();
           runErr = ij.error || '';
@@ -502,6 +506,7 @@ export default {
           url: (out && out.url) || start,
           text: (out && out.text) || '',
           stepError: (out && out.stepError) || runErr || '',
+          shot: (out && typeof out.shot === 'string' && out.shot.length < 3000000) ? out.shot : '',
           fallback: String((sj.data && sj.data.markdown) || '').slice(0, MAX_OUT)
         }, 200, origin);
       }

@@ -367,10 +367,10 @@ async function vSay(text){
 
 async function webRunSession(url,steps){
   const tok=await user.getIdToken();
-  const r=await fetch(WEB_API+'/run',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},signal:AbortSignal.timeout(150000),body:JSON.stringify({url:url,steps:steps})});
+  const r=await fetch(WEB_API+'/run',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},signal:AbortSignal.timeout(150000),body:JSON.stringify({url:url,steps:steps,shot:true})});
   const j=await r.json().catch(()=>({}));
   if(!j||!j.ok)throw new Error((j&&j.error)||'run failed');
-  return {text:j.text||'',title:j.title||'',url:j.url||url,stepError:j.stepError||'',fallback:j.fallback||'',session:!!j.session};
+  return {text:j.text||'',title:j.title||'',url:j.url||url,stepError:j.stepError||'',fallback:j.fallback||'',session:!!j.session,shot:j.shot||''};
 }
 const WEB_RX=/^\s*\/(?:web|browse|open)\s+([\s\S]+)$/i;
 const WEB_ACT=/(افتح|ادخل|دخل|روح|خش|نفّذ|نفذ|دوس|اضغط|اكتب|ابحث|سجّل|سجل|املأ|اختار|open|go to|click|type|search|fill|submit)/i;
@@ -444,7 +444,9 @@ async function webRead(url){
     return {text:t.slice(0,12000),title:(t.match(/^Title:\s*(.+)$/m)||[])[1]||'',url:url,stepError:'',fallback:''};
   }catch(e){return null}
 }
+let webShot='';
 async function runWeb(q){
+  webShot='';
   if(!GKEY)await ensureKey();
   const plan=await webPlan(q);
   let url=plan&&typeof plan.url==='string'?plan.url.trim():'';
@@ -456,6 +458,7 @@ async function runWeb(q){
   if(await hasSavedLogin(url)){try{res=await webRunSession(url,steps)}catch(e){res=null}}
   if(!res){res=interactive?null:await webRead(url); if(!res||!res.text)res=await webRun(url,steps);}
   const page=String((res.text||res.fallback||'')).trim();
+  if(res.shot)webShot='data:image/jpeg;base64,'+res.shot;
   if(!page)return '⚠️ الصفحة مافتحتش أو مافيهاش نص. جرّب رابط تاني أو خطوات أبسط.';
   let ans='';
   const clean=String(res.fallback||'').replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\n{3,}/g,'\n\n').trim();
@@ -532,7 +535,7 @@ async function send(text,voice){
       let o='';
       try{o=await Promise.race([runWeb(wq),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),95000))])}
       catch(e){o='⚠️ مش قادر أنفّذ الطلب ده دلوقتي. جرّب تاني بعد شوية.'}
-      const lm=msgs[msgs.length-1];lm.text=o;render();
+      const lm=msgs[msgs.length-1];lm.text=o;if(webShot){lm.thumb=webShot;lm.big=1}render();
       pw.push(addDoc(mref,{role:'model',text:o,ts:Date.now()}));
       pw.push(updateDoc(doc(db,'users',user.uid,'chats',chatId),{updatedAt:serverTimestamp()}));
       await Promise.all(pw);busy=false;$('sendBtn').disabled=false;return;

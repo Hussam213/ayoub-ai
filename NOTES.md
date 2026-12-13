@@ -233,3 +233,10 @@ stored, so a Google-only site was reported as "🔐 دخلت بجلستك الم
 was still a login form. Now `loginGate()` checks the page: Google-only walls and
 password walls are named, the header only claims the saved session when we are really
 through, and a Google-only site says no saved password can open it (send a screenshot).
+
+## Dec 13, 17:35 - site chat shows the screenshot inline
+
+A session run (`/run` with `shot: true`) now returns a JPEG of the page it ended on, and the
+reply bubble renders it under the text (`webShot` -> `thumb` + `big`). Only session runs ask
+for it, so the image is only ever of a page reached in the signed-in user's own session. The
+anonymous Firecrawl path is unchanged and produces no image.
