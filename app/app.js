@@ -12,6 +12,11 @@ import {
   updateDoc, collection, onSnapshot, query, orderBy, limit, deleteDoc, getDocs, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
+// Live voice mode (the listening screen, the floating control bar and its session controls) is
+// parked, not deleted: he asked for voice notes in the chat instead. Flipping this to true brings
+// the whole live path back without touching anything else.
+const LIVE_VOICE = false;
+
 const CFG = {
   apiKey: "AIzaSyBB6gTydP47VYblq908oT0VxBRTABX6938",
   authDomain: "ayoub-ai-chat.firebaseapp.com",
@@ -1125,7 +1130,7 @@ function openPlus() {
     '<button data-p="pho"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 17l4.5-4.5 3.5 3.5 3-3 4 4"/></svg>صور</button>' +
     '<button data-p="fil"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2.4h7.4a2 2 0 0 1 2 2v7.6a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z"/></svg>ملفات</button>' +
     '<button data-p="voice"><svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg>تسجيل صوتي</button>' +
-    '<button data-p="talk"><svg viewBox="0 0 24 24"><path d="M4.5 9.5a7.5 7.5 0 0 1 15 0v5a3 3 0 0 1-3 3h-1.5"/><path d="M9 20.5h4"/><path d="M12 7.5v6"/></svg>وضع الكلام</button>' +
+    (LIVE_VOICE ? '<button data-p="talk"><svg viewBox="0 0 24 24"><path d="M4.5 9.5a7.5 7.5 0 0 1 15 0v5a3 3 0 0 1-3 3h-1.5"/><path d="M9 20.5h4"/><path d="M12 7.5v6"/></svg>وضع الكلام</button>' : "") +
     "</div>" +
     '<div class="empty">لحد ' + LIM.files + ' عناصر في الرسالة · الملف لحد ' + LIM.fileMB + ' ميجا · الرسالة لحد ' + LIM.msgMB + ' ميجا · الفويس لحد 5 دقايق.</div>';
   sheet("إرفاق", body);
@@ -3991,6 +3996,8 @@ window.openVoice = openVoice;
 // auto=true means the person summoned Aybo and is already talking: open the screen and listen,
 // without asking him to find a button first. That is the difference the shortcut path was missing.
 function openVoice(auto) {
+  // Live mode is parked: the same gesture now makes a voice note in the chat.
+  if (!LIVE_VOICE) { try { recordVoice(); } catch (e) {} return; }
   try { openVoiceInner(auto === true); } catch (e) { try { sheetPage("وضع الكلام", '<div class="vmwrap"><div class="vmstate">الشاشة مش قادرة تفتح: ' + esc(String((e && e.message) || e)) + "</div></div>"); } catch (x) { toast("وضع الكلام مش شغال على الجهاز ده"); } }
 }
 
@@ -4099,6 +4106,13 @@ function vmStop() {
   try { if (vmRec && vmRec.state === "recording") vmRec.stop(); } catch (e) {}
 }
 
+// Summoned by the assistant shortcut: open the recorder, and the note sends itself when he stops
+// talking, so pressing the shortcut and talking still ends with an answer in the chat.
+let noteAutoSend = false;
+window.startVoiceNote = function () {
+  try { noteAutoSend = true; recordVoice(); } catch (e) { noteAutoSend = false; }
+};
+
 // The phone hands back a finished WAV recording.
 window.onNativeVoice = async (b64, why) => {
   // a voice note for the chat, not a voice-mode turn
@@ -4111,7 +4125,12 @@ window.onNativeVoice = async (b64, why) => {
       for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       const f = new File([arr], "voice-" + fmtT(now()) + ".wav", { type: "audio/wav" });
       addAttachment(f, "audio");
-      toast("الفويس جاهز — دوس إرسال");
+      if (noteAutoSend) {
+        noteAutoSend = false;
+        setTimeout(() => { try { send(""); } catch (e) {} }, 150);
+      } else {
+        toast("الفويس جاهز — دوس إرسال");
+      }
     } catch (e) { toast("مش قادر أرفق التسجيل"); }
     return;
   }
