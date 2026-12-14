@@ -871,6 +871,24 @@ function actionSheet(id) {
   };
 }
 
+function showPill(row) {
+  const pill = $("pill");
+  const id = row.dataset.i;
+  pill.innerHTML = QUICK.map((e) => '<button data-pr="' + e + '">' + e + "</button>").join("") + '<button class="more" data-pr="more">⋯</button>';
+  const r = row.getBoundingClientRect();
+  pill.hidden = false;
+  const w = pill.offsetWidth || 300;
+  const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+  pill.style.left = left + "px";
+  pill.style.top = Math.max(60, r.top - 46) + "px";
+  const close = (ev) => { if (!pill.contains(ev.target)) { pill.hidden = true; document.removeEventListener("pointerdown", close); } };
+  setTimeout(() => document.addEventListener("pointerdown", close), 10);
+  for (const b of pill.querySelectorAll("[data-pr]")) b.onclick = () => {
+    pill.hidden = true;
+    if (b.dataset.pr === "more") actionSheet(id); else toggleReaction(id, b.dataset.pr);
+  };
+}
+
 function pickEmoji(id) {
   const list = ["😀", "😁", "🥰", "😎", "🤔", "😴", "😭", "😡", "🤯", "🥳", "👏", "💪", "🙌", "✨", "💯", "🎉", "☕", "🌙", "⭐", "🍀"];
   sheet("أي إيموجي", '<div class="reactrow" style="flex-wrap:wrap">' + list.map((e) => '<button data-e="' + e + '">' + e + "</button>").join("") + "</div>");
@@ -1001,7 +1019,7 @@ function bindGestures() {
     const row = e.target.closest(".row");
     g = { x: e.clientX, y: e.clientY, row, moved: false, fired: false };
     if (row) {
-      pressTimer = setTimeout(() => { if (g && !g.moved) { g.fired = true; actionSheet(row.dataset.i); } }, 500);
+      pressTimer = setTimeout(() => { if (g && !g.moved) { g.fired = true; showPill(row); } }, 500);
     }
   });
   list.addEventListener("pointermove", (e) => {
@@ -1052,11 +1070,11 @@ function autoGrow() {
 }
 
 function openPlus() {
-  const body = '<div class="acts">' +
-    '<button data-p="cam">📷 كاميرا</button>' +
-    '<button data-p="pho">🖼️ صور</button>' +
-    '<button data-p="fil">📎 ملفات</button>' +
-    '<button data-p="voice">🎤 تسجيل صوتي</button>' +
+  const body = '<div class="grab"></div><div class="tiles">' +
+    '<button data-p="cam"><i>📷</i>كاميرا</button>' +
+    '<button data-p="pho"><i>🖼️</i>صور</button>' +
+    '<button data-p="fil"><i>📎</i>ملفات</button>' +
+    '<button data-p="voice"><i>🎤</i>تسجيل صوتي</button>' +
     "</div>" +
     '<div class="empty">لحد ' + LIM.files + ' عناصر في الرسالة · الملف لحد ' + LIM.fileMB + ' ميجا · الرسالة لحد ' + LIM.msgMB + ' ميجا · الفويس لحد 5 دقايق.</div>';
   sheet("إرفاق", body);
