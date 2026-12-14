@@ -2589,3 +2589,87 @@ async function useCode(rawCode) {
 }
 
 try { buildCodeGate(); } catch (e) {}
+/* ---------- the connectors sheet, row by row, telling the truth ----------
+   Google opens a real Google sign-in page in a browser, and cannot inside the APK: Google
+   refuses OAuth in a WebView, which is what produced the bare firebaseapp.com handler page
+   that says the action is invalid. Telegram is a binding now, not a sign-in. The two phone
+   connectors exist only in the Android build and should say so instead of doing nothing. */
+
+function connAr(e) {
+  const c = String((e && (e.code || e.message)) || "");
+  if (/popup-blocked/i.test(c)) return "المتصفح منع النافذة. اسمح بالنوافذ المنبثقة وجرّب تاني.";
+  if (/popup-closed|cancelled-popup/i.test(c)) return "اتقفلت النافذة قبل ما تخلص. جرّب تاني.";
+  if (/unauthorized-domain/i.test(c)) return "الدومين ده مش مسموح في المشروع، لازم يتضاف في Authorized domains.";
+  if (/operation-not-allowed/i.test(c)) return "تسجيل جوجل مش مفعّل في المشروع لسه.";
+  if (/account-exists-with-different-credential/i.test(c)) return "الإيميل ده متسجل بطريقة تانية.";
+  if (/credential-already-in-use/i.test(c)) return "حساب جوجل ده مربوط بحساب تاني بالفعل.";
+  return errAr(e);
+}
+
+async function googleConnect() {
+  if (isWrapper) {
+    toast("جوجل مش بيشتغل جوه التطبيق — جوجل بيمنع تسجيل الدخول في WebView. افتح الموقع في المتصفح، أو استخدم كود الإيميل.");
+    return;
+  }
+  try {
+    await linkWithPopup(S.user, new GoogleAuthProvider());
+    toast("اتربط بجوجل");
+  } catch (e) {
+    toast(connAr(e));
+  }
+}
+
+const _openConnectors = openConnectors;
+openConnectors = function () {
+  _openConnectors();
+  const sh = document.getElementById("sheet");
+  if (!sh) return;
+  for (const b of sh.querySelectorAll("[data-conn]")) {
+    const id = b.dataset.conn;
+    if (id === "google") {
+      b.onclick = async () => { b.disabled = true; await googleConnect(); openConnectors(); };
+      if (isWrapper) { b.textContent = "المتصفح بس"; b.style.opacity = ".7"; }
+    } else if (id === "telegram") {
+      b.textContent = "اربط";
+      b.onclick = () => { closeSheet(); openTelegramBind(); };
+    } else if (id === "contacts" || id === "calendar") {
+      b.onclick = () => toast("دي في نسخة الأندرويد بس. نزّل الـ APK وهتلاقيها في الموصلات.");
+    }
+  }
+  // the phone connectors render as text, so make the whole row answer a tap
+  for (const row of sh.querySelectorAll(".srow")) {
+    const t = (row.textContent || "");
+    if (/جهات الاتصال|تقويم الموبايل/.test(t) && !row.dataset.bound) {
+      row.dataset.bound = "1";
+      row.onclick = () => toast("دي في نسخة الأندرويد بس. نزّل الـ APK وهتلاقيها في الموصلات.");
+    }
+  }
+
+  const sb = document.getElementById("cnSearch");
+  if (sb) sb.onclick = () => {
+    if (document.getElementById("cnq")) { document.getElementById("cnq").focus(); return; }
+    const box = document.createElement("div");
+    box.className = "grp";
+    box.innerHTML = '<label class="field"><span>ابحث في الموصلات</span><input id="cnq" placeholder="جوجل، تيليجرام…" autocomplete="off"></label><div class="note" id="cnqNote"></div>';
+    sh.insertBefore(box, sh.querySelector(".grp"));
+    const q = document.getElementById("cnq");
+    const rows = Array.from(sh.querySelectorAll(".srow2"));
+    q.oninput = () => {
+      const v = (q.value || "").trim();
+      let shown = 0;
+      for (const r of rows) {
+        const hit = !v || (r.textContent || "").indexOf(v) >= 0;
+        r.style.display = hit ? "" : "none";
+        if (hit && v) shown++;
+      }
+      const note = document.getElementById("cnqNote");
+      if (note) note.textContent = !v ? "" : (shown ? shown + " نتيجة" : "مفيش موصل بالاسم ده");
+    };
+    q.focus();
+  };
+};
+
+try {
+  const avb = document.getElementById("av");
+  if (avb) avb.onclick = openSettings;
+} catch (e) {}
