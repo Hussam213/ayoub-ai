@@ -3531,32 +3531,54 @@ function pickContactSheet(list, who, body) {
 
 // The intent, not a template: a sending verb, a recipient that is a name or a phone number, and
 // the words to send. Egyptian Arabic varies a lot, so the three parts are found separately.
-const SEND_START = /^(?:ابعت|ابعث|ارسل|أرسل|كلم|بلغ|قول|رساله|رسالة|اتصل)(?=\s|$)/;
-const BODY_WORDS = /^(?:وقولها|قولها|وقلها|قلها|بتقول|وقول|قوله|قول|يقول|وقال|قال|انه|إنه|ان|أن)\s+/;
+const SEND_START = /^(ابعت|ابعث|ارسل|أرسل|كلم|بلغ|قول|راسل|وصل|وصّل|رساله|رسالة|اتصل)(?=\s|$)/;
+const DIRECT_VERB = /^(كلم|راسل|وصل|وصّل|اتصل)$/;
+const BODY_WORDS = /^(?:وقولها|قولها|وقلها|قلها|بتقول|وقول|قوله|قول|يقول|وقال|قال|انه|إنه|ان|أن|فيها|فيه|على ان|ان)\s+/;
+const TAIL_START = /^(?:السلام|سلام|انا|اني|إني|احنا|جاهز|تمام|عايز|عاوز|ممكن|هو|هي|مش|لا|ايوه|أيوه|طيب|بكرة|النهاردة|وصلت|هتأخر|هتاخر|على|عن|بخصوص|في)$/;
+const REFERS_TO_CHAT = /^(?:الرساله|الرسالة|الدي|دي|ده)\s*(?:دي|ده)?\s*(?:ل|لـ|الى|إلى)/;
 
 function cleanBody(b) {
   let out = String(b || "").trim();
   out = out.replace(/^[:،,؛;]\s*/, "");
   let guard = 0;
-  while (BODY_WORDS.test(out) && guard++ < 4) out = out.replace(BODY_WORDS, "").trim();
+  while (BODY_WORDS.test(out) && guard++ < 5) out = out.replace(BODY_WORDS, "").trim();
   return out;
+}
+
+function nameFromRest(rest) {
+  // "محمد أحمد: الكلام" or "محمد أحمد الكلام" or "محمد"
+  const m = /^([^\n:،,]+?)\s*(?:[:،,]\s*([\s\S]*))?$/.exec(rest);
+  let head = (m && m[1] ? m[1] : rest).trim();
+  let tail = (m && m[2]) ? m[2].trim() : "";
+  if (!tail) {
+    const toks = head.split(/\s+/);
+    const kept = [];
+    for (const w of toks) {
+      if (kept.length && (TAIL_START.test(w) || BODY_WORDS.test(w + " "))) break;
+      kept.push(w);
+      if (kept.length >= 3) break;
+    }
+    head = kept.join(" ");
+    tail = toks.slice(kept.length).join(" ");
+  }
+  return { who: head.trim(), body: cleanBody(tail) };
 }
 
 function parseSendIntent(text) {
   const t = String(text || "").trim();
-  if (!SEND_START.test(t)) return null;
+  const m = SEND_START.exec(t);
+  if (!m) return null;
+  let rest = t.slice(m[0].length).trim().replace(/^(?:رساله|رسالة|مسج|ماسج)\s+/, "");
+  if (REFERS_TO_CHAT.test(rest)) return null;
   const pm = /(\+?\d[\d\s\-]{7,}\d)/.exec(t);
   if (pm) {
     const number = pm[1].replace(/[^\d+]/g, "");
-    const body = cleanBody(t.slice(pm.index + pm[0].length));
-    return { who: "الرقم " + number, number, body };
+    return { who: "الرقم " + number, number, body: cleanBody(t.slice(pm.index + pm[0].length)) };
   }
-  const nm = /(?:^|\s)(?:ل|لـ|الى|إلى)\s*([^\n:،,]{2,40}?)(?=\s*(?:[:،,]|$|\s(?:قوله|قول|يقول|وقول|بتقول|وقلها|قولها|قلها|ان|أن|على الرقم|علي الرقم)))/.exec(t);
-  if (!nm) return null;
-  const who = nm[1].trim();
-  if (!who) return null;
-  const body = cleanBody(t.slice(nm.index + nm[0].length));
-  return { who, number: "", body };
+  const lm = /^(?:ل|لـ|الى|إلى)\s*(.+)$/.exec(rest);
+  if (lm) { const r = nameFromRest(lm[1].trim()); return r.who ? { who: r.who, number: "", body: r.body } : null; }
+  if (DIRECT_VERB.test(m[1])) { const r = nameFromRest(rest); return r.who ? { who: r.who, number: "", body: r.body } : null; }
+  return null;
 }
 
 function openSendSheet(c, body) {
