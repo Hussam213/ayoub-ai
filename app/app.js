@@ -4351,6 +4351,8 @@ window.vmStopAll = function () {
 };
 
 window.onSeeScreen = function () { try { seeScreen(); } catch (e) {} };
+
+window.onSeeScreenStart = function () { try { if (!watching) startWatchNow(); } catch (e) {} };
 /* ---------- language: عربي / English ----------
    The choice lives in the person's own settings, so it survives every launch and follows him to
    any device he signs in on. Arabic is the default. English flips the layout to LTR and swaps the
