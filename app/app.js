@@ -464,7 +464,28 @@ async function aiReply(job) {
   };
 
   let ok = false, err = "";
-  for (const model of MODELS) {
+  // First choice: the bot's own backend, so app and Telegram share one assistant and one key.
+  try {
+    const payload = {
+      messages: hist.map((m) => ({ role: m.role === "user" ? "user" : "ai", text: m.text || "" }))
+    };
+    if (job.imgId) {
+      const blob = await idb.get(job.imgId);
+      if (blob) {
+        const d = await downscale(new File([blob], "i.jpg", { type: blob.type || "image/jpeg" }), 1024).catch(() => null);
+        if (d) { payload.image = d.b64; payload.imageMime = "image/jpeg"; }
+      }
+    }
+    const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(60000)
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.text) { acc = j.text; rec.text = acc; render(); ok = true; }
+    else err = j.msg || ("HTTP " + r.status);
+  } catch (e) { err = e.message || String(e); }
+
+  for (const model of ok ? [] : MODELS) {
     try {
       const r = await fetch(BASE + model + ":streamGenerateContent?alt=sse", {
         method: "POST",
