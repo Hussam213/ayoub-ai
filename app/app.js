@@ -3689,7 +3689,9 @@ function updBar() {
     el.className = "updbar";
     el.hidden = true;
     const host = document.getElementById("app") || document.body;
-    host.insertBefore(el, host.firstChild.nextSibling);
+    const head = host.querySelector("header");
+    if (head && head.parentNode === host) host.insertBefore(el, head.nextSibling);
+    else host.insertBefore(el, host.firstChild);
   }
   return el;
 }
