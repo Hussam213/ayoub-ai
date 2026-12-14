@@ -2550,7 +2550,7 @@ async function askCode(rawEmail) {
     codeEmail = email;
     document.getElementById("gateStep1").hidden = true;
     document.getElementById("gateStep2").hidden = false;
-    document.getElementById("gateCodeTo").textContent = "بعتنالك كود على " + email + ". اكتب الـ6 أرقام هنا.";
+    document.getElementById("gateCodeTo").textContent = "بعتنالك كود على " + email + ". اكتب الـ6 أرقام هنا. لو مش لاقيه، بص في الـ Spam — أول رسالة من مرسل جديد بتروح هناك.";
     const c = document.getElementById("gateCode");
     if (c) { c.value = ""; c.focus(); }
     gateSay("");
