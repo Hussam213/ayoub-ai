@@ -3998,13 +3998,17 @@ function openVoiceInner() {
       '<div class="vmlast" id="vmLast"></div>' +
       '<button class="vmic" id="vmMic" aria-label="ابدأ الكلام">🎤</button>' +
       '<button class="vmsee" id="vmSee"><span>👁️</span><span>شوف الشاشة</span></button>' +
+      '<button class="vmsee" id="vmFloat"><span>🔘</span><span>زرار عائم</span></button>' +
       '<div class="vmnote">الصوت بيتسجل من المايك، والرد بيتقري عليك بصوت الموبايل. الشاشة أندرويد بيسألك عليها كل مرة، ومفيش تسجيل أو صورة بتتحفظ على السيرفر.</div>' +
     '</div>');
   const mic = $("vmMic");
   if (mic) mic.onclick = () => { if (vmBusy) return; if (vmRec && vmRec.state === "recording") vmStop(); else vmStart(); };
   const see = $("vmSee");
   if (see) see.onclick = seeScreen;
+  const fl = $("vmFloat");
+  if (fl) fl.onclick = overlayToggle;
   paintWatchBtn();
+  paintOverlayBtn();
   try {
     const xb = $("sheet").querySelector("[data-close]");
     if (xb) {
@@ -4253,6 +4257,48 @@ window.onWatchFrame = async (b64) => {
       try { if (window.Native && window.Native.notify) window.Native.notify("AYOUB Ai", said, "watch"); } catch (e) {}
     }
   } catch (e) {}
+};
+
+
+/* ---------- the floating button over other apps ---------- */
+let overlayOn = false;
+
+function paintOverlayBtn() {
+  const b = $("vmFloat");
+  if (!b) return;
+  b.innerHTML = overlayOn ? "<span>🔘</span><span>اقفل الزرار العائم</span>" : "<span>🔘</span><span>زرار عائم</span>";
+}
+
+function overlayExplain() {
+  sheetPage("زرار عائم",
+    '<div class="vmwrap">' +
+      '<div class="vmface">🔘</div>' +
+      '<div class="vmstate">زرار صغير بيفضل فوق أي تطبيق. تدوس عليه يتكلم معاك، وتسحبه في أي حتة، وتضغط عليه مطول يقفل.</div>' +
+      '<div class="vmnote">محتاج إذن واحد من أندرويد: «الظهور فوق التطبيقات». من غيره الزرار مش هيظهر والتطبيق هيفتح عادي بدله.</div>' +
+      '<button class="vmsee" id="vmGrant"><span>✅</span><span>افتح الإذن</span></button>' +
+    '</div>');
+  const g = $("vmGrant");
+  if (g) g.onclick = () => { try { window.Native.askOverlay(); } catch (e) { toast("مش قادر أطلب الإذن"); } };
+}
+
+function overlayToggle() {
+  const N = window.Native;
+  if (!N || !N.startOverlay) { vmSay("الزرار العائم بيشتغل من جوه تطبيق الأندرويد بس."); return; }
+  try {
+    if (overlayOn) { N.stopOverlay(); return; }
+    if (N.canOverlay && N.canOverlay()) { N.startOverlay(); return; }
+    overlayExplain();
+  } catch (e) { vmSay("الزرار العائم مش شغال على الجهاز ده."); }
+}
+
+window.onOverlay = (state, why) => {
+  const st = String(state || "");
+  if (st === "on") { overlayOn = true; vmSay("الزرار العائم شغال. اسحبه في أي حتة، دوس عليه يتكلم، واضغط مطول يقفل."); }
+  else if (st === "off") { overlayOn = false; vmSay("اتقفل الزرار العائم."); }
+  else if (st === "need") { vmSay("محتاج إذن «الظهور فوق التطبيقات» مرة واحدة."); overlayExplain(); }
+  else if (st === "denied") { overlayOn = false; vmSay("من غير الإذن الزرار العائم مش هيظهر. التطبيق هيفتح عادي بدله."); }
+  else if (st === "fail") { overlayOn = false; vmSay("الزرار العائم مش شغال. السبب: " + String(why || "")); }
+  paintOverlayBtn();
 };
 
 function seeScreen() {

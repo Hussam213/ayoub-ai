@@ -1,7 +1,7 @@
 {
-  "code": 18,
-  "name": "1.17",
+  "code": 19,
+  "name": "1.18",
   "apk": "https://hussam213.github.io/ayoub-ai/app/AYOUB-Ai.apk",
-  "sha256": "41c6fc02059efb6dfde5f66bada250a4840caa3896ad9d2e56fd041eea8eed19",
-  "notes": "التطبيق بقى معلن كمساعد كامل للنظام، وفيه اختصار «وضع الكلام» لو القايمة مش عرضته."
+  "sha256": "b2e0dc46962a26868ca368e5eccceeb0ce8d9ee846bf36ec1ae77062fb0844b7",
+  "notes": "زرار عائم فوق أي تطبيق: دوسة تفتح الكلام، سحب تحرّكه، ضغط مطول يقفله."
 }
