@@ -2057,3 +2057,11 @@ openSettings = function () {
     $("netRow").onclick = () => openNetwork();
   } catch (e) {}
 };
+
+/* part9 re-pointed the header button at its own openSettings before this file ran, so the
+   settings entry has to be re-pointed once more, after the network row is part of it. */
+try {
+  const avBtn = document.getElementById("av");
+  if (avBtn) avBtn.onclick = openSettings;
+} catch (e) {}
+
