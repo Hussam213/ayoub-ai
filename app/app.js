@@ -4466,6 +4466,10 @@ speakArabic = function (text, onDone) {
   } catch (e) { if (onDone) onDone(); }
 };
 
+// part10 re-pointed the header button at its own openSettings before this file ran, so the
+// settings entry has to be re-pointed once more, after the language row is part of it.
+try { const av = document.getElementById("av"); if (av) av.onclick = openSettings; } catch (e) {}
+
 window.__applyLang = applyLang;
 try { applyLang(); } catch (e) {}
 try { setTimeout(applyLang, 1200); setTimeout(applyLang, 4000); document.addEventListener("visibilitychange", () => applyLang()); } catch (e) {}
