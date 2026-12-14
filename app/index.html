@@ -156,9 +156,20 @@ footer .rnd{width:42px;height:42px;border-radius:50%;display:grid;place-items:ce
 <div class="gate" id="gate" hidden>
   <img src="icon-192.png" alt="">
   <h1>AYOUB Ai</h1>
-  <p id="gateMsg">سجّل دخولك عشان الشات يتحفظ ويرجعلك على أي جهاز.</p>
-  <button id="gateGoogle">الدخول بجوجل</button>
+  <p id="gateMsg">ادخل برقمك، والكود هيجيلك على تيليجرام.</p>
+  <div id="gateStep1" style="width:100%;max-width:320px;display:flex;flex-direction:column;gap:10px">
+    <input id="gatePhone" class="search" inputmode="tel" placeholder="01xxxxxxxxx" value="+20" style="text-align:center">
+    <button id="gateTg">ابعت الكود على تيليجرام</button>
+  </div>
+  <div id="gateStep2" hidden style="width:100%;max-width:320px;display:flex;flex-direction:column;gap:10px">
+    <input id="gateCode" class="search" inputmode="numeric" placeholder="الكود ٦ أرقام" style="text-align:center;letter-spacing:4px">
+    <button id="gateVerify">دخول</button>
+    <button id="gateAgain" class="lnk">ابعت كود جديد</button>
+  </div>
+  <button id="gateSms" class="lnk">SMS (محتاج خطة مدفوعة في فايربيس)</button>
+  <button id="gateGoogle" class="lnk">الدخول بجوجل</button>
   <button id="gateAnon" class="lnk">استخدم من غير حساب</button>
+  <div id="gateErr" style="color:#b4472f;font-size:12.5px;min-height:16px"></div>
 </div>
 
 <script type="module" src="app.js"></script>

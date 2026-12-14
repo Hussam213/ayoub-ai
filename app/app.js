@@ -3,7 +3,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth, signInAnonymously, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
-  signOut, updateProfile, setPersistence, browserLocalPersistence
+  signOut, updateProfile, setPersistence, browserLocalPersistence,
+  signInWithEmailAndPassword, createUserWithEmailAndPassword
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentSingleTabManager, doc, getDoc, setDoc,
@@ -1087,14 +1088,6 @@ function boot() {
   addEventListener("online", net);
   addEventListener("offline", net);
 
-  $("gateGoogle").onclick = async () => {
-    try { await setPersistence(S.auth, browserLocalPersistence); await signInWithPopup(S.auth, new GoogleAuthProvider()); }
-    catch (e) { toast("الدخول فشل: " + (e.code || e.message)); }
-  };
-  $("gateAnon").onclick = async () => {
-    try { await signInAnonymously(S.auth); } catch (e) { toast("الدخول فشل: " + (e.code || e.message)); }
-  };
-
   if ("serviceWorker" in navigator && !isWrapper) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
     navigator.serviceWorker.addEventListener("message", async (e) => {
@@ -1139,3 +1132,88 @@ async function loadShared() {
   } catch (e) { console.warn("share", e.message); }
 }
 if (new URLSearchParams(location.search).has("share")) setTimeout(loadShared, 700);
+/* ---------- sign-in: phone + Telegram code (free), Google, or anonymous ---------- */
+const AUTH_API = "https://ayoub-ai-wa.vercel.app/api/appauth";
+
+function gateErr(msg) {
+  const el = $("gateErr");
+  if (el) el.textContent = msg || "";
+}
+
+async function authPost(payload) {
+  const r = await fetch(AUTH_API, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(j.msg || "مش قادر أكمل دلوقتي. جرّب تاني.");
+  return j;
+}
+
+function bindGate() {
+  const phoneEl = $("gatePhone"), codeEl = $("gateCode");
+  if (!phoneEl) return;
+
+  $("gateTg").onclick = async () => {
+    gateErr("");
+    const phone = phoneEl.value.trim();
+    if (phone.replace(/\D/g, "").length < 8) { gateErr("اكتب رقمك كامل"); return; }
+    $("gateTg").disabled = true;
+    $("gateTg").textContent = "بيبعت…";
+    try {
+      await authPost({ action: "start", phone });
+      $("gateStep1").hidden = true;
+      $("gateStep2").hidden = false;
+      $("gateMsg").textContent = "بعتنالك كود 6 أرقام على تيليجرام. اكتبه هنا.";
+      codeEl.focus();
+    } catch (e) {
+      gateErr(e.message);
+    } finally {
+      $("gateTg").disabled = false;
+      $("gateTg").textContent = "ابعت الكود على تيليجرام";
+    }
+  };
+
+  $("gateAgain").onclick = () => { $("gateStep2").hidden = true; $("gateStep1").hidden = false; gateErr(""); };
+
+  $("gateVerify").onclick = async () => {
+    gateErr("");
+    const phone = phoneEl.value.trim();
+    const code = codeEl.value.trim();
+    if (code.length < 4) { gateErr("اكتب الكود اللي وصلك"); return; }
+    $("gateVerify").disabled = true;
+    $("gateVerify").textContent = "بيدخل…";
+    try {
+      const j = await authPost({ action: "verify", phone, code });
+      try {
+        await signInWithEmailAndPassword(S.auth, j.email, j.password);
+      } catch (e) {
+        if (String(e.code || "").includes("user-not-found") || String(e.code || "").includes("invalid-credential")) {
+          await createUserWithEmailAndPassword(S.auth, j.email, j.password);
+        } else throw e;
+      }
+      await saveMeta({ settings: { ...settings(), phone } });
+      $("gate").hidden = true;
+    } catch (e) {
+      gateErr(e.message || "الدخول فشل. جرّب تاني.");
+    } finally {
+      $("gateVerify").disabled = false;
+      $("gateVerify").textContent = "دخول";
+    }
+  };
+
+  $("gateGoogle").onclick = async () => {
+    gateErr("");
+    try { await setPersistence(S.auth, browserLocalPersistence); await signInWithPopup(S.auth, new GoogleAuthProvider()); $("gate").hidden = true; }
+    catch (e) { gateErr("دخول جوجل فشل: " + (e.code || e.message)); }
+  };
+  $("gateAnon").onclick = async () => {
+    gateErr("");
+    try { await signInAnonymously(S.auth); $("gate").hidden = true; }
+    catch (e) { gateErr("مش قادر أدخل: " + (e.code || e.message)); }
+  };
+  $("gateSms").onclick = () => gateErr("SMS محتاج خطة مدفوعة في فايربيس، فمش مفعّل. استخدم كود تيليجرام.");
+}
+
+bindGate();
