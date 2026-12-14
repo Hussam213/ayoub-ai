@@ -2384,3 +2384,92 @@ try {
 } catch (e) {}
 
 try { ensureEmailGate(); finishEmailLink(); } catch (e) {}
+/* ---------- sign-in screen, final shape ----------
+   Two routes only: email, and Google in a browser (Google refuses to run inside the APK).
+   Telegram sign-in and the SMS row are gone. Because a Firebase email link opens in whatever
+   browser owns the click, the screen also takes the link pasted back into the app, so the
+   same link works inside the APK without any new service. */
+
+function gateStep1Html() {
+  return (
+    '<label class="field"><span>إيميلك</span><input id="gateEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" dir="ltr"></label>' +
+    '<button id="gateEmailGo">ابعتلي لينك دخول</button>' +
+    '<div class="note" id="gateEmailNote">اللينك بيفتح حسابك على طول لو أول مرة. مفيش باسورد ومفيش SMS.</div>' +
+    '<div class="orsep">بعد ما يوصلك اللينك</div>' +
+    '<label class="field"><span>انسخ اللينك من الإيميل والصقه هنا</span><input id="gateLinkPaste" type="text" placeholder="https://ayoub-ai-chat.firebaseapp.com/…" dir="ltr" autocomplete="off"></label>' +
+    '<button id="gateLinkGo">دخول باللينك</button>' +
+    '<div class="note">افتح الإيميل، دوس مطولة على اللينك وانسخه، وبعدين الصقه هنا. كده الدخول بيتم جوه التطبيق نفسه.</div>' +
+    '<div id="gateGoogleWrap"><div class="orsep">أو</div><button id="gateGoogle">الدخول بجوجل</button></div>'
+  );
+}
+
+function wireGate() {
+  const step1 = document.getElementById("gateStep1");
+  if (!step1) return;
+  if (!document.getElementById("gateLinkPaste")) step1.innerHTML = gateStep1Html();
+
+  const go = document.getElementById("gateEmailGo");
+  if (go) go.onclick = sendEmailLink;
+  const em = document.getElementById("gateEmail");
+  if (em) em.onkeydown = (e) => { if (e.key === "Enter") sendEmailLink(); };
+
+  const pasteBtn = document.getElementById("gateLinkGo");
+  if (pasteBtn) pasteBtn.onclick = pasteLinkSignIn;
+  const pasteEl = document.getElementById("gateLinkPaste");
+  if (pasteEl) pasteEl.onkeydown = (e) => { if (e.key === "Enter") pasteLinkSignIn(); };
+
+  const g = document.getElementById("gateGoogle");
+  const gw = document.getElementById("gateGoogleWrap");
+  if (gw && isWrapper) gw.style.display = "none";
+  if (g) g.onclick = async () => {
+    gateEmailErr("");
+    try {
+      await setPersistence(S.auth, browserLocalPersistence);
+      await signInWithPopup(S.auth, new GoogleAuthProvider());
+      document.getElementById("gate").hidden = true;
+    } catch (e) { gateEmailErr(errAr(e)); }
+  };
+
+  // the old code-entry step is no longer part of sign-in
+  const step2 = document.getElementById("gateStep2");
+  if (step2) step2.hidden = true;
+}
+
+async function pasteLinkSignIn() {
+  gateEmailErr("");
+  const el = document.getElementById("gateLinkPaste");
+  const btn = document.getElementById("gateLinkGo");
+  const link = (el.value || "").trim();
+  if (!link) { gateEmailErr("الصق اللينك اللي وصلك في الإيميل"); el.focus(); return; }
+  let email = "";
+  try { email = localStorage.getItem(EMAIL_KEY) || ""; } catch (e) {}
+  if (!email) {
+    const typed = (document.getElementById("gateEmail") || {}).value || "";
+    email = String(typed).trim();
+  }
+  if (!email) { gateEmailErr("اكتب إيميلك فوق الأول، عشان أعرف اللينك بتاع مين."); return; }
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = "بيدخل…";
+  try {
+    if (!isSignInWithEmailLink(S.auth, link)) throw new Error("اللينك ده مش لينك دخول صالح. اتأكد إنك نسخته كامل.");
+    await setPersistence(S.auth, browserLocalPersistence);
+    await signInWithEmailLink(S.auth, email, link);
+    try { localStorage.removeItem(EMAIL_KEY); } catch (e) {}
+    await saveMeta({ settings: { ...settings(), email } });
+    document.getElementById("gate").hidden = true;
+    toast("دخلت. أهلاً بيك.");
+  } catch (e) {
+    const code = String((e && e.code) || "");
+    if (code.includes("invalid-action-code") || code.includes("expired-action-code")) {
+      gateEmailErr("اللينك ده انتهى أو اتستخدم. اطلب لينك جديد.");
+    } else {
+      gateEmailErr(errAr(e));
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+try { wireGate(); } catch (e) {}
