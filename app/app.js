@@ -1141,6 +1141,23 @@ function openPlus() {
 
 let rec = null, recChunks = [], recTimer = 0, recStart = 0;
 async function recordVoice() {
+  // Inside the Android app the phone records (the WebView recorder is not dependable on
+  // Android Go); the finished WAV comes back through onNativeVoice.
+  if (window.Native && window.Native.startMic) {
+    micTarget = "note";
+    recStart = now();
+    sheet("تسجيل صوتي", '<div class="empty" id="recT">بيتسجل… 0:00</div><button class="srow danger" id="recStop"><span class="ic">⏹️</span><span>وقّف وارفق</span></button><button class="srow" id="recCancel"><span class="ic">✕</span><span>إلغاء</span></button>');
+    try { window.Native.startMic(); } catch (e) { micTarget = ""; closeSheet(); toast("مش قادر أفتح المايك"); return; }
+    recTimer = setInterval(() => {
+      const sec = Math.floor((now() - recStart) / 1000);
+      const el = $("recT");
+      if (el) el.textContent = "بيتسجل… " + Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+      if (sec >= LIM.voiceSec) { toast("وصلت 5 دقايق"); stopRec(true); }
+    }, 500);
+    $("recStop").onclick = () => stopRec(true);
+    $("recCancel").onclick = () => stopRec(false);
+    return;
+  }
   if (!navigator.mediaDevices || !window.MediaRecorder) { toast("التسجيل مش متاح هنا"); return; }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1169,6 +1186,12 @@ async function recordVoice() {
 }
 function stopRec(keep) {
   clearInterval(recTimer);
+  if (micTarget === "note") {
+    if (!keep) micTarget = "";
+    closeSheet();
+    try { if (window.Native && window.Native.stopMic) window.Native.stopMic(); } catch (e) { micTarget = ""; }
+    return;
+  }
   try { if (rec && rec.state !== "inactive") { if (!keep) rec.onstop = null; rec.stop(); } } catch (e) {}
   closeSheet();
 }
@@ -3878,6 +3901,8 @@ try {
    permission, one frame per ask, and nothing is kept on the server. */
 
 let vmRec = null, vmChunks = [], vmStream = null, vmBusy = false, vmNative = false;
+// where a finished native recording goes: the voice mode sheet, or a voice note in the chat
+let micTarget = "";
 
 function vmSay(line) { const el = $("vmState"); if (el) el.textContent = line; }
 function vmFace(txt) { const el = $("vmFace"); if (el) el.textContent = txt; }
@@ -3902,6 +3927,15 @@ function speakArabic(text, onDone) {
     u.onerror = () => { if (onDone) onDone(); };
     speechSynthesis.speak(u);
   } catch (e) { if (onDone) onDone(); }
+}
+
+// Voice mode is not a separate brain: the last few messages go with the audio, so it keeps
+// the thread instead of starting over every turn.
+function vmHistory() {
+  try {
+    return S.msgs.filter((m) => m.text && m.text.trim()).slice(-6)
+      .map((m) => ({ role: m.role === "user" ? "user" : "ai", text: String(m.text).slice(0, 1500) }));
+  } catch (e) { return []; }
 }
 
 async function vmAsk(payload) {
@@ -4017,12 +4051,26 @@ function vmStop() {
 
 // The phone hands back a finished WAV recording.
 window.onNativeVoice = async (b64, why) => {
+  // a voice note for the chat, not a voice-mode turn
+  if (micTarget === "note") {
+    micTarget = "";
+    if (!b64) { toast(why || "التسجيل ماجاش، جرّب تاني"); return; }
+    try {
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      const f = new File([arr], "voice-" + fmtT(now()) + ".wav", { type: "audio/wav" });
+      addAttachment(f, "audio");
+      toast("الفويس جاهز — دوس إرسال");
+    } catch (e) { toast("مش قادر أرفق التسجيل"); }
+    return;
+  }
   if (!b64) { vmFace("🎙️"); vmSay(why || "التسجيل ماجاش. جرّب تاني."); return; }
   vmBusy = true;
   try {
     const res = await vmAsk({
       client: "app",
-      messages: [{ role: "user", text: "رسالة صوتية" }],
+      messages: vmHistory().concat([{ role: "user", text: "رسالة صوتية" }]),
       audio: b64,
       audioMime: "audio/wav"
     });
@@ -4045,7 +4093,7 @@ async function vmSend() {
     const b64 = await blobToB64(blob);
     const res = await vmAsk({
       client: "app",
-      messages: [{ role: "user", text: "رسالة صوتية" }],
+      messages: vmHistory().concat([{ role: "user", text: "رسالة صوتية" }]),
       audio: b64,
       audioMime: type.split(";")[0] || "audio/webm"
     });
@@ -4069,7 +4117,7 @@ window.onScreenShot = async (b64, why) => {
   try {
     const res = await vmAsk({
       client: "app",
-      messages: [{ role: "user", text: "دي شاشة الموبايل بتاعتي دلوقتي. قول لي إيه اللي فيها وإيه اللي محتاج أعرفه، في جملتين بالكتير." }],
+      messages: vmHistory().concat([{ role: "user", text: "دي شاشة الموبايل بتاعتي دلوقتي. قول لي إيه اللي فيها وإيه اللي محتاج أعرفه، في جملتين بالكتير." }]),
       image: b64, imageMime: "image/jpeg"
     });
     if (res.err) { vmFace("😕"); vmSay(res.err); return; }
