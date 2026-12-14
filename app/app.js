@@ -3255,10 +3255,11 @@ function openMsgMenu(id) {
     mine ? "رسالتك" : "رد المساعد",
     (m.text || "").trim() ? (m.text || "").trim().slice(0, 120) : (m.media ? "مرفق" : ""),
   ].filter(Boolean);
-  const body = lines.map((l) => '<div class="cnnote">' + esc(l) + "</div>").join("") +
-    grp("", ((m.text || "").trim() ? row2({ icon: "📋", label: "انسخ النص", id: "mmCopy" }) : "") +
-      row2({ icon: "🗑️", label: "امسح الرسالة", id: "mmDel", red: true }) +
-      row2({ icon: "↩️", label: "رجوع", id: "mmBack" })));
+  const acts = [];
+  if ((m.text || "").trim()) acts.push(row2({ icon: "📋", label: "انسخ النص", id: "mmCopy" }));
+  acts.push(row2({ icon: "🗑️", label: "امسح الرسالة", id: "mmDel", red: true }));
+  acts.push(row2({ icon: "↩️", label: "رجوع", id: "mmBack" }));
+  const body = lines.map((l) => '<div class="cnnote">' + esc(l) + "</div>").join("") + grp("", acts.join(""));
   sheet("الرسالة", body);
   const cp = document.getElementById("mmCopy");
   if (cp) cp.onclick = async () => {
