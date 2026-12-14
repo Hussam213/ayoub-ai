@@ -3872,10 +3872,10 @@ try {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(true); });
   window.checkUpdate = checkUpdate;
 } catch (e) {}
-/* ---------- voice mode: talk to it, hear it answer ----------
+/* ---------- voice mode: talk to it, hear it answer, let it look at the screen ----------
    The key stays on the server: the phone records, the backend hears it, and the reply is read
-   out loud by the phone's own Arabic voice. Screen sharing comes after this: the WebView cannot
-   ask Android for the screen, so it needs a native capture step. */
+   out loud by the phone's own Arabic voice. Screen vision goes through Android's own capture
+   permission, one frame per ask, and nothing is kept on the server. */
 
 let vmRec = null, vmChunks = [], vmStream = null, vmBusy = false;
 
@@ -3904,18 +3904,63 @@ function speakArabic(text, onDone) {
   } catch (e) { if (onDone) onDone(); }
 }
 
+async function vmAsk(payload) {
+  try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
+  const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload), signal: AbortSignal.timeout(45000)
+  });
+  if (!r.ok || !r.body) {
+    let j = null;
+    try { j = await r.json(); } catch (e) {}
+    return { err: (j && (j.msg || j.error)) || "مش قادر أرد دلوقتي. جرّب تاني." };
+  }
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "", text = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop() || "";
+    for (const l of lines) {
+      if (!l.startsWith("data:")) continue;
+      try {
+        const j = JSON.parse(l.slice(5));
+        if (j.t) { text += j.t; const el = $("vmLast"); if (el) el.textContent = text; }
+      } catch (e) {}
+    }
+  }
+  return { text };
+}
+
+async function vmSayReply(text) {
+  if (!text || !text.trim()) { vmFace("😕"); vmSay("مافيش رد. جرّب تاني."); return; }
+  vmFace("🗣️");
+  vmSay("بتكلم…");
+  // The exchange lands in the chat too, so it is not lost when the sheet closes.
+  try {
+    const uid = nid();
+    await setDoc(doc(S.db, ...msgPath(), "messages", uid), { id: uid, role: "ai", ts: now(), text: text, voice: true, threadId: null });
+  } catch (e) {}
+  speakArabic(text, () => { vmFace("🎙️"); vmSay("دوس واتكلم تاني، أو دوس «شوف الشاشة»."); });
+}
+
 function openVoice() {
   sheetPage("وضع الكلام",
     '<div class="vmwrap">' +
       '<div class="vmface" id="vmFace">🎙️</div>' +
-      '<div class="vmstate" id="vmState">دوس على الزرار واتكلم، وأنا هرد عليك بصوت.</div>' +
+      '<div class="vmstate" id="vmState">دوس على الزرار واتكلم، وأنا هرد عليك بصوت. أو خليني أشوف الشاشة وأتكلم فيها معاك.</div>' +
       '<div class="vmlast" id="vmLast"></div>' +
       '<button class="vmic" id="vmMic" aria-label="ابدأ الكلام">🎤</button>' +
-      '<div class="vmnote">الصوت بيتسجل من المايك، والرد بيتقري عليك بصوت الموبايل. مفيش تسجيل بيتحفظ على السيرفر.</div>' +
+      '<button class="vmsee" id="vmSee"><span>👁️</span><span>شوف الشاشة</span></button>' +
+      '<div class="vmnote">الصوت بيتسجل من المايك، والرد بيتقري عليك بصوت الموبايل. الشاشة أندرويد بيسألك عليها كل مرة، ومفيش تسجيل أو صورة بتتحفظ على السيرفر.</div>' +
     '</div>');
   const mic = $("vmMic");
   if (mic) mic.onclick = () => { if (vmBusy) return; if (vmRec && vmRec.state === "recording") vmStop(); else vmStart(); };
-  try { speechSynthesis.onvoiceschanged = () => {}; } catch (e) {}
+  const see = $("vmSee");
+  if (see) see.onclick = seeScreen;
 }
 
 async function vmStart() {
@@ -3955,54 +4000,48 @@ async function vmSend() {
   const blob = new Blob(vmChunks, { type });
   if (blob.size < 1200) { vmFace("🎙️"); vmSay("الصوت قصير أوي. دوس واتكلم شوية أطول."); return; }
   vmBusy = true;
-  let reply = "";
+  let text = "";
   try {
     const b64 = await blobToB64(blob);
-    const payload = {
+    const res = await vmAsk({
       client: "app",
       messages: [{ role: "user", text: "رسالة صوتية" }],
       audio: b64,
       audioMime: type.split(";")[0] || "audio/webm"
-    };
-    try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
-    const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload), signal: AbortSignal.timeout(45000)
     });
-    if (!r.ok || !r.body) {
-      let j = null;
-      try { j = await r.json(); } catch (e) {}
-      vmFace("😕");
-      vmSay((j && (j.msg || j.error)) || "مش قادر أسمعك دلوقتي. جرّب تاني.");
-      return;
-    }
-    const reader = r.body.getReader();
-    const dec = new TextDecoder();
-    let buf = "";
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      const lines = buf.split("\n");
-      buf = lines.pop() || "";
-      for (const l of lines) {
-        if (!l.startsWith("data:")) continue;
-        try { const j = JSON.parse(l.slice(5)); if (j.t) { reply += j.t; const el = $("vmLast"); if (el) el.textContent = reply; } } catch (e) {}
-      }
-    }
+    if (res.err) { vmFace("😕"); vmSay(res.err); return; }
+    text = res.text;
   } catch (e) {
     vmFace("😕");
     vmSay("الاتصال قطع. جرّب تاني.");
     return;
   } finally { vmBusy = false; }
+  await vmSayReply(text);
+}
 
-  if (!reply.trim()) { vmFace("😕"); vmSay("مافيش رد. جرّب تاني."); return; }
-  vmFace("🗣️");
-  vmSay("بتكلم…");
-  // The exchange lands in the chat too, so it is not lost when the sheet closes.
+// One frame of his screen, asked for out loud. Android shows its own permission dialog every
+// time; without that yes nothing is captured and the voice conversation just carries on.
+window.onScreenShot = async (b64, why) => {
+  if (!b64) { vmFace("🙈"); vmSay(why || "مش قادر أشوف الشاشة."); return; }
+  vmBusy = true;
+  vmFace("👀");
+  vmSay("ببص على الشاشة…");
   try {
-    const uid = nid();
-    await setDoc(doc(S.db, ...msgPath(), "messages", uid), { id: uid, role: "ai", ts: now(), text: reply, voice: true, threadId: null });
-  } catch (e) {}
-  speakArabic(reply, () => { vmFace("🎙️"); vmSay("دوس واتكلم تاني."); });
+    const res = await vmAsk({
+      client: "app",
+      messages: [{ role: "user", text: "دي شاشة الموبايل بتاعتي دلوقتي. قول لي إيه اللي فيها وإيه اللي محتاج أعرفه، في جملتين بالكتير." }],
+      image: b64, imageMime: "image/jpeg"
+    });
+    if (res.err) { vmFace("😕"); vmSay(res.err); return; }
+    await vmSayReply(res.text);
+  } finally { vmBusy = false; }
+};
+
+function seeScreen() {
+  if (vmBusy) return;
+  const N = window.Native;
+  if (!N || !N.screenShot) { vmSay("الشاشة بتتشاف من جوه تطبيق الأندرويد بس."); return; }
+  vmFace("👀");
+  vmSay("بستأذن أندرويد أشوف الشاشة…");
+  try { N.screenShot(); } catch (e) { vmSay("مش قادر أطلب إذن الشاشة."); }
 }

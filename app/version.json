@@ -1,7 +1,7 @@
 {
-  "code": 8,
-  "name": "1.7",
+  "code": 9,
+  "name": "1.8",
   "apk": "https://hussam213.github.io/ayoub-ai/app/AYOUB-Ai.apk",
-  "sha256": "31fc1e5fd29b1fe11ae5d9ede9b69745afe583a5ff7ced2d3b95c811d8b568c2",
-  "notes": "وضع الكلام: تتكلم وهو يرد عليك بصوت، والفويس نوت بقى يوصله الصوت فعلاً."
+  "sha256": "3ebd4f4af01d1bf398bfdd756f5cd2129dac8f9eae95f82295410b9c8a0b4b28",
+  "notes": "وضع الكلام بقى يشوف الشاشة: بيسألك أندرويد، بياخد لقطة، ويقول لك إيه اللي فيها بصوته."
 }
