@@ -1,7 +1,7 @@
 {
-  "code": 7,
-  "name": "1.6",
+  "code": 8,
+  "name": "1.7",
   "apk": "https://hussam213.github.io/ayoub-ai/app/AYOUB-Ai.apk",
-  "sha256": "1c719cdc2fd978ff11979c6aa4d9d9afa688083c8797ff8ca23b62a3a12e8cee",
-  "notes": "الإعدادات بقت تقول نسختك، وفيه «اتأكد من التحديث» بيقول لك إيه اللي حصل بالظبط."
+  "sha256": "31fc1e5fd29b1fe11ae5d9ede9b69745afe583a5ff7ced2d3b95c811d8b568c2",
+  "notes": "وضع الكلام: تتكلم وهو يرد عليك بصوت، والفويس نوت بقى يوصله الصوت فعلاً."
 }
