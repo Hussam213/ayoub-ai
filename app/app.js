@@ -3319,7 +3319,7 @@ function topicsSheet() {
       '<div class="cncard" style="margin-top:10px"><div class="cnrow" data-t="' + t.id + '">' +
       '<span class="cnico">' + esc(t.icon || "💬") + "</span>" +
       '<span class="cnmain"><span class="cnname">' + esc(t.title) + "</span>" +
-      '<span class="cnsub">' + (t.count || threadMsgs(t.id).length) + " رسالة · آخر نشاط " + fmtD(t.lastTs || t.createdTs || now()) + "</span></span>" +
+      '<span class="cnsub">' + threadMsgs(t.id).length + " رسالة · آخر نشاط " + fmtD(t.lastTs || t.createdTs || now()) + "</span></span>" +
       '<span class="cnright"><button class="cndots" data-tmenu="' + t.id + '" aria-label="خيارات الموضوع">•••</button></span>' +
       "</div></div>").join("") + "</div>";
   sheetPage("المواضيع", body);
