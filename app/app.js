@@ -165,17 +165,9 @@ async function startChat() {
     maybeNameThreads();
     if (S.pending.length && navigator.onLine) drainPending();
   }, (err) => { console.warn("msgs", err.message); toast(errAr(err)); });
-  if (!S.key) loadKey();
   if (S.pending.length && navigator.onLine) drainPending();
   hideSplash();
   if ("serviceWorker" in navigator && !isWrapper) navigator.serviceWorker.ready.then(() => {}).catch(() => {});
-}
-
-async function loadKey() {
-  try {
-    const s = await getDoc(doc(S.db, "config", "ai"));
-    S.key = (s.data() || {}).k || "";
-  } catch (e) { console.warn("key", e.message); }
 }
 
 function hideSplash() {
@@ -502,8 +494,6 @@ function aiFailLine(err) {
 }
 
 async function aiReply(job) {
-  if (!S.key) await loadKey();
-  if (!S.key) throw new Error("مفتاح المساعد مش متاح");
   const idx = S.msgs.findIndex((m) => m.id === job.msgId);
   const upto = idx >= 0 ? S.msgs.slice(0, idx + 1) : S.msgs.slice();
   const hist = upto.filter((m) => (m.text && m.text.trim()) || (m.media && m.media.kind === "image")).slice(-24);
@@ -550,7 +540,7 @@ async function aiReply(job) {
     } catch (e) { console.warn("ai write", e.message); }
   };
 
-  let ok = false, err = "", denied = false, serverMsg = "";
+  let ok = false, err = "", serverMsg = "";
   // First choice: the bot's own backend, so app and Telegram share one assistant and one key.
   try {
     const payload = {
@@ -596,46 +586,11 @@ async function aiReply(job) {
       serverMsg = (j && (j.msg || j.error)) || "";
       err = serverMsg || ("HTTP " + r.status);
       // A refusal or a limit is the server's final word: do not fall back to the key path.
-      if (r.status === 403 || r.status === 429) denied = true;
     }
   } catch (e) { err = e.message || String(e); }
 
-  const deadline = now() + 45000;
-  for (const model of (ok || denied) ? [] : MODELS) {
-    if (now() > deadline) { err = err || "الوقت طال"; break; }
-    try {
-      const r = await fetch(BASE + model + ":streamGenerateContent?alt=sse", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": S.key },
-        body: JSON.stringify(Object.assign({
-          systemInstruction: { parts: [{ text: SYSTEM }] },
-          contents
-        }, tools.length ? { tools } : {})),
-        signal: AbortSignal.timeout(20000)
-      });
-      if (!r.ok || !r.body) { err = "HTTP " + r.status; continue; }
-      const reader = r.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() || "";
-        for (const l of lines) {
-          if (!l.startsWith("data:")) continue;
-          try {
-            const j = JSON.parse(l.slice(5));
-            const t = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts || []).map((p) => p.text || "").join("");
-            if (t) { acc += t; rec.text = acc; render(); flush(false); }
-          } catch (e) {}
-        }
-      }
-      if (acc.trim()) { ok = true; break; }
-      err = "رد فاضي";
-    } catch (e) { err = e.message || String(e); }
-  }
+  // The assistant answers only through the backend now: the app carries no model key, so
+  // nothing a signed-in person can read leads to one. A dead backend is visible; a stolen key is not.
   if (!ok) {
     S.msgs = S.msgs.filter((m) => m.id !== aiId);
     render();
@@ -659,7 +614,7 @@ async function aiReply(job) {
 const ICONS = ["💡", "📚", "🧠", "🛠️", "✈️", "🎯", "💬", "🎨", "📈", "🏠"];
 let naming = false;
 async function maybeNameThreads() {
-  if (naming || !S.key) return;
+  if (naming) return;
   const pendingThreads = Object.keys(S.meta.threads || {}).filter((id) => {
     const t = S.meta.threads[id];
     return !t.title && S.msgs.filter((m) => m.threadId === id && m.role === "ai").length >= 3;
@@ -669,26 +624,16 @@ async function maybeNameThreads() {
   try {
     for (const id of pendingThreads.slice(0, 2)) {
       const ms = S.msgs.filter((m) => m.id === id || m.threadId === id).slice(-8);
-      const txt = ms.map((m) => (m.role === "user" ? "المستخدم: " : "Ayoub Ai: ") + (m.text || "")).join("\n").slice(-4000);
-      const body = {
-        systemInstruction: { parts: [{ text: "سمّي الثريد بكلمة أو تلاتة بالعربي (بدون علامات ترقيم) واختار أيقونة من القائمة. رجّع JSON فقط." }] },
-        contents: [{ role: "user", parts: [{ text: "الثريد:\n" + txt + "\n\nالأيقونات المتاحة: " + ICONS.join(" ") }] }],
-        generationConfig: {
-          responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 80,
-          responseSchema: { type: "object", properties: { title: { type: "string" }, icon: { type: "string" } }, required: ["title"] }
-        }
-      };
       let got = null;
-      for (const model of ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]) {
-        try {
-          const r = await fetch(BASE + model + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": S.key }, body: JSON.stringify(body) });
-          if (!r.ok) continue;
-          const j = await r.json();
-          const t = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
-          got = JSON.parse(t);
-          break;
-        } catch (e) {}
-      }
+      try {
+        const payload = { name: true, messages: ms.map((m) => ({ role: m.role === "user" ? "user" : "ai", text: m.text || "" })) };
+        try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
+        const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload), signal: AbortSignal.timeout(15000)
+        });
+        if (r.ok) got = await r.json();
+      } catch (e) {}
       if (got && got.title) {
         const t = { ...(threadMeta(id) || {}), title: String(got.title).trim().slice(0, 40), icon: ICONS.includes(got.icon) ? got.icon : "💬" };
         await saveMeta({ threads: { ...(S.meta.threads || {}), [id]: t } });
