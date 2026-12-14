@@ -401,6 +401,9 @@ async function drainPending() {
     console.warn("ai", e.message);
     S.states[job.msgId] = "failed"; saveStates();
     S.pending.shift(); savePending();
+    if (!S.msgs.some((m) => m.role === "ai" && (m.ts || 0) > (job.ts || 0))) {
+      aiSay("الرد ماجاش (" + String(e.message || "خطأ").slice(0, 120) + "). جرّب «Try again» تحت الرسالة.");
+    }
     toast("الرد ماجاش: " + (e.message || "خطأ"));
   } finally {
     S.busy = false; render();
@@ -421,6 +424,31 @@ function retryMsg(id) {
 /* ---------- the assistant ---------- */
 async function blobToB64(blob) {
   return await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
+}
+
+async function aiSay(text, media) {
+  const id = nid();
+  const rec = { id, role: "ai", ts: now(), text, threadId: S.thread || null };
+  if (media) rec.media = media;
+  S.msgs.push(rec);
+  render();
+  try { await setDoc(doc(S.db, ...msgPath(), "messages", id), rec); } catch (e) { console.warn("aiSay", e.message); }
+  return id;
+}
+
+async function addShot(b64) {
+  try {
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const blob = new Blob([arr], { type: "image/jpeg" });
+    const id = nid();
+    const rec = { id, role: "ai", ts: now(), text: "", threadId: S.thread || null, media: { kind: "image", mime: "image/jpeg", size: blob.size, thumb: "data:image/jpeg;base64," + b64 } };
+    await idb.put(id, blob);
+    S.msgs.push(rec);
+    render();
+    await setDoc(doc(S.db, ...msgPath(), "messages", id), rec);
+  } catch (e) { console.warn("shot", e.message); }
 }
 
 async function aiReply(job) {
@@ -478,6 +506,7 @@ async function aiReply(job) {
     const payload = {
       messages: hist.map((m) => ({ role: m.role === "user" ? "user" : "ai", text: m.text || "" }))
     };
+    try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
     if (job.imgId) {
       const blob = await idb.get(job.imgId);
       if (blob) {
@@ -504,6 +533,7 @@ async function aiReply(job) {
           try {
             const j = JSON.parse(l.slice(5));
             if (j.t) { acc += j.t; rec.text = acc; render(); flush(false); }
+            if (j.shot) addShot(j.shot);
             if (j.done) ok = true;
             if (j.error) err = j.msg || "خطأ";
           } catch (e) {}
@@ -549,6 +579,7 @@ async function aiReply(job) {
   if (!ok) {
     S.msgs = S.msgs.filter((m) => m.id !== aiId);
     render();
+    await aiSay("مش قادر أرد دلوقتي (" + (err || "المساعد مش بيرد") + "). جرّب تبعت تاني، ولو الطلب فيه موقع قولي «افتح <اللينك>» وأنا أحاول أفتحه.");
     throw new Error(err || "مش قادر أوصل للمساعد");
   }
   rec.text = acc;
