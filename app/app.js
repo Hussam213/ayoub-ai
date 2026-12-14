@@ -9,7 +9,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentSingleTabManager, doc, getDoc, setDoc,
-  updateDoc, collection, onSnapshot, query, orderBy, limit, deleteDoc, getDocs, writeBatch, deleteField
+  updateDoc, collection, onSnapshot, query, orderBy, limit, deleteDoc, getDocs, writeBatch, deleteField, FieldPath
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const CFG = {
@@ -171,7 +171,7 @@ async function sweepStrayFields(data) {
   const stray = Object.keys(data || {}).filter((k) => k.includes("."));
   if (!stray.length) return;
   const patch = {};
-  for (const k of stray) patch[k] = deleteField();
+  for (const k of stray) patch[new FieldPath(k)] = deleteField();
   try { await updateDoc(doc(S.db, ...msgPath()), patch); } catch (e) { console.warn("sweep", e.message); }
 }
 
