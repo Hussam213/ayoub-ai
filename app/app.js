@@ -2856,7 +2856,7 @@ function cnState() {
   };
 }
 
-function cnRows() {
+function cnRows2() {
   const st = cnState();
   const connected = [];
   connected.push({ id: "google", name: "Google Workspace", on: st.googleOn, sub: st.googleOn ? st.email : "" });
@@ -2886,7 +2886,7 @@ function cnRows() {
   ];
 }
 
-function cnRowHtml(it) {
+function cnRowHtml2(it) {
   const right = it.on
     ? '<span class="cnsubR">' + esc(it.sub || "متصل") + '</span><span class="cndots">•••</span>'
     : '<span class="cnact">اربط</span><span class="cnchev">›</span>';
@@ -2897,7 +2897,7 @@ function cnRowHtml(it) {
     '<span class="cnright">' + right + "</span></button>";
 }
 
-function cnExplain(title, body) {
+function cnExplain2(title, body) {
   sheetPage(title, '<div class="cnnote">' + esc(body) + "</div>" +
     grp("", row2({ icon: "↩️", label: "رجوع", id: "cnBack" })));
   const b = document.getElementById("cnBack");
@@ -2918,10 +2918,10 @@ function cnMenu(title, lines, actions) {
 }
 
 openConnectors = function () {
-  const secs = cnRows().filter((s) => s.items.length);
+  const secs = cnRows2().filter((s) => s.items.length);
   const body = '<div class="cnwrap" id="cnWrap">' + secs.map((s, i) =>
     '<div class="cnsec" data-sec="' + i + '">' + esc(s.title) + "</div>" +
-    '<div class="cncard" data-card="' + i + '">' + s.items.map(cnRowHtml).join("") + "</div>").join("") +
+    '<div class="cncard" data-card="' + i + '">' + s.items.map(cnRowHtml2).join("") + "</div>").join("") +
     '<div class="cnnote" id="cnEmpty" hidden>مفيش موصل بالاسم ده.</div></div>';
   sheetPage("الموصلات", body, '<button class="xbtn" id="cnSearch" aria-label="بحث">⌕</button>');
   const sh = document.getElementById("sheet");
@@ -2978,7 +2978,7 @@ openConnectors = function () {
             },
           }]);
         }
-        if (isWrapper) return cnExplain("Google Workspace", "جوجل بيمنع تسجيل الدخول جوه التطبيقات من نوع WebView، فمش هينفع نربط من هنا. افتح الموقع في المتصفح واربط من هناك، أو استخدم كود الإيميل.");
+        if (isWrapper) return cnExplain2("Google Workspace", "جوجل بيمنع تسجيل الدخول جوه التطبيقات من نوع WebView، فمش هينفع نربط من هنا. افتح الموقع في المتصفح واربط من هناك، أو استخدم كود الإيميل.");
         try {
           await linkWithPopup(S.user, new GoogleAuthProvider());
           toast("اتربط بجوجل");
@@ -3005,7 +3005,7 @@ openConnectors = function () {
           window.Native.contacts();
           return;
         }
-        return cnExplain("Contacts", "جهات الاتصال بتشتغل في نسخة الأندرويد بس، ومن جوه التطبيق على الموبايل.");
+        return cnExplain2("Contacts", "جهات الاتصال بتشتغل في نسخة الأندرويد بس، ومن جوه التطبيق على الموبايل.");
       }
       if (id === "calendar") {
         if (isWrapper && window.Native && window.Native.calendar) {
@@ -3013,10 +3013,10 @@ openConnectors = function () {
           window.Native.calendar(14);
           return;
         }
-        return cnExplain("Calendar", "تقويم الموبايل بيشتغل في نسخة الأندرويد بس. جوجل كالندر هيتضاف لما الربط بجوجل يشتغل من المتصفح.");
+        return cnExplain2("Calendar", "تقويم الموبايل بيشتغل في نسخة الأندرويد بس. جوجل كالندر هيتضاف لما الربط بجوجل يشتغل من المتصفح.");
       }
       const names = { shoppay: "Shop Pay", link: "Link", onepassword: "1Password", outlook: "Outlook", linear: "Linear", notion: "Notion", slack: "Slack", granola: "Granola", bank: "Bank accounts" };
-      return cnExplain(names[id] || id, "الموصل ده لسه مش متاح في التطبيق. لما يبقى فيه ربط حقيقي هيظهر هنا، ومش هدّعي إنه شغال قبل كده.");
+      return cnExplain2(names[id] || id, "الموصل ده لسه مش متاح في التطبيق. لما يبقى فيه ربط حقيقي هيظهر هنا، ومش هدّعي إنه شغال قبل كده.");
     };
   }
 };
