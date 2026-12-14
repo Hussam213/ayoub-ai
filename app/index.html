@@ -34,6 +34,8 @@ header{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var
 .av img{width:100%;height:100%;object-fit:contain}
 #splash{position:fixed;inset:0;background:var(--bg);z-index:90;display:grid;place-items:center;transition:opacity .35s}
 #splash img{width:132px;height:132px;object-fit:contain;animation:pop .5s ease-out}
+.splash-in{display:flex;flex-direction:column;align-items:center;gap:14px}
+.splash-name{font-family:Georgia,"Times New Roman",serif;font-size:27px;letter-spacing:.24em;color:#305045;text-transform:none}
 #splash.off{opacity:0;pointer-events:none}
 @keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
 .hinfo{flex:1;min-width:0}
@@ -275,7 +277,7 @@ header{justify-content:space-between}
 </style>
 </head>
 <body>
-<div id="splash"><img src="logo-mark-512.png" alt="Aybo"></div>
+<div id="splash"><div class="splash-in"><img src="logo-mark-512.png" alt="Aybo"><span class="splash-name">Aybo</span></div></div>
 <div id="app">
   <header>
     <button id="topicsBtn" class="circ" aria-label="المواضيع">👥</button>
