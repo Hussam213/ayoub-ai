@@ -422,7 +422,7 @@ async function drainPending() {
     S.states[job.msgId] = "failed"; saveStates();
     S.pending.shift(); savePending();
     if (!S.msgs.some((m) => m.role === "ai" && (m.ts || 0) > (job.ts || 0))) {
-      aiSay("الرد ماجاش (" + String(e.message || "خطأ").slice(0, 120) + "). جرّب «Try again» تحت الرسالة.");
+      aiSay(aiFailLine(e && e.message));
     }
     toast(errAr(e));
   } finally {
@@ -469,6 +469,16 @@ async function addShot(b64) {
     render();
     await setDoc(doc(S.db, ...msgPath(), "messages", id), rec);
   } catch (e) { console.warn("shot", e.message); }
+}
+
+
+/* A failure the person can act on, never the raw exception text. */
+function aiFailLine(err) {
+  const m = String(err || "");
+  if (/403|forbidden/i.test(m)) return "الحساب ده مش مسموح له يستخدم المساعد. لو ده حسابك، كلّم صاحب التطبيق.";
+  if (/Failed to fetch|NetworkError|network|offline/i.test(m)) return "النت واقع عندي دلوقتي. الرسالة محفوظة، ابعت تاني لما النت يرجع.";
+  if (/401|429|quota/i.test(m)) return "المساعد مشغول شوية. جرّب تبعت تاني بعد دقيقة.";
+  return "مش قادر أرد دلوقتي. جرّب تبعت تاني، ولو الطلب فيه موقع قولي «افتح <اللينك>» وأنا أحاول أفتحه.";
 }
 
 async function aiReply(job) {
@@ -536,7 +546,7 @@ async function aiReply(job) {
     }
     const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload), signal: AbortSignal.timeout(70000)
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(30000)
     });
     if (r.ok && r.body) {
       const reader = r.body.getReader();
@@ -599,7 +609,7 @@ async function aiReply(job) {
   if (!ok) {
     S.msgs = S.msgs.filter((m) => m.id !== aiId);
     render();
-    await aiSay("مش قادر أرد دلوقتي (" + (err || "المساعد مش بيرد") + "). جرّب تبعت تاني، ولو الطلب فيه موقع قولي «افتح <اللينك>» وأنا أحاول أفتحه.");
+    await aiSay(aiFailLine(err));
     throw new Error(err || "مش قادر أوصل للمساعد");
   }
   rec.text = acc;
