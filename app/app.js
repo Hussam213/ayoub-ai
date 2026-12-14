@@ -3850,8 +3850,10 @@ async function checkUpdate(quiet) {
       updInfo = j;
       showUpdate(j);
       if (!quiet) toast("فيه نسخة جديدة (" + (j.name || seen) + ")");
-    } else if (!quiet) {
-      toast("إنت على أحدث نسخة (" + (nativeName() || String(have)) + ")");
+    } else {
+      // nothing newer: clear a bar left over from an earlier check, unless a download is running
+      if (!updBusy) { updInfo = null; const b = document.getElementById("updBar"); if (b) b.hidden = true; }
+      if (!quiet) toast("إنت على أحدث نسخة (" + (nativeName() || String(have)) + ")");
     }
   } catch (e) {
     updDiag = { why: "مش قادر أوصل للسيرفر", at: Date.now(), err: String((e && e.message) || e) };
