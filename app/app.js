@@ -2977,3 +2977,238 @@ try {
   const avb = document.getElementById("av");
   if (avb) avb.onclick = openSettings;
 } catch (e) {}
+/* ---------- Connectors, only the rows that are actually real ----------
+   He said no placeholders: a row that opens "not available yet" is still a fake row. What is
+   left is what this build can really do - Google in a browser, Telegram binding, the phone's
+   contacts and calendar inside the Android wrapper, and GitHub through his own token, which
+   needs no developer app and no paid anything. */
+
+function ghTok() { try { return localStorage.getItem("ay_gh") || ""; } catch (e) { return ""; } }
+function ghLogin() { try { return localStorage.getItem("ay_gh_login") || ""; } catch (e) { return ""; } }
+function ghSave(t, u) { try { localStorage.setItem("ay_gh", t); localStorage.setItem("ay_gh_login", u); } catch (e) {} }
+function ghDrop() { try { localStorage.removeItem("ay_gh"); localStorage.removeItem("ay_gh_login"); } catch (e) {} }
+
+async function ghApi(path, tok) {
+  const r = await fetch("https://api.github.com" + path, {
+    headers: { Authorization: "Bearer " + (tok || ghTok()), Accept: "application/vnd.github+json" },
+  });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+
+const CN3_ICONS = { github: '<svg viewBox="0 0 24 24"><path d="M9.2 20.4v-2.6c-3 .6-3.7-1.3-3.7-1.3-.5-1.2-1.2-1.6-1.2-1.6-1-.7 0-.7 0-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.7 2.6 1.2 3.2.9.1-.7.4-1.2.7-1.5-2.4-.3-4.9-1.2-4.9-5.4 0-1.2.4-2.2 1.1-3-.1-.3-.5-1.4.1-2.9 0 0 .9-.3 3 1.1a10.4 10.4 0 0 1 5.5 0c2.1-1.4 3-1.1 3-1.1.6 1.5.2 2.6.1 2.9.7.8 1.1 1.8 1.1 3 0 4.2-2.5 5.1-4.9 5.4.4.4.8 1.1.8 2.2v3.3"/></svg>' };
+
+function cn3Icon(id) { return CN3_ICONS[id] || CN_ICONS[id] || CN_ICONS.link; }
+
+function cn3Rows() {
+  const st = cnState();
+  const items = [];
+  // Google only exists where Google actually allows it: a real browser tab, never the WebView.
+  if (!isWrapper) items.push({ id: "google", name: "Google Workspace", on: st.googleOn, sub: st.googleOn ? st.email : "" });
+  items.push({ id: "telegram", name: "Telegram", on: !!st.phone, sub: st.phone || "" });
+  if (isWrapper) {
+    items.push({ id: "contacts", name: "Contacts", on: true, sub: "جهات اتصال الموبايل" });
+    items.push({ id: "calendar", name: "Calendar", on: true, sub: "تقويم الموبايل" });
+  }
+  items.push({ id: "github", name: "GitHub", on: !!ghTok(), sub: ghLogin() });
+  const on = items.filter((r) => r.on);
+  const off = items.filter((r) => !r.on);
+  const secs = [];
+  if (on.length) secs.push({ title: "متصل", items: on });
+  if (off.length) secs.push({ title: "اربط", items: off });
+  return secs;
+}
+
+function cn3RowHtml(it) {
+  const right = it.on
+    ? '<span class="cnsubR">' + esc(it.sub || "متصل") + '</span><span class="cndots">•••</span>'
+    : '<span class="cnact">اربط</span><span class="cnchev">›</span>';
+  return '<button class="cnrow" data-cn="' + it.id + '">' +
+    '<span class="cnico">' + cn3Icon(it.id) + "</span>" +
+    '<span class="cnmain"><span class="cnname">' + esc(it.name) + "</span>" +
+    (it.on && it.sub ? '<span class="cnsub">' + esc(it.sub) + "</span>" : "") + "</span>" +
+    '<span class="cnright">' + right + "</span></button>";
+}
+
+function cn3Explain(title, body) {
+  sheetPage(title, '<div class="cnnote">' + esc(body) + "</div>" +
+    grp("", row2({ icon: "↩️", label: "رجوع", id: "cnBack" })));
+  const b = document.getElementById("cnBack");
+  if (b) b.onclick = () => openConnectors();
+}
+
+function cn3Menu(title, lines, actions) {
+  const body = lines.map((l) => '<div class="cnnote">' + esc(l) + "</div>").join("") +
+    (actions.length ? grp("", actions.map((a) => row2({ icon: a.icon, label: a.label, id: a.id })).join("")) : "") +
+    grp("", row2({ icon: "↩️", label: "رجوع", id: "cnBack" }));
+  sheetPage(title, body);
+  for (const a of actions) {
+    const el = document.getElementById(a.id);
+    if (el) el.onclick = a.run;
+  }
+  const b = document.getElementById("cnBack");
+  if (b) b.onclick = () => openConnectors();
+}
+
+function ghConnectSheet() {
+  const body =
+    '<div class="cnnote">جيت هاب مش محتاج تطبيق مسجل: اعمل توكن شخصي وحدده هنا، وبكده التطبيق يقدر يقرا ريبوهاتك ويساعدك فيها.</div>' +
+    '<div class="cnsearchbox"><input id="ghIn" placeholder="ghp_… أو github_pat_…" dir="ltr" autocomplete="off" spellcheck="false"></div>' +
+    grp("", row2({ icon: "🔗", label: "افتح صفحة التوكن في جيت هاب", id: "ghOpen" }) +
+      row2({ icon: "✅", label: "تحقق واربط", id: "ghGo" }) +
+      row2({ icon: "↩️", label: "رجوع", id: "cnBack" }));
+  sheetPage("GitHub", body);
+  const inp = document.getElementById("ghIn");
+  document.getElementById("ghOpen").onclick = () => {
+    const u = "https://github.com/settings/tokens/new?scopes=repo,read:user&description=AYOUB%20Ai";
+    try { window.open(u, "_blank"); } catch (e) {}
+    toast("لو مفتحتش، افتح جيت هاب في المتصفح: Settings ← Developer settings ← Tokens");
+  };
+  document.getElementById("ghGo").onclick = async () => {
+    const tok = (inp.value || "").trim();
+    if (!tok) { toast("حط التوكن الأول"); return; }
+    const btn = document.getElementById("ghGo");
+    btn.textContent = "بتحقق…";
+    try {
+      const me = await ghApi("/user", tok);
+      ghSave(tok, me.login || "");
+      toast("اتربط بجيت هاب: " + (me.login || ""));
+      openConnectors();
+    } catch (e) {
+      btn.textContent = "تحقق واربط";
+      toast(/401|403/.test(String(e.message)) ? "التوكن مرفوض. اتأكد إنه متنسخش كامل وإنه لسه شغال." : errAr(e));
+    }
+  };
+  document.getElementById("cnBack").onclick = () => openConnectors();
+}
+
+async function ghReposSheet() {
+  sheetPage("ريبوهات جيت هاب", '<div class="cnnote">بجيب الريبوهات…</div>');
+  let list = [];
+  try { list = await ghApi("/user/repos?per_page=30&sort=updated"); }
+  catch (e) {
+    return cn3Explain("GitHub", "مش قادر أجيب الريبوهات: " + String(e.message || e));
+  }
+  if (!Array.isArray(list) || !list.length) return cn3Explain("GitHub", "الحساب ده مفيهوش ريبوهات ظاهرة للتوكن.");
+  const rows = list.slice(0, 30).map((r) =>
+    '<div class="trow"><span class="tico">' + (r.private ? "🔒" : "📦") + '</span><span class="tt">' +
+    '<span class="tn">' + esc(r.name || "") + '</span>' +
+    '<span class="td">' + esc((r.language || "—") + " · " + (r.private ? "خاص" : "عام") + " · " + fmtD(Date.parse(r.updated_at || "") || now())) + "</span></span></div>").join("");
+  const body = '<div class="tlist">' + rows + "</div>" +
+    grp("", row2({ icon: "📤", label: "ابعت القائمة للمساعد", id: "ghSend" }) + row2({ icon: "↩️", label: "رجوع", id: "cnBack" }));
+  sheetPage("ريبوهات جيت هاب (" + list.length + ")", body);
+  document.getElementById("ghSend").onclick = () => {
+    const txt = "دي ريبوهاتي على جيت هاب: " + list.slice(0, 20).map((r) => r.name + " (" + (r.language || "—") + (r.private ? ", خاص" : "") + ")").join(" / ");
+    closeSheet();
+    send(txt);
+  };
+  document.getElementById("cnBack").onclick = () => openConnectors();
+}
+
+openConnectors = function () {
+  const secs = cn3Rows();
+  const body = '<div class="cnwrap" id="cnWrap">' + secs.map((s, i) =>
+    '<div class="cnsec" data-sec="' + i + '">' + esc(s.title) + "</div>" +
+    '<div class="cncard" data-card="' + i + '">' + s.items.map(cn3RowHtml).join("") + "</div>").join("") +
+    '<div class="cnnote" id="cnEmpty" hidden>مفيش موصل بالاسم ده.</div></div>';
+  sheetPage("الموصلات", body, '<button class="xbtn" id="cnSearch" aria-label="بحث">⌕</button>');
+  const sh = document.getElementById("sheet");
+  if (sh) sh.classList.add("cn-sheet");
+
+  const search = document.getElementById("cnSearch");
+  if (search) search.onclick = () => {
+    let q = document.getElementById("cnq");
+    if (q) { q.focus(); return; }
+    const box = document.createElement("div");
+    box.className = "cnsearchbox";
+    box.innerHTML = '<input id="cnq" placeholder="ابحث: جوجل، جيت هاب، تيليجرام…" autocomplete="off">';
+    const wrap = document.getElementById("cnWrap");
+    wrap.parentNode.insertBefore(box, wrap);
+    q = document.getElementById("cnq");
+    const norm = (s) => String(s || "").toLowerCase().replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim();
+    q.oninput = () => {
+      const v = norm(q.value);
+      let shown = 0;
+      for (const row of document.querySelectorAll("#cnWrap .cnrow")) {
+        const id = row.dataset.cn;
+        const text = norm((row.textContent || "") + " " + (CN_ALIAS[id] || ""));
+        const hit = !v || text.indexOf(v) >= 0;
+        row.style.display = hit ? "" : "none";
+        if (hit && v) shown++;
+      }
+      for (const card of document.querySelectorAll("#cnWrap .cncard")) {
+        const any = Array.from(card.querySelectorAll(".cnrow")).some((r) => r.style.display !== "none");
+        card.style.display = any ? "" : "none";
+        const head = document.querySelector('#cnWrap .cnsec[data-sec="' + card.dataset.card + '"]');
+        if (head) head.style.display = any ? "" : "none";
+      }
+      const empty = document.getElementById("cnEmpty");
+      if (empty) empty.hidden = !(v && !shown);
+    };
+    q.focus();
+  };
+
+  for (const row of document.querySelectorAll("#cnWrap .cnrow")) {
+    row.onclick = async () => {
+      const id = row.dataset.cn;
+      const st = cnState();
+      if (id === "google") {
+        if (st.googleOn) {
+          const only = st.providers.length < 2;
+          return cn3Menu("Google Workspace", [
+            "مربط بالإيميل: " + (st.email || "—"),
+            only ? "ده طريقة الدخول الوحيدة دلوقتي، فالفصل مش متاح قبل ما تضيف طريقة تانية." : "تقدر تفصل جوجل وتفضل داخل بالإيميل.",
+          ], only ? [] : [{
+            id: "cnUnlinkGoogle", icon: "🔓", label: "افصل جوجل",
+            run: async () => {
+              try { await unlink(S.user, "google.com"); toast("اتفصل جوجل"); openConnectors(); }
+              catch (e) { toast(connAr(e)); }
+            },
+          }]);
+        }
+        try {
+          await linkWithPopup(S.user, new GoogleAuthProvider());
+          toast("اتربط بجوجل");
+          openConnectors();
+        } catch (e) { cn3Explain("Google Workspace", connAr(e)); }
+        return;
+      }
+      if (id === "telegram") {
+        if (st.phone) {
+          return cn3Menu("Telegram", ["الشات مربوط بالرقم: " + st.phone], [
+            { id: "cnReBind", icon: "🔁", label: "إعادة الربط", run: () => { closeSheet(); openTelegramBind(); } },
+            { id: "cnUnbind", icon: "🔓", label: "افصل تيليجرام", run: async () => {
+                try { await bindCall("unbind"); toast("اتفصل"); openConnectors(); }
+                catch (e) { toast(errAr(e)); }
+              } },
+          ]);
+        }
+        closeSheet();
+        return openTelegramBind();
+      }
+      if (id === "contacts") {
+        if (window.Native && window.Native.contacts) { closeSheet(); window.Native.contacts(); return; }
+        return cn3Explain("Contacts", "جهات الاتصال بتتقرا من الموبايل جوه نسخة الأندرويد بس.");
+      }
+      if (id === "calendar") {
+        if (window.Native && window.Native.calendar) { closeSheet(); window.Native.calendar(14); return; }
+        return cn3Explain("Calendar", "تقويم الموبايل بيتقرا جوه نسخة الأندرويد بس.");
+      }
+      if (id === "github") {
+        if (ghTok()) {
+          return cn3Menu("GitHub", ["مربط بحساب: " + (ghLogin() || "—")], [
+            { id: "ghRepos", icon: "📦", label: "شوف ريبوهاتك", run: () => ghReposSheet() },
+            { id: "ghDrop", icon: "🔓", label: "افصل جيت هاب", run: () => { ghDrop(); toast("اتفصل"); openConnectors(); } },
+          ]);
+        }
+        return ghConnectSheet();
+      }
+      return cn3Explain(id, "الموصل ده مش في التطبيق.");
+    };
+  }
+};
+
+try {
+  const avb = document.getElementById("av");
+  if (avb) avb.onclick = openSettings;
+} catch (e) {}
