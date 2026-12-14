@@ -4,7 +4,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import {
   getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
   signOut, updateProfile, setPersistence, browserLocalPersistence,
-  signInWithEmailAndPassword, createUserWithEmailAndPassword, linkWithPopup, unlink
+  signInWithEmailAndPassword, createUserWithEmailAndPassword, linkWithPopup, unlink,
+  sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentSingleTabManager, doc, getDoc, setDoc,
@@ -2233,3 +2234,153 @@ async function startLink() {
 }
 
 try { ensureLinkButton(); } catch (e) {}
+/* ---------- sign-in by email first, Telegram second, and the Telegram binding ----------
+   Email is the default route: free, no SMS provider, and it works inside the APK where a
+   Google popup does not. The phone + Telegram code stays as the owner's second option.
+   The binding below is not a sign-in: the account already exists, this only says which
+   chat belongs to it, and it can be undone from the app. */
+
+let openTelegramBind = null;
+
+const EMAIL_KEY = "ayoubai-pending-email";
+const APP_URL = "https://hussam213.github.io/ayoub-ai/app/";
+
+function gateEmailErr(m) { const el = document.getElementById("gateErr"); if (el) el.textContent = m || ""; }
+
+function ensureEmailGate() {
+  const step1 = document.getElementById("gateStep1");
+  if (!step1 || document.getElementById("gateEmail")) return;
+  const box = document.createElement("div");
+  box.id = "gateEmailBox";
+  box.innerHTML =
+    '<label class="field"><span>إيميلك</span><input id="gateEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" dir="ltr"></label>' +
+    '<button id="gateEmailGo">ابعتلي لينك دخول</button>' +
+    '<div class="note" id="gateEmailNote">اللينك بيفتح حسابك على طول لو أول مرة. مفيش باسورد ومفيش رسايل SMS.</div>' +
+    '<div class="orsep">أو</div>';
+  step1.insertBefore(box, step1.firstChild);
+  document.getElementById("gateEmailGo").onclick = sendEmailLink;
+  const em = document.getElementById("gateEmail");
+  em.onkeydown = (e) => { if (e.key === "Enter") sendEmailLink(); };
+}
+
+async function sendEmailLink() {
+  gateEmailErr("");
+  const el = document.getElementById("gateEmail");
+  const btn = document.getElementById("gateEmailGo");
+  const email = (el.value || "").trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { gateEmailErr("اكتب إيميل صح"); el.focus(); return; }
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = "بيبعت…";
+  try {
+    await setPersistence(S.auth, browserLocalPersistence);
+    await sendSignInLinkToEmail(S.auth, email, { url: APP_URL, handleCodeInApp: true });
+    try { localStorage.setItem(EMAIL_KEY, email); } catch (e) {}
+    document.getElementById("gateEmailNote").textContent =
+      "بعتنا لينك على " + email + ". افتحه من نفس الجهاز وهتدخل على طول. لو مش لاقيه، بص في الـ Spam.";
+    gateEmailErr("");
+  } catch (e) {
+    const code = String((e && e.code) || "");
+    if (code.includes("operation-not-allowed")) {
+      gateEmailErr("الدخول بالإيميل مش مفعّل في المشروع لسه. صاحب التطبيق لازم يفعّله من Firebase: Authentication ← Sign-in method ← Email/Password ← Email link.");
+    } else if (code.includes("unauthorized-continue-uri") || code.includes("invalid-continue-uri")) {
+      gateEmailErr("لينك الرجوع مش مسموح في المشروع. لازم يتضاف في Authorized domains.");
+    } else {
+      gateEmailErr(errAr(e));
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+/* Completing an email link: Firebase puts the one-time code in the URL. */
+async function finishEmailLink() {
+  try {
+    if (!isSignInWithEmailLink(S.auth, location.href)) return;
+    let email = "";
+    try { email = localStorage.getItem(EMAIL_KEY) || ""; } catch (e) {}
+    if (!email) {
+      email = window.prompt("اكتب الإيميل اللي بعتنا عليه اللينك") || "";
+      if (!email) return;
+    }
+    await setPersistence(S.auth, browserLocalPersistence);
+    await signInWithEmailLink(S.auth, email, location.href);
+    try { localStorage.removeItem(EMAIL_KEY); } catch (e) {}
+    await saveMeta({ settings: { ...settings(), email } });
+    const g = document.getElementById("gate");
+    if (g) g.hidden = true;
+    toast("دخلت. أهلاً بيك.");
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  } catch (e) {
+    gateEmailErr(errAr(e));
+  }
+}
+
+/* ---------- Telegram binding (settings → تيليجرام) ---------- */
+let bindTimer = 0;
+const BIND_API = "https://ayoub-ai-wa.vercel.app/api/appbind";
+
+async function bindCall(action, extra) {
+  const tok = await S.user.getIdToken();
+  const r = await fetch(BIND_API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.assign({ action, token: tok }, extra || {})),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j && j.msg) || "مش قادر أوصل للسيرفر");
+  if (j && j.ok === false) throw new Error(j.msg || "مش قادر");
+  return j || {};
+}
+
+openTelegramBind = async function () {
+  if (bindTimer) { clearInterval(bindTimer); bindTimer = 0; }
+  let st = {};
+  try { st = await bindCall("status"); } catch (e) { sheetPage("تيليجرام", grp("", row2({ icon: "⚠️", label: "مش قادر أجيب الحالة", sub: e.message }))); return; }
+  const body = st.bound
+    ? grp("مربوط", row2({ icon: "✈️", label: "الشات مربوط بالحساب", sub: "اللي تكتبه للبوت هيبان هنا، وردودك هنا تروح هناك", id: "tbInfo" })) +
+      grp("", row2({ icon: "🔌", label: "افصل الربط", red: true, id: "tbOff" }))
+    : grp("مش مربوط", row2({ icon: "✈️", label: "اربط تيليجرام بالحساب", sub: "بيفتح البوت مرة واحدة وترجع", id: "tbOn" })) +
+      grp("", row2({ icon: "ℹ️", label: "ده مش تسجيل دخول", sub: "حسابك موجود بالفعل، ده بس بيربط الشات بيه" }));
+  sheetPage("تيليجرام", body);
+  const on = document.getElementById("tbOn");
+  if (on) on.onclick = async () => {
+    try {
+      const j = await bindCall("start");
+      try { window.open(j.url, "_blank"); } catch (e) {}
+      gateErr("");
+      sheetPage("تيليجرام", grp("افتح البوت", row2({ icon: "✈️", label: "دوس Start في تيليجرام", sub: "مستني الربط…" })) +
+        grp("", row2({ icon: "↩️", label: "رجوع", id: "tbBack" })));
+      document.getElementById("tbBack").onclick = () => openTelegramBind();
+      let tries = 0;
+      bindTimer = setInterval(async () => {
+        tries += 1;
+        if (tries > 120) { clearInterval(bindTimer); bindTimer = 0; return; }
+        try {
+          const r = await bindCall("poll", { token: j.token });
+          if (r.bound) {
+            clearInterval(bindTimer); bindTimer = 0;
+            toast("اتربط");
+            openTelegramBind();
+          }
+        } catch (e) { clearInterval(bindTimer); bindTimer = 0; }
+      }, 2500);
+    } catch (e) { toast(errAr(e)); }
+  };
+  const off = document.getElementById("tbOff");
+  if (off) off.onclick = async () => {
+    try { await bindCall("unbind"); toast("اتفصل"); openTelegramBind(); } catch (e) { toast(errAr(e)); }
+  };
+};
+
+/* the settings row for Telegram opens the binding screen */
+try {
+  const _sg = settingsGo;
+  settingsGo = function (k) {
+    if (k === "contact") return openTelegramBind();
+    return _sg(k);
+  };
+} catch (e) {}
+
+try { ensureEmailGate(); finishEmailLink(); } catch (e) {}
