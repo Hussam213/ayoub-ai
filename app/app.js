@@ -566,6 +566,7 @@ async function aiReply(job) {
   // First choice: the bot's own backend, so app and Telegram share one assistant and one key.
   try {
     const payload = {
+      client: "app",
       messages: hist.map((m) => ({ role: m.role === "user" ? "user" : "ai", text: m.text || "" }))
     };
     try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
@@ -3528,19 +3529,34 @@ function pickContactSheet(list, who, body) {
   const no = document.getElementById("pkNo"); if (no) no.onclick = () => closeSheet();
 }
 
-// "ابعت لفلان: الكلام" / "ابعت ل فلان الكلام" / "ابعت رسالة لفلان ..."
+// The intent, not a template: a sending verb, a recipient that is a name or a phone number, and
+// the words to send. Egyptian Arabic varies a lot, so the three parts are found separately.
+const SEND_START = /^(?:ابعت|ابعث|ارسل|أرسل|كلم|بلغ|قول|رساله|رسالة|اتصل)(?=\s|$)/;
+const BODY_WORDS = /^(?:وقولها|قولها|وقلها|قلها|بتقول|وقول|قوله|قول|يقول|وقال|قال|انه|إنه|ان|أن)\s+/;
+
+function cleanBody(b) {
+  let out = String(b || "").trim();
+  out = out.replace(/^[:،,؛;]\s*/, "");
+  let guard = 0;
+  while (BODY_WORDS.test(out) && guard++ < 4) out = out.replace(BODY_WORDS, "").trim();
+  return out;
+}
+
 function parseSendIntent(text) {
   const t = String(text || "").trim();
-  const m = /^(?:ابعت|ابعث|رساله|رسالة)\s+(?:ل|الى|إلى)\s*(.+)$/.exec(t);
-  if (!m) return null;
-  let rest = m[1].trim();
-  let body = "";
-  const sep = rest.search(/[:：]|\s+يقول\s+|\s+وقول\s+|\s+بتقول\s+/);
-  if (sep >= 0) {
-    body = rest.slice(sep).replace(/^[:：]\s*/, "").replace(/^(يقول|وقول|بتقول)\s*/, "").trim();
-    rest = rest.slice(0, sep).trim();
+  if (!SEND_START.test(t)) return null;
+  const pm = /(\+?\d[\d\s\-]{7,}\d)/.exec(t);
+  if (pm) {
+    const number = pm[1].replace(/[^\d+]/g, "");
+    const body = cleanBody(t.slice(pm.index + pm[0].length));
+    return { who: "الرقم " + number, number, body };
   }
-  return { who: rest, body };
+  const nm = /(?:^|\s)(?:ل|لـ|الى|إلى)\s*([^\n:،,]{2,40}?)(?=\s*(?:[:،,]|$|\s(?:قوله|قول|يقول|وقول|بتقول|وقلها|قولها|قلها|ان|أن|على الرقم|علي الرقم)))/.exec(t);
+  if (!nm) return null;
+  const who = nm[1].trim();
+  if (!who) return null;
+  const body = cleanBody(t.slice(nm.index + nm[0].length));
+  return { who, number: "", body };
 }
 
 function openSendSheet(c, body) {
@@ -3578,6 +3594,7 @@ function maybeSendToContact(text) {
     aiSay("الإرسال لحد من جهات الاتصال بيشتغل في تطبيق الأندرويد بس، لأن الرسالة بتطلع من موبايلك.");
     return true;
   }
+  if (it.number) { openSendSheet({ name: it.who, number: it.number }, it.body); return true; }
   if (!(S.contacts || []).length) {
     aiSay("لسه مقريتش جهات الاتصال. افتح الإعدادات ← الموصلات ← Contacts واقرأها مرة، وبعدها أقدر أجهزلك رسالة لأي حد.");
     return true;
