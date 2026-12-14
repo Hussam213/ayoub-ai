@@ -1,5 +1,5 @@
 const CORE = ["./", "./index.html", "./app.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
-const V = "ayoubai-v2";
+const V = "ayoubai-v3";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(V).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -46,15 +46,16 @@ self.addEventListener("fetch", (event) => {
     })());
     return;
   }
+  // network first, cache as a fallback: a new deploy is picked up on the next load
   event.respondWith((async () => {
-    const hit = await caches.match(req);
-    if (hit) return hit;
     try {
       const r = await fetch(req);
-      const c = await caches.open(V);
-      c.put(req, r.clone());
+      if (r && r.ok) { const c = await caches.open(V); c.put(req, r.clone()); }
       return r;
-    } catch (e) { return Response.error(); }
+    } catch (e) {
+      const hit = await caches.match(req);
+      return hit || Response.error();
+    }
   })());
 });
 
