@@ -679,6 +679,16 @@ async function maybeNameThreads() {
   } finally { naming = false; }
 }
 
+// The topic row counts the messages that are actually there, not a stored tally: a counter
+// drifts when a message is deleted or two devices count the same one.
+function threadMsgCount(id, anchorId) {
+  return S.msgs.filter((m) => m.threadId === id || (anchorId && m.id === anchorId)).length;
+}
+function countLine(n) {
+  if (!n) return "مفيش رسايل";
+  return n === 1 ? "رسالة واحدة" : n === 2 ? "رسالتين" : n + " رسائل";
+}
+
 /* ---------- topics ---------- */
 function openTopics() {
   const threads = Object.keys(S.meta.threads || {}).map((id) => ({ id, ...S.meta.threads[id] }))
@@ -687,7 +697,7 @@ function openTopics() {
   const body = threads.length
     ? '<input class="search" id="tq" placeholder="ابحث في أسماء المواضيع">' +
       '<div class="tlist" id="tlist">' + threads.map((t) =>
-        '<button class="trow" data-t="' + t.id + '"><span class="tico">' + esc(t.icon || "💬") + '</span><span class="tt"><span class="tn">' + esc(t.title) + '</span><span class="td">' + (t.count || 0) + " رسالة</span></span></button>").join("") + "</div>"
+        '<button class="trow" data-t="' + t.id + '"><span class="tico">' + esc(t.icon || "💬") + '</span><span class="tt"><span class="tn">' + esc(t.title) + '</span><span class="td">' + countLine(threadMsgCount(t.id, t.anchorId)) + "</span></span></button>").join("") + "</div>"
     : '<div class="empty">لسه مفيش مواضيع بأسماء. أي ثريد بيفتح من رسالة، وبعد كام رد بسميه وأحط له أيقونة.</div>';
   sheet("المواضيع", body);
   const q = $("tq");
