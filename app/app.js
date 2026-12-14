@@ -1668,11 +1668,13 @@ openSettings = function () {
              sub: updDiag.why === "تمام" ? "آخر فحص: نسخة الموقع " + (updDiag.seen || "?") + "، اللي عندك " + (updDiag.have || "?") : updDiag.why,
              chev: true, id: "updCheck", red: !!updInfo }) +
       (updDiag.err ? '<div class="note">' + esc(updDiag.err) + "</div>" : "") +
-      (lastCrash() ? row2({ icon: setIcon("info"), label: "آخر مرة وقف", sub: String(lastCrash()).slice(0, 160), red: true }) : "")) +
+      (lastCrash() ? row2({ icon: setIcon("info"), label: "آخر مرة وقف", sub: String(lastCrash()).slice(0, 400), red: true, id: "crashRow" }) : "")) +
     grp("", row2({ icon: setIcon("files"), label: "الملفات", chev: true, data: ' data-s="files"' })) +
     grp("", row2({ icon: setIcon("signout"), label: "تسجيل الخروج", red: true, chev: true, data: ' data-s="signout"' }));
   sheetPage("AYOUB Ai", body);
   for (const b of $("sheet").querySelectorAll("[data-s]")) b.onclick = () => settingsGo(b.dataset.s);
+  const cr = $("crashRow");
+  if (cr) cr.onclick = () => { try { localStorage.removeItem("ay_crash"); } catch (e) {} openSettings(); };
   const uc = $("updCheck");
   if (uc) uc.onclick = async () => {
     if (updInfo) { startUpdate(); return; }
