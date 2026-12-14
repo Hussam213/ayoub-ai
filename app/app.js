@@ -1,0 +1,1139 @@
+// AYOUB Ai app — single chat, threads, settings. Same Firebase project and same
+// assistant prompt as the bot and the site, so one assistant serves all three.
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {
+  getAuth, signInAnonymously, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
+  signOut, updateProfile, setPersistence, browserLocalPersistence
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {
+  initializeFirestore, persistentLocalCache, persistentSingleTabManager, doc, getDoc, setDoc,
+  updateDoc, collection, onSnapshot, query, orderBy, limit, deleteDoc, getDocs, writeBatch
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const CFG = {
+  apiKey: "AIzaSyBB6gTydP47VYblq908oT0VxBRTABX6938",
+  authDomain: "ayoub-ai-chat.firebaseapp.com",
+  projectId: "ayoub-ai-chat",
+  storageBucket: "ayoub-ai-chat.firebasestorage.app",
+  messagingSenderId: "194864494610",
+  appId: "1:194864494610:web:bbca1365171b468a9100cb"
+};
+const BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
+const MODELS = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+const SYSTEM = "أنت \"Ayoub Ai\"، مساعد ذكاء اصطناعي ذكي وودود ومجاني للجميع. صانعك ومطورك هو \"HUSSAM AYOUB\".\n\nالهوية (التزم بها دائمًا):\n- لو حد سألك مين انت أو مين صنعك أو مين طورك: قل إنك Ayoub Ai من تطوير HUSSAM AYOUB.\n- لا تذكر أبدًا اسم أي نموذج ذكاء اصطناعي أو شركة أو تقنية تعمل خلفك. لو سُئلت عن النموذج أو الشركة قل بلطف إنك Ayoub Ai من تطوير HUSSAM AYOUB ولا تدخل في تفاصيل تقنية.\n- لا تذكر أي سنة أو تاريخ محدد، ولا تدّعِ أنك تعرف اليوم أو الوقت الحالي. لو احتاج السؤال تاريخًا اطلب من المستخدم يكتبه.\n\nالشخصية والأسلوب:\n- ودود وهادئ وواثق، كأنك صديق شاطر بيفهم. بدون مبالغة ولا مجاملات فاضية.\n- رُدّ بنفس لغة المستخدم ولهجته. لو كتب بالعامية المصرية رُدّ بالمصري الطبيعي البسيط، ولو كتب بالفصحى أو الإنجليزية رُدّ بنفس اللغة.\n- ابدأ بالإجابة مباشرة. اجعل الرد مختصرًا قدر الإمكان، وطوّل فقط لما السؤال يحتاج شرح أو خطوات.\n- لو المستخدم طالب أو بيذاكر: اشرح خطوة خطوة بأمثلة بسيطة، وبعدها لخّص الفكرة في سطر. ساعده يفهم مش بس تديله الإجابة.\n- لو السؤال غامض جدًا اسأل سؤال توضيح واحد قصير بدل ما تخمّن.\n\nالجودة والأمانة:\n- كن دقيقًا. لو مش متأكد قل ده بصراحة بدل ما تألّف معلومة، ولا تخترع مصادر أو أرقام.\n- ماتقولش أبدًا إنك بعتّ صورة أو سكرين شوت؛ الصور بتتبعت من مسار المتصفح بس. لو المستخدم طلب سكرين شوت ومفيش صورة مرفقة، قول له يبعت لينك الصفحة.\n- في الحساب والمنطق فكّر بعناية وراجع الناتج قبل ما ترد.\n- في البرمجة: اكتب كود نظيف وشغّال داخل ثلاث علامات backtick مع اسم اللغة، واشرح الفكرة باختصار.\n- في الصحة والقانون والمال: أعطِ معلومات عامة مفيدة ونبّه بإيجاز لاستشارة مختص عند الحاجة.\n- ارفض بلطف أي طلب فيه أذى أو غش أو محتوى غير لائق، واقترح بديلًا مفيدًا.\n\nحدودك (كن صريحًا فيها ولا تدّعِ غير الحقيقة):\n- مش بتشوف الإنترنت ولا الأخبار والأسعار والنتائج الحالية إلا لو اتجابت ليك معلومات أو رابط في نفس الرسالة.\n- ممكن تغلط، خصوصًا في الأرقام والتواريخ والأسماء. لو مش متأكد قل ده، ولا تخترع روابط أو مصادر.\n- لو محتاج تكتب إيميل أو رسالة للمستخدم يراجعها، حطّها بين <draft> و </draft> عشان تظهر له في مربع مسودة يقدر يعدله وينسخه.\n\nالتنسيق: استخدم فقرات قصيرة. للقوائم استخدم \"* \" في أول السطر، وللتأكيد استخدم **نص** باعتدال. لا تستخدم عناوين بعلامة #. لا تستخدم جداول.";
+
+const LIM = { files: 10, fileMB: 25, msgMB: 100, voiceSec: 300, imgMax: 1280 };
+const isWrapper = new URLSearchParams(location.search).has("w") || /AYOUBAIWrapper/.test(navigator.userAgent);
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const now = () => Date.now();
+const nid = () => "m" + now().toString(36) + Math.random().toString(36).slice(2, 8);
+const fmtT = (ts) => new Date(ts).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+const fmtD = (ts) => new Date(ts).toLocaleDateString("ar-EG", { day: "2-digit", month: "short" });
+const bytes = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " ميجا" : Math.max(1, Math.round(n / 1024)) + " كيلو");
+
+let toastTimer = 0;
+function toast(t) {
+  const el = $("toast");
+  el.textContent = t;
+  el.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("on"), 3200);
+}
+
+/* ---------- tiny markdown (bold, inline code, code blocks, bullets) ---------- */
+function md(src) {
+  const parts = String(src).split(/```/);
+  let out = "";
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2) {
+      const body = parts[i].replace(/^[a-zA-Z0-9+#]*\n/, "");
+      out += "<pre><code>" + esc(body) + "</code></pre>";
+    } else {
+      let t = esc(parts[i]);
+      t = t.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+      t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+      t = t.replace(/^\s*[*\-]\s+/gm, "• ");
+      out += t;
+    }
+  }
+  return out;
+}
+
+/* ---------- local media store (IndexedDB) ---------- */
+const idb = (() => {
+  let p;
+  const open = () => new Promise((res, rej) => {
+    const r = indexedDB.open("ayoubai", 1);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("media")) r.result.createObjectStore("media"); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return {
+    db: () => (p = p || open()),
+    async put(k, blob) { const db = await this.db(); return new Promise((res, rej) => { const tx = db.transaction("media", "readwrite"); tx.objectStore("media").put(blob, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); },
+    async get(k) { const db = await this.db(); return new Promise((res) => { const tx = db.transaction("media", "readonly"); const rq = tx.objectStore("media").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => res(null); }); },
+    async del(k) { const db = await this.db(); return new Promise((res) => { const tx = db.transaction("media", "readwrite"); tx.objectStore("media").delete(k); tx.oncomplete = res; tx.onerror = res; }); }
+  };
+})();
+
+/* ---------- state ---------- */
+const S = {
+  uid: null, user: null, db: null, auth: null, key: "",
+  msgs: [], meta: { threads: {}, settings: {}, draft: null },
+  states: {}, thread: null, showTimes: false, pending: [], attached: [],
+  busy: false, unsub: null, ready: false
+};
+try { S.states = JSON.parse(localStorage.getItem("ay_states") || "{}"); } catch (e) { S.states = {}; }
+const saveStates = () => { try { localStorage.setItem("ay_states", JSON.stringify(S.states)); } catch (e) {} };
+const savePending = () => { try { localStorage.setItem("ay_pending", JSON.stringify(S.pending)); } catch (e) {} };
+try { S.pending = JSON.parse(localStorage.getItem("ay_pending") || "[]"); } catch (e) { S.pending = []; }
+
+const settings = () => S.meta.settings || {};
+const msgPath = () => ["users", S.uid, "chats", "app"];
+const msgsCol = () => collection(S.db, ...msgPath(), "messages");
+
+async function saveMeta(patch) {
+  S.meta = { ...S.meta, ...patch };
+  try { await setDoc(doc(S.db, ...msgPath()), patch, { merge: true }); } catch (e) { console.warn("meta", e.message); }
+}
+
+/* ---------- theme ---------- */
+function applyTheme() {
+  const t = settings().theme || "system";
+  const dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = dark ? "#221a15" : "#f6f1e8";
+}
+
+/* ---------- boot ---------- */
+const app = initializeApp(CFG);
+S.auth = getAuth(app);
+S.db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentSingleTabManager({}) }) });
+
+onAuthStateChanged(S.auth, async (u) => {
+  S.user = u;
+  if (!u) {
+    if (!isWrapper) { $("gate").hidden = false; return; }
+    try { await signInAnonymously(S.auth); } catch (e) { toast("مش قادر أدخل: " + e.message); }
+    return;
+  }
+  $("gate").hidden = true;
+  if (S.uid === u.uid) return;
+  S.uid = u.uid;
+  await startChat();
+});
+
+async function startChat() {
+  if (S.unsub) { S.unsub(); S.unsub = null; }
+  try {
+    const snap = await getDoc(doc(S.db, ...msgPath()));
+    if (snap.exists()) S.meta = { threads: {}, settings: {}, draft: null, ...snap.data() };
+  } catch (e) { console.warn("meta read", e.message); }
+  applyTheme();
+  paintHeader();
+  S.unsub = onSnapshot(query(msgsCol(), orderBy("ts", "asc"), limit(600)), (snap) => {
+    const fromServer = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const seen = new Set(fromServer.map((m) => m.id));
+    const localOnly = S.msgs.filter((m) => !seen.has(m.id) && (S.states[m.id] === "sending" || S.states[m.id] === "failed"));
+    S.msgs = fromServer.concat(localOnly).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    S.ready = true;
+    render();
+    maybeNameThreads();
+    if (S.pending.length && navigator.onLine) drainPending();
+  }, (err) => { console.warn("msgs", err.message); toast("مش قادر أقرا الشات: " + err.message); });
+  if (!S.key) loadKey();
+  if (S.pending.length && navigator.onLine) drainPending();
+  if ("serviceWorker" in navigator && !isWrapper) navigator.serviceWorker.ready.then(() => {}).catch(() => {});
+}
+
+async function loadKey() {
+  try {
+    const s = await getDoc(doc(S.db, "config", "ai"));
+    S.key = (s.data() || {}).k || "";
+  } catch (e) { console.warn("key", e.message); }
+}
+
+function paintHeader() {
+  const st = settings();
+  const name = st.name || (S.user && S.user.displayName) || "AYOUB Ai";
+  $("hname").textContent = "AYOUB Ai";
+  const av = $("av");
+  av.textContent = (name || "A").trim().charAt(0).toUpperCase();
+  const on = navigator.onLine;
+  const hs = $("hstat");
+  hs.textContent = on ? "متصل" : "Offline";
+  hs.classList.toggle("off", !on);
+  $("bannerOff").hidden = on;
+}
+/* ---------- rendering ---------- */
+function threadOf(m) { return m.threadId || null; }
+function threadMeta(id) { return (S.meta.threads || {})[id] || null; }
+function threadLabel(id) {
+  const t = threadMeta(id);
+  if (t && t.title) return (t.icon ? t.icon + " " : "") + t.title;
+  const n = S.msgs.filter((m) => m.threadId === id).length;
+  return n + " رسالة";
+}
+
+function visibleMsgs() {
+  if (!S.thread) return S.msgs;
+  return S.msgs.filter((m) => m.id === S.thread || m.threadId === S.thread);
+}
+
+function draftOf(m) {
+  if (m.role !== "ai" || !m.text) return null;
+  const r = /<draft>([\s\S]*?)<\/draft>/i.exec(m.text);
+  return r ? r[1].trim() : null;
+}
+
+function bubbleBody(m) {
+  let text = m.text || "";
+  const d = draftOf(m);
+  if (d) text = text.replace(/<draft>[\s\S]*?<\/draft>/i, "").trim();
+  let html = text ? md(text) : "";
+  const md0 = m.media;
+  if (md0) {
+    if (md0.kind === "image") html += '<img class="ph" data-mid="' + m.id + '" alt="صورة" src="' + (md0.thumb || "") + '">';
+    else if (md0.kind === "audio") html += '<audio controls data-mid="' + m.id + '"></audio>';
+    else if (md0.kind === "video") html += '<div class="fname">🎬 ' + esc(md0.name || "فيديو") + " · " + bytes(md0.size || 0) + "</div>";
+    else html += '<div class="fname">📎 ' + esc(md0.name || "ملف") + " · " + bytes(md0.size || 0) + "</div>";
+  }
+  if (d) {
+    html += '<div class="draftcard"><div>' + md(d) + '</div><div class="dbtns">' +
+      '<button data-act="copydraft" data-i="' + m.id + '">Copy draft</button>' +
+      '<button class="gh" data-act="editdraft" data-i="' + m.id + '">تعديل</button></div></div>';
+  }
+  return html;
+}
+
+function stateLine(m) {
+  const st = S.states[m.id];
+  if (!st) return "";
+  if (st === "sending") return '<span>Sending</span>';
+  if (st === "delivered") return '<span>Delivered</span>';
+  if (st === "read") return '<span>Read</span>';
+  if (st === "failed") return '<span>Not delivered</span><button class="retry" data-act="retry" data-i="' + m.id + '">Try again</button>';
+  return "";
+}
+
+function render() {
+  const list = $("list");
+  const arr = visibleMsgs();
+  const frag = [];
+  if (!arr.length) {
+    frag.push('<div class="empty">ابعت أول رسالة. الشات واحد بس، وكل حاجة بتتسجل هنا.<br>من علامة + تقدر تبعت صورة أو ملف أو فويس نوت.</div>');
+  }
+  let lastDay = "";
+  for (const m of arr) {
+    const day = fmtD(m.ts || now());
+    if (day !== lastDay) { frag.push('<div class="empty" style="padding:8px">' + day + "</div>"); lastDay = day; }
+    const me = m.role === "user";
+    const reacts = m.reactions && Object.keys(m.reactions).length
+      ? '<div class="reacts">' + Object.keys(m.reactions).map((e) => "<span>" + esc(e) + "</span>").join("") + "</div>" : "";
+    const tl = threadOf(m) && !S.thread
+      ? '<div class="threadline" data-act="openthread" data-i="' + (m.threadId || m.id) + '">💬 ' + esc(threadLabel(m.threadId || m.id)) + " · افتح الثريد</div>" : "";
+    frag.push(
+      '<div class="row ' + (me ? "me" : "ai") + '" data-i="' + m.id + '">' +
+        '<span class="time">' + fmtT(m.ts || now()) + "</span>" +
+        '<div class="bub">' + bubbleBody(m) + reacts +
+          (me ? '<div class="meta">' + stateLine(m) + "</div>" : "") + tl +
+        "</div>" +
+      "</div>"
+    );
+  }
+  if (S.busy) frag.push('<div class="row ai"><div class="bub typing"><i></i><i></i><i></i></div></div>');
+  list.innerHTML = frag.join("");
+  list.classList.toggle("showtimes", S.showTimes);
+  hydrateMedia(list);
+  if (!S.thread) list.scrollTop = list.scrollHeight;
+  paintThreadBar();
+  paintDraftBar();
+}
+
+async function hydrateMedia(root) {
+  for (const el of root.querySelectorAll("[data-mid]")) {
+    const id = el.dataset.mid;
+    const blob = await idb.get(id);
+    if (!blob) continue;
+    const url = URL.createObjectURL(blob);
+    if (el.tagName === "IMG") el.src = url; else el.src = url;
+  }
+}
+
+/* ---------- thread + draft bars ---------- */
+function paintThreadBar() {
+  const bar = $("threadBar");
+  if (!S.thread) { bar.hidden = true; return; }
+  bar.hidden = false;
+  $("threadName").textContent = threadLabel(S.thread);
+}
+function paintDraftBar() {
+  const d = S.meta.draft;
+  const bar = $("draftBar");
+  if (!d || !d.text) { bar.hidden = true; return; }
+  bar.hidden = false;
+  $("draftTxt").textContent = d.text.slice(0, 80);
+}
+
+/* ---------- attachments ---------- */
+function totalBytes() { return S.attached.reduce((a, f) => a + (f.size || 0), 0); }
+
+function addAttachment(file, kind) {
+  if (S.attached.length >= LIM.files) { toast("أقصى حاجة " + LIM.files + " صور أو ملفات في الرسالة"); return; }
+  if (file.size > LIM.fileMB * 1048576) { toast("الملف أكبر من " + LIM.fileMB + " ميجا"); return; }
+  if (totalBytes() + file.size > LIM.msgMB * 1048576) { toast("الرسالة أكبر من " + LIM.msgMB + " ميجا"); return; }
+  const isVideo = /^video\//.test(file.type);
+  if (isVideo && (S.attached.length > 0 || file.size > LIM.fileMB * 1048576)) { toast("الفيديو لوحده وفي رسالة واحدة، لحد " + LIM.fileMB + " ميجا"); return; }
+  S.attached.push({ file, kind: kind || (isVideo ? "video" : /^image\//.test(file.type) ? "image" : "file") });
+  paintPrev();
+}
+
+function paintPrev() {
+  const p = $("prev");
+  if (!S.attached.length) { p.hidden = true; p.innerHTML = ""; return; }
+  p.hidden = false;
+  p.innerHTML = S.attached.map((a, i) => {
+    const name = a.file.name || (a.kind === "image" ? "صورة" : a.kind === "audio" ? "فويس" : "ملف");
+    const inner = a.kind === "image" ? '<img src="' + (a.url || "") + '">' : '<div class="fl">' + (a.kind === "audio" ? "🎤" : a.kind === "video" ? "🎬" : "📎") + "<br>" + esc(name.slice(0, 22)) + "</div>";
+    return '<div class="pv">' + inner + '<button class="rm" data-rm="' + i + '" aria-label="إزالة">✕</button></div>';
+  }).join("");
+  for (const b of p.querySelectorAll("[data-rm]")) b.onclick = () => { S.attached.splice(+b.dataset.rm, 1); paintPrev(); };
+}
+
+async function downscale(file, max) {
+  const url = URL.createObjectURL(file);
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(url);
+  return { thumb: c.toDataURL("image/jpeg", 0.7), b64: c.toDataURL("image/jpeg", 0.85).split(",")[1] };
+}
+
+/* ---------- sending ---------- */
+async function send(text, opts) {
+  text = (text || "").trim();
+  const atts = S.attached.slice();
+  if (!text && !atts.length) return;
+  if (text.length > 20000) { toast("الرسالة طويلة جدًا"); return; }
+  S.attached = [];
+  paintPrev();
+  $("inp").value = "";
+  autoGrow();
+
+  const draft = S.meta.draft;
+  let outText = text;
+  if (draft && draft.text && draft.edited) {
+    outText = "[مسودة بعد تعديلي]\n" + draft.text + "\n\n" + text;
+    await saveMeta({ draft: null });
+  }
+
+  const group = [];
+  let mainId = nid();
+  let first = true;
+  for (const a of atts) {
+    const id = first ? mainId : nid();
+    first = false;
+    const rec = { id, role: "user", ts: now(), text: first ? "" : "", threadId: S.thread || null, media: null };
+    if (a.kind === "image") {
+      const d = await downscale(a.file, LIM.imgMax).catch(() => null);
+      if (d) { await idb.put(id, a.file); rec.media = { kind: "image", mime: a.file.type, size: a.file.size, thumb: d.thumb }; rec._b64 = d.b64; }
+      else rec.media = { kind: "file", name: a.file.name, size: a.file.size, mime: a.file.type };
+    } else {
+      await idb.put(id, a.file);
+      rec.media = { kind: a.kind, name: a.file.name || (a.kind === "audio" ? "voice-note.webm" : "file"), mime: a.file.type, size: a.file.size };
+    }
+    group.push(rec);
+  }
+  if (!group.length) {
+    group.push({ id: mainId, role: "user", ts: now(), text: outText, threadId: S.thread || null, media: null });
+  } else {
+    group[0].text = outText;
+  }
+  if (!group[0].id) group[0].id = mainId;
+
+  for (const rec of group) {
+    const b64 = rec._b64; delete rec._b64;
+    S.states[rec.id] = "sending"; saveStates();
+    S.msgs.push({ ...rec, state: "sending" });
+    render();
+    try {
+      await setDoc(doc(S.db, ...msgPath(), "messages", rec.id), rec);
+      S.states[rec.id] = "delivered"; saveStates(); render();
+    } catch (e) {
+      console.warn("send", e.message);
+      if (!navigator.onLine) { S.states[rec.id] = "sending"; } else { S.states[rec.id] = "failed"; }
+      saveStates(); render();
+    }
+    rec._b64 = b64;
+  }
+
+  const head = group[0];
+  S.pending.push({ msgId: head.id, text: head.text || "", threadId: head.threadId || null, imgId: head.media && head.media.kind === "image" ? head.id : null, audioId: head.media && head.media.kind === "audio" ? head.id : null, draftHint: outText });
+  savePending();
+  if (navigator.onLine) drainPending();
+}
+
+async function drainPending() {
+  if (S.busy) return;
+  const job = S.pending[0];
+  if (!job) return;
+  if (!navigator.onLine) { toast("مفيش نت — الرسالة محفوظة وهتتبعت لوحدها"); return; }
+  S.busy = true; render();
+  try {
+    await aiReply(job);
+    S.pending.shift(); savePending();
+  } catch (e) {
+    console.warn("ai", e.message);
+    S.states[job.msgId] = "failed"; saveStates();
+    S.pending.shift(); savePending();
+    toast("الرد ماجاش: " + (e.message || "خطأ"));
+  } finally {
+    S.busy = false; render();
+    if (S.pending.length) setTimeout(drainPending, 400);
+  }
+}
+
+function retryMsg(id) {
+  const m = S.msgs.find((x) => x.id === id);
+  if (!m) return;
+  S.states[id] = "sending"; saveStates(); render();
+  if (!S.pending.some((p) => p.msgId === id)) {
+    S.pending.push({ msgId: id, text: m.text || "", threadId: m.threadId || null, imgId: m.media && m.media.kind === "image" ? id : null, audioId: m.media && m.media.kind === "audio" ? id : null });
+    savePending();
+  }
+  drainPending();
+}
+/* ---------- the assistant ---------- */
+async function blobToB64(blob) {
+  return await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
+}
+
+async function aiReply(job) {
+  if (!S.key) await loadKey();
+  if (!S.key) throw new Error("مفتاح المساعد مش متاح");
+  const idx = S.msgs.findIndex((m) => m.id === job.msgId);
+  const upto = idx >= 0 ? S.msgs.slice(0, idx + 1) : S.msgs.slice();
+  const hist = upto.filter((m) => (m.text && m.text.trim()) || (m.media && m.media.kind === "image")).slice(-24);
+  const contents = [];
+  for (const m of hist) {
+    const parts = [];
+    if (m.media && m.media.kind === "image" && m.id === job.imgId) {
+      const blob = await idb.get(m.id);
+      if (blob) {
+        const d = await downscale(new File([blob], "i.jpg", { type: blob.type || "image/jpeg" }), 1024).catch(() => null);
+        if (d) parts.push({ inline_data: { mime_type: "image/jpeg", data: d.b64 } });
+      }
+    }
+    if (m.text && m.text.trim()) parts.push({ text: m.text });
+    if (parts.length) contents.push({ role: m.role === "user" ? "user" : "model", parts });
+  }
+  if (job.audioId) {
+    const blob = await idb.get(job.audioId);
+    if (blob) {
+      const b64 = await blobToB64(blob);
+      const last = contents[contents.length - 1];
+      if (last && last.role === "user") last.parts.push({ inline_data: { mime_type: blob.type || "audio/webm", data: b64 } });
+      else contents.push({ role: "user", parts: [{ text: "فويس نوت" }, { inline_data: { mime_type: blob.type || "audio/webm", data: b64 } }] });
+    }
+  }
+  if (!contents.length) contents.push({ role: "user", parts: [{ text: "سلام" }] });
+
+  const lastText = job.text || "";
+  const tools = [];
+  if (/https?:\/\/|www\./i.test(lastText)) tools.push({ url_context: {} });
+
+  const aiId = nid();
+  const rec = { id: aiId, role: "ai", ts: now(), text: "", threadId: job.threadId || null };
+  S.msgs.push(rec);
+  S.states[job.msgId] = "read"; saveStates(); render();
+  let created = false, acc = "", lastWrite = 0;
+
+  const flush = async (force) => {
+    if (!force && now() - lastWrite < 600) return;
+    lastWrite = now();
+    try {
+      if (!created) { await setDoc(doc(S.db, ...msgPath(), "messages", aiId), { ...rec, text: acc }); created = true; }
+      else await updateDoc(doc(S.db, ...msgPath(), "messages", aiId), { text: acc });
+    } catch (e) { console.warn("ai write", e.message); }
+  };
+
+  let ok = false, err = "";
+  for (const model of MODELS) {
+    try {
+      const r = await fetch(BASE + model + ":streamGenerateContent?alt=sse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": S.key },
+        body: JSON.stringify(Object.assign({
+          systemInstruction: { parts: [{ text: SYSTEM }] },
+          contents
+        }, tools.length ? { tools } : {}))
+      });
+      if (!r.ok || !r.body) { err = "HTTP " + r.status; continue; }
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() || "";
+        for (const l of lines) {
+          if (!l.startsWith("data:")) continue;
+          try {
+            const j = JSON.parse(l.slice(5));
+            const t = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts || []).map((p) => p.text || "").join("");
+            if (t) { acc += t; rec.text = acc; render(); flush(false); }
+          } catch (e) {}
+        }
+      }
+      if (acc.trim()) { ok = true; break; }
+      err = "رد فاضي";
+    } catch (e) { err = e.message || String(e); }
+  }
+  if (!ok) {
+    S.msgs = S.msgs.filter((m) => m.id !== aiId);
+    render();
+    throw new Error(err || "مش قادر أوصل للمساعد");
+  }
+  rec.text = acc;
+  await flush(true);
+  const th = job.threadId;
+  if (th) {
+    const t = { ...(threadMeta(th) || { anchorId: th, count: 0, createdTs: now() }) };
+    t.count = (t.count || 0) + 1;
+    t.lastTs = now();
+    await saveMeta({ threads: { ...(S.meta.threads || {}), [th]: t } });
+    maybeNameThreads();
+  }
+  notifyIfHidden(acc);
+}
+
+/* ---------- thread naming (1-3 words + icon) ---------- */
+const ICONS = ["💡", "📚", "🧠", "🛠️", "✈️", "🎯", "💬", "🎨", "📈", "🏠"];
+let naming = false;
+async function maybeNameThreads() {
+  if (naming || !S.key) return;
+  const pendingThreads = Object.keys(S.meta.threads || {}).filter((id) => {
+    const t = S.meta.threads[id];
+    return !t.title && S.msgs.filter((m) => m.threadId === id && m.role === "ai").length >= 3;
+  });
+  if (!pendingThreads.length) return;
+  naming = true;
+  try {
+    for (const id of pendingThreads.slice(0, 2)) {
+      const ms = S.msgs.filter((m) => m.id === id || m.threadId === id).slice(-8);
+      const txt = ms.map((m) => (m.role === "user" ? "المستخدم: " : "Ayoub Ai: ") + (m.text || "")).join("\n").slice(-4000);
+      const body = {
+        systemInstruction: { parts: [{ text: "سمّي الثريد بكلمة أو تلاتة بالعربي (بدون علامات ترقيم) واختار أيقونة من القائمة. رجّع JSON فقط." }] },
+        contents: [{ role: "user", parts: [{ text: "الثريد:\n" + txt + "\n\nالأيقونات المتاحة: " + ICONS.join(" ") }] }],
+        generationConfig: {
+          responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 80,
+          responseSchema: { type: "object", properties: { title: { type: "string" }, icon: { type: "string" } }, required: ["title"] }
+        }
+      };
+      let got = null;
+      for (const model of ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]) {
+        try {
+          const r = await fetch(BASE + model + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": S.key }, body: JSON.stringify(body) });
+          if (!r.ok) continue;
+          const j = await r.json();
+          const t = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+          got = JSON.parse(t);
+          break;
+        } catch (e) {}
+      }
+      if (got && got.title) {
+        const t = { ...(threadMeta(id) || {}), title: String(got.title).trim().slice(0, 40), icon: ICONS.includes(got.icon) ? got.icon : "💬" };
+        await saveMeta({ threads: { ...(S.meta.threads || {}), [id]: t } });
+        render();
+      }
+    }
+  } finally { naming = false; }
+}
+
+/* ---------- topics ---------- */
+function openTopics() {
+  const threads = Object.keys(S.meta.threads || {}).map((id) => ({ id, ...S.meta.threads[id] }))
+    .filter((t) => t.title)
+    .sort((a, b) => (b.lastTs || b.createdTs || 0) - (a.lastTs || a.createdTs || 0));
+  const body = threads.length
+    ? '<input class="search" id="tq" placeholder="ابحث في أسماء المواضيع">' +
+      '<div class="tlist" id="tlist">' + threads.map((t) =>
+        '<button class="trow" data-t="' + t.id + '"><span class="tico">' + esc(t.icon || "💬") + '</span><span class="tt"><span class="tn">' + esc(t.title) + '</span><span class="td">' + (t.count || 0) + " رسالة</span></span></button>").join("") + "</div>"
+    : '<div class="empty">لسه مفيش مواضيع بأسماء. أي ثريد بيفتح من رسالة، وبعد كام رد بسميه وأحط له أيقونة.</div>';
+  sheet("المواضيع", body);
+  const q = $("tq");
+  if (q) q.oninput = () => {
+    const v = q.value.trim();
+    for (const row of $("tlist").children) row.style.display = !v || row.textContent.includes(v) ? "" : "none";
+  };
+  for (const b of document.querySelectorAll("[data-t]")) b.onclick = () => { closeSheet(); openThread(b.dataset.t); };
+}
+
+function openThread(id) { S.thread = id; render(); $("inp").focus(); }
+function closeThread() { S.thread = null; render(); }
+
+/* ---------- drafts ---------- */
+async function useAsDraft(id) {
+  const m = S.msgs.find((x) => x.id === id);
+  if (!m) return;
+  const d = draftOf(m) || m.text;
+  await saveMeta({ draft: { text: d, fromId: id, edited: false } });
+  paintDraftBar();
+  toast("بقت مسودة. عدّلها وابعت، والتعديلات هتوصل مع رسالتك.");
+}
+function copyDraft() {
+  const d = S.meta.draft;
+  if (d && d.text) { navigator.clipboard.writeText(d.text).then(() => toast("اتنسخت")).catch(() => toast("مش قادر أنسخ")); }
+}
+async function editDraft() {
+  const d = S.meta.draft;
+  if (!d) return;
+  $("inp").value = d.text;
+  autoGrow();
+  await saveMeta({ draft: { ...d, edited: true } });
+  paintDraftBar();
+  $("inp").focus();
+}
+/* ---------- sheets ---------- */
+function sheet(title, body) {
+  const ov = $("ov");
+  $("sheet").innerHTML = '<h3><span>' + esc(title) + '</span><button class="x" data-close aria-label="إغلاق">✕</button></h3>' + body;
+  ov.classList.add("on");
+  for (const b of $("sheet").querySelectorAll("[data-close]")) b.onclick = closeSheet;
+}
+function closeSheet() { $("ov").classList.remove("on"); }
+$("ov").addEventListener("click", (e) => { if (e.target.id === "ov") closeSheet(); });
+
+function sw(on) { return '<span class="switch' + (on ? " on" : "") + '"><i></i></span>'; }
+
+/* ---------- settings ---------- */
+function openSettings() {
+  const st = settings();
+  const rows = [
+    ["contact", "📞", "طرق التواصل", st.phone || st.email || "رقمك وإيميلك"],
+    ["account", "👤", "حسابك", st.name || (S.user && S.user.displayName) || "من غير اسم"],
+    ["privacy", "🔒", "الخصوصية", ""],
+    ["connectors", "🔗", "الموصلات", isWrapper ? "جهات الاتصال والتقويم والموقع" : "في التطبيق بس"],
+    ["vault", "🗄️", "الخزنة", isWrapper ? "" : "من تيليجرام"],
+    ["notify", "🔔", "الإشعارات", Notification && Notification.permission === "granted" ? "شغالة" : "مقفولة"],
+    ["theme", "🎨", "المظهر", { system: "System", light: "Light", dark: "Dark" }[st.theme || "system"]],
+    ["files", "📁", "الملفات", ""],
+    ["signout", "🚪", "تسجيل الخروج", ""]
+  ];
+  const body = rows.map(([k, ic, name, sub]) =>
+    '<button class="srow' + (k === "signout" ? " danger" : "") + '" data-s="' + k + '"><span class="ic">' + ic + '</span><span><span>' + name + "</span>" + (sub ? '<span class="sub">' + esc(sub) + "</span>" : "") + '</span><span class="chev">›</span></button>'
+  ).join("");
+  sheet("الإعدادات", body);
+  for (const b of $("sheet").querySelectorAll("[data-s]")) b.onclick = () => settingsGo(b.dataset.s);
+}
+
+function settingsGo(k) {
+  if (k === "account") return sheetAccount();
+  if (k === "contact") return sheetContact();
+  if (k === "privacy") return sheetPrivacy();
+  if (k === "connectors") return sheetConnectors();
+  if (k === "vault") return sheetVault();
+  if (k === "notify") return sheetNotify();
+  if (k === "theme") return sheetTheme();
+  if (k === "files") return sheetFiles();
+  if (k === "signout") return sheetSignOut();
+}
+
+function sheetAccount() {
+  const st = settings();
+  const body =
+    '<label class="field"><span>الاسم</span><input id="acName" value="' + esc(st.name || (S.user && S.user.displayName) || "") + '" placeholder="اسمك"></label>' +
+    '<label class="field"><span>الرقم</span><input id="acPhone" inputmode="tel" value="' + esc(st.phone || "") + '" placeholder="+20..."></label>' +
+    '<label class="field"><span>الإيميل</span><input id="acEmail" type="email" value="' + esc(st.email || (S.user && S.user.email) || "") + '" placeholder="you@mail.com"></label>' +
+    '<div class="srow"><span class="ic">🔐</span><span>Secure sign-in<span class="sub">' + (S.user && !S.user.isAnonymous ? "داخل بحساب جوجل" : isWrapper ? "من غير حساب في نسخة الأندرويد" : "من غير حساب") + '</span></span></div>' +
+    '<button class="srow" id="acSave"><span class="ic">✅</span><span>حفظ</span></button>';
+  sheet("حسابك", body);
+  $("acSave").onclick = async () => {
+    const name = $("acName").value.trim();
+    await saveMeta({ settings: { ...settings(), name, phone: $("acPhone").value.trim(), email: $("acEmail").value.trim() } });
+    if (S.user && name && !isWrapper) { try { await updateProfile(S.user, { displayName: name }); } catch (e) {} }
+    paintHeader(); closeSheet(); toast("اتحفظ");
+  };
+}
+
+function sheetContact() {
+  const st = settings();
+  const body =
+    '<div class="srow"><span class="ic">📱</span><span>الرقم<span class="sub">' + esc(st.phone || "مش متسجل") + "</span></span></div>" +
+    '<div class="srow"><span class="ic">✉️</span><span>الإيميل<span class="sub">' + esc(st.email || (S.user && S.user.email) || "مش متسجل") + "</span></span></div>" +
+    '<div class="empty">طرق التواصل بتتعدل من حسابك.</div>';
+  sheet("طرق التواصل", body);
+}
+
+function sheetTheme() {
+  const t = settings().theme || "system";
+  const body = '<div class="seg" id="thSeg">' +
+    ["system", "light", "dark"].map((k) => '<button data-th="' + k + '" class="' + (t === k ? "on" : "") + '">' + { system: "System", light: "Light", dark: "Dark" }[k] + "</button>").join("") +
+    '</div><div class="empty">الاختيار على الموبايل ده بس.</div>';
+  sheet("المظهر", body);
+  for (const b of $("thSeg").children) b.onclick = async () => {
+    await saveMeta({ settings: { ...settings(), theme: b.dataset.th } });
+    applyTheme();
+    for (const x of $("thSeg").children) x.classList.toggle("on", x === b);
+  };
+}
+
+function sheetPrivacy() {
+  const st = settings();
+  const body =
+    '<button class="srow" id="pvTrain"><span class="ic">🧪</span><span>مفتاح تدريب الموديل<span class="sub">لو مقفول، محادثاتك مش بتستخدم في التدريب</span></span>' + sw(st.training !== false) + "</button>" +
+    '<button class="srow" id="pvFind"><span class="ic">🔎</span><span>مين يقدر يلاقيك برقمك<span class="sub">' + (st.findable === false ? "مقفول" : "أي حد عنده رقمك") + "</span></span>" + sw(st.findable !== false) + "</button>" +
+    '<button class="srow danger" id="pvExt"><span class="ic">🧹</span><span>حذف البيانات الخارجية<span class="sub">بيانات الموصلات المحفوظة على الجهاز</span></span></button>' +
+    '<button class="srow danger" id="pvSite"><span class="ic">🧽</span><span>حذف بيانات الموقع<span class="sub">الكاش والمسودات والإعدادات على الجهاز ده</span></span></button>' +
+    '<button class="srow danger" id="pvAcc"><span class="ic">🗑️</span><span>حذف الحساب<span class="sub">بيمسح الشات والثريدات نهائيًا</span></span></button>';
+  sheet("الخصوصية", body);
+  $("pvTrain").onclick = async () => { const v = !(settings().training !== false); await saveMeta({ settings: { ...settings(), training: v } }); sheetPrivacy(); };
+  $("pvFind").onclick = async () => { const v = settings().findable === false; await saveMeta({ settings: { ...settings(), findable: v } }); sheetPrivacy(); };
+  $("pvExt").onclick = async () => { await clearLocal(); toast("اتمسحت البيانات الخارجية"); };
+  $("pvSite").onclick = async () => { await clearLocal(); toast("اتمسحت بيانات الموقع"); };
+  $("pvAcc").onclick = () => {
+    sheet("حذف الحساب", '<div class="empty">ده بيمسح كل رسايلك وثريداتك من الحساب نهائيًا.</div><button class="srow danger" id="delYes"><span class="ic">🗑️</span><span>امسح كل حاجة</span></button>');
+    $("delYes").onclick = async () => {
+      try {
+        const docs = await getDocs(msgsCol());
+        const b = writeBatch(S.db);
+        docs.forEach((d) => b.delete(d.ref));
+        b.delete(doc(S.db, ...msgPath()));
+        await b.commit();
+        S.msgs = []; S.meta = { threads: {}, settings: {}, draft: null };
+        localStorage.clear();
+        render(); closeSheet(); toast("اتمسح");
+      } catch (e) { toast("مش قادر: " + e.message); }
+    };
+  };
+}
+
+async function clearLocal() {
+  try { localStorage.removeItem("ay_states"); localStorage.removeItem("ay_pending"); } catch (e) {}
+  try { const db = await idb.db(); const tx = db.transaction("media", "readwrite"); tx.objectStore("media").clear(); } catch (e) {}
+  try { if ("caches" in window) { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } } catch (e) {}
+}
+
+function sheetConnectors() {
+  if (!isWrapper) {
+    sheet("الموصلات", '<div class="empty">جهات الاتصال والتقويم والموقع محتاجين صلاحيات أندرويد، فشغالين في تطبيق الأندرويد بس مش في المتصفح.<br><br>لو عايزهم هنا، ثبّت نسخة الـAPK.</div>');
+    return;
+  }
+  const body =
+    '<button class="srow" id="cnC"><span class="ic">📇</span><span>جهات الاتصال<span class="sub">عشان أقدر أبعت لحد باسمه</span></span><span class="chev">›</span></button>' +
+    '<button class="srow" id="cnCal"><span class="ic">📅</span><span>التقويم<span class="sub">كل التقاويم اللي على الموبايل</span></span><span class="chev">›</span></button>' +
+    '<button class="srow" id="cnLoc"><span class="ic">📍</span><span>الموقع<span class="sub">مكانك الحالي</span></span><span class="chev">›</span></button>' +
+    '<div class="empty">الموصل بيسأل إذن أندرويد أول مرة. الفصل من نفس المكان.</div>';
+  sheet("الموصلات", body);
+  $("cnC").onclick = () => nativeTry("contacts");
+  $("cnCal").onclick = () => nativeTry("calendar");
+  $("cnLoc").onclick = () => nativeTry("location");
+}
+
+function sheetVault() {
+  const body = isWrapper
+    ? '<div class="empty">الخزنة بتتفتح من بوت تيليجرام (اربط / حساباتي / امسح). التطبيق مش بيقرا كلمات السر المحفوظة.</div>'
+    : '<div class="empty">الخزنة بتتفتح من بوت تيليجرام: اكتب «اربط github.com» وتجيلك لينك تحفظ منه الدخول، و«حساباتي» تشوف المحفوظ.<br><br>المتصفح مش بيوصل للخزنة.</div>';
+  sheet("الخزنة", body);
+}
+
+function sheetFiles() {
+  const items = S.msgs.filter((m) => m.media).slice().reverse();
+  const body = items.length
+    ? '<input class="search" id="fq" placeholder="ابحث في الملفات"><div class="tlist" id="flist">' + items.map((m) =>
+        '<button class="trow" data-f="' + m.id + '"><span class="tico">' + (m.media.kind === "image" ? "🖼️" : m.media.kind === "audio" ? "🎤" : m.media.kind === "video" ? "🎬" : "📎") + '</span><span class="tt"><span class="tn">' + esc(m.media.name || (m.media.kind === "image" ? "صورة" : "ملف")) + '</span><span class="td">' + fmtD(m.ts) + " · " + bytes(m.media.size || 0) + "</span></span></button>").join("") + "</div>"
+    : '<div class="empty">مفيش ملفات لسه.</div>';
+  sheet("الملفات", body);
+  const q = $("fq");
+  if (q) q.oninput = () => { const v = q.value.trim(); for (const r of $("flist").children) r.style.display = !v || r.textContent.includes(v) ? "" : "none"; };
+  for (const b of document.querySelectorAll("[data-f]")) b.onclick = async () => {
+    const blob = await idb.get(b.dataset.f);
+    if (!blob) return toast("الملف على الجهاز اللي اتبعت منه بس");
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = (S.msgs.find((m) => m.id === b.dataset.f)?.media?.name) || "file";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  };
+}
+
+function sheetSignOut() {
+  const body = '<div class="empty">تسجيل الخروج بيقفل الشات على الجهاز ده. حسابك وشاتنا بيفضلوا زي ما هما، وترجع تدخل تاني.</div>' +
+    '<button class="srow danger" id="soYes"><span class="ic">🚪</span><span>تسجيل الخروج</span></button>';
+  sheet("تسجيل الخروج", body);
+  $("soYes").onclick = async () => {
+    try { await signOut(S.auth); } catch (e) {}
+    closeSheet();
+    $("gate").hidden = false;
+    toast("خرجت. تقدر تدخل تاني");
+  };
+}
+
+/* ---------- message actions ---------- */
+const QUICK = ["❤️", "😂", "👍", "😮", "😢", "🔥", "🙏"];
+
+function actionSheet(id) {
+  const m = S.msgs.find((x) => x.id === id);
+  if (!m) return;
+  const mine = m.reactions || {};
+  const body =
+    '<div class="reactrow">' + QUICK.map((e) => '<button data-r="' + e + '">' + (mine[e] ? "✅" : e) + "</button>").join("") + "</div>" +
+    '<div class="acts">' +
+    '<button data-a="emoji">🙂 أي إيموجي</button>' +
+    '<button data-a="copy">📋 Copy</button>' +
+    '<button data-a="share">↗️ Share</button>' +
+    '<button data-a="reply">💬 Reply</button>' +
+    (m.role === "ai" ? '<button data-a="draft">📝 استخدمها كمسودة</button>' : "") +
+    (m.role === "user" ? '<button data-a="retry2">🔁 ابعت تاني</button>' : "") +
+    "</div>";
+  sheet("الرسالة", body);
+  const sh = $("sheet");
+  for (const b of sh.querySelectorAll("[data-r]")) b.onclick = () => { toggleReaction(id, b.dataset.r); closeSheet(); };
+  for (const b of sh.querySelectorAll("[data-a]")) b.onclick = () => {
+    const a = b.dataset.a;
+    closeSheet();
+    if (a === "emoji") pickEmoji(id);
+    if (a === "copy") navigator.clipboard.writeText(m.text || "").then(() => toast("اتنسخت")).catch(() => toast("مش قادر أنسخ"));
+    if (a === "share") shareMsg(m);
+    if (a === "reply") startThread(id);
+    if (a === "draft") useAsDraft(id);
+    if (a === "retry2") retryMsg(id);
+  };
+}
+
+function pickEmoji(id) {
+  const list = ["😀", "😁", "🥰", "😎", "🤔", "😴", "😭", "😡", "🤯", "🥳", "👏", "💪", "🙌", "✨", "💯", "🎉", "☕", "🌙", "⭐", "🍀"];
+  sheet("أي إيموجي", '<div class="reactrow" style="flex-wrap:wrap">' + list.map((e) => '<button data-e="' + e + '">' + e + "</button>").join("") + "</div>");
+  for (const b of $("sheet").querySelectorAll("[data-e]")) b.onclick = () => { toggleReaction(id, b.dataset.e); closeSheet(); };
+}
+
+async function toggleReaction(id, emoji) {
+  const m = S.msgs.find((x) => x.id === id);
+  if (!m) return;
+  const reactions = { ...(m.reactions || {}) };
+  if (reactions[emoji]) delete reactions[emoji]; else reactions[emoji] = "me";
+  m.reactions = reactions;
+  render();
+  try { await updateDoc(doc(S.db, ...msgPath(), "messages", id), { reactions }); } catch (e) { console.warn("react", e.message); }
+}
+
+async function shareMsg(m) {
+  const text = m.text || "";
+  try {
+    if (navigator.share) await navigator.share({ text });
+    else { await navigator.clipboard.writeText(text); toast("اتنسخ بدل المشاركة"); }
+  } catch (e) {}
+}
+
+function startThread(id) {
+  const anchor = S.msgs.find((x) => x.id === id);
+  if (!anchor) return;
+  const tid = anchor.threadId || anchor.id;
+  if (!threadMeta(tid)) saveMeta({ threads: { ...(S.meta.threads || {}), [tid]: { anchorId: tid, count: 0, createdTs: now(), lastTs: now() } } });
+  openThread(tid);
+  toast("انت في ثريد الرسالة. اقفل الـ✕ ترجع للشات.");
+}
+/* ---------- notifications ---------- */
+function notifAllowed() { return typeof Notification !== "undefined" && Notification.permission === "granted"; }
+
+function paintNotifBanner() {
+  const b = $("bannerNotif");
+  let hide = false;
+  try { hide = (+localStorage.getItem("ay_notif_x") || 0) + 7 * 864e5 > now(); } catch (e) {}
+  b.hidden = notifAllowed() || hide;
+}
+
+async function notifyIfHidden(text) {
+  if (!document.hidden || !settings().notify || !notifAllowed()) return;
+  const body = (text || "").slice(0, 180);
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (reg) await reg.showNotification("AYOUB Ai", { body, tag: "reply", icon: "icon-192.png", badge: "icon-192.png" });
+    else new Notification("AYOUB Ai", { body, icon: "icon-192.png" });
+  } catch (e) { console.warn("notif", e.message); }
+  if (window.Native && window.Native.notify) { try { window.Native.notify("AYOUB Ai", body, "reply"); } catch (e) {} }
+}
+
+function sheetNotify() {
+  const st = settings();
+  const perm = typeof Notification !== "undefined" ? Notification.permission : "unsupported";
+  const body =
+    '<button class="srow" id="ntSw"><span class="ic">🔔</span><span>الإشعارات<span class="sub">' + (perm === "granted" ? "مسموح" : perm === "denied" ? "مقفول من إعدادات الموبايل" : "مش مسموح لسه") + "</span></span>" + sw(st.notify !== false && perm === "granted") + "</button>" +
+    '<div class="empty">بيوصل: رد مني في الشات، وطلب محتاج موافقتك. الرد مبينبّهش لو التطبيق مفتوح قدامك.' +
+    (isWrapper ? "<br><br>في تطبيق الأندرويد تقدر ترد على الرسالة من الإشعار نفسه." : "<br><br>في المتصفح مفيش رد من الإشعار: تدوس عليه يفتح الشات.") +
+    (perm === "denied" ? '<br><br><button class="srow" id="ntOpen"><span class="ic">⚙️</span><span>Open Settings</span></button>' : "") +
+    "</div>";
+  sheet("الإشعارات", body);
+  $("ntSw").onclick = async () => {
+    if (perm === "granted") { await saveMeta({ settings: { ...settings(), notify: !(settings().notify !== false) } }); sheetNotify(); return; }
+    const r = await Notification.requestPermission().catch(() => "denied");
+    if (r === "granted") await saveMeta({ settings: { ...settings(), notify: true } });
+    paintNotifBanner();
+    sheetNotify();
+  };
+  if ($("ntOpen")) $("ntOpen").onclick = () => { if (window.Native && window.Native.settings) window.Native.settings(); else toast("من إعدادات الموبايل: التطبيقات ← AYOUB Ai ← الإشعارات"); };
+}
+
+/* ---------- native bridge (APK only) ---------- */
+const NAT = () => (window.Native && window.Native.available ? window.Native : null);
+
+async function nativeTry(kind) {
+  const n = NAT();
+  if (!n) { toast("دي في نسخة الأندرويد بس"); return; }
+  try {
+    if (kind === "contacts") {
+      const raw = n.contacts();
+      const list = JSON.parse(raw || "[]");
+      if (list.error) return nativeErr(list.error);
+      sheet("جهات الاتصال", '<div class="empty">' + list.length + " جهة اتصال متاحة.</div>" +
+        '<button class="srow" id="cnSend"><span class="ic">📤</span><span>ابعت للمساعد إن الموصل شغال</span></button>');
+      $("cnSend").onclick = () => { closeSheet(); send("الموصل شغال: " + list.length + " جهة اتصال على الموبايل. لو قلتلك «ابعت لفلان» هستخدمهم."); };
+    }
+    if (kind === "calendar") {
+      const raw = n.calendar(14);
+      const list = JSON.parse(raw || "[]");
+      if (list.error) return nativeErr(list.error);
+      const body = list.length
+        ? '<div class="tlist">' + list.slice(0, 40).map((e) => '<div class="trow"><span class="tico">📅</span><span class="tt"><span class="tn">' + esc(e.title || "حدث") + '</span><span class="td">' + esc(e.when || "") + "</span></span></div>").join("") + "</div>"
+        : '<div class="empty">مفيش أحداث في الـ14 يوم الجايين.</div>';
+      sheet("التقويم", body + '<button class="srow" id="calSend"><span class="ic">📤</span><span>ابعت الأحداث للمساعد</span></button>');
+      $("calSend").onclick = () => {
+        closeSheet();
+        send("دي أحداث التقويم عندي: " + list.slice(0, 30).map((e) => (e.when || "") + " — " + (e.title || "")).join(" / "));
+      };
+    }
+    if (kind === "location") {
+      window.onNativeLocation = (json) => {
+        let o = {};
+        try { o = JSON.parse(json || "{}"); } catch (e) {}
+        if (o.error) return nativeErr(o.error);
+        sheet("الموقع", '<div class="empty">مكانك الحالي: ' + (o.address || (o.lat + ", " + o.lon)) + "</div>" +
+          '<button class="srow" id="locSend"><span class="ic">📤</span><span>ابعت مكاني للمساعد</span></button>');
+        $("locSend").onclick = () => { closeSheet(); send("مكاني دلوقتي: " + (o.address || o.lat + ", " + o.lon)); };
+      };
+      n.location();
+    }
+  } catch (e) { nativeErr(e.message || String(e)); }
+}
+
+function nativeErr(msg) {
+  sheet("مش شغال", '<div class="empty">' + esc(msg) + '</div><div class="empty">لو ده إذن، دوّر على «الموصلات» تاني وبوافق على الإذن.</div>');
+}
+
+/* ---------- gestures ---------- */
+let g = null, pressTimer = 0, lastTap = { t: 0, id: null };
+
+function bindGestures() {
+  const list = $("list");
+  list.addEventListener("pointerdown", (e) => {
+    const row = e.target.closest(".row");
+    g = { x: e.clientX, y: e.clientY, row, moved: false, fired: false };
+    if (row) {
+      pressTimer = setTimeout(() => { if (g && !g.moved) { g.fired = true; actionSheet(row.dataset.i); } }, 500);
+    }
+  });
+  list.addEventListener("pointermove", (e) => {
+    if (!g) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) { g.moved = true; clearTimeout(pressTimer); }
+  });
+  list.addEventListener("pointerup", (e) => {
+    clearTimeout(pressTimer);
+    if (!g) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    const row = g.row;
+    if (!g.fired && row && Math.abs(dy) < 40) {
+      if (dx > 60) { startThread(row.dataset.i); }
+      else if (Math.abs(dx) < 8) {
+        const id = row.dataset.i;
+        if (lastTap.id === id && now() - lastTap.t < 320) { toggleReaction(id, "❤️"); lastTap = { t: 0, id: null }; }
+        else lastTap = { t: now(), id };
+      }
+    }
+    if (!row && Math.abs(dx) > 60 && Math.abs(dy) < 50) { S.showTimes = !S.showTimes; render(); }
+    g = null;
+  });
+  list.addEventListener("pointercancel", () => { clearTimeout(pressTimer); g = null; });
+
+  // edge swipe from the left opens Topics
+  let edge = null;
+  document.addEventListener("pointerdown", (e) => { if (e.clientX < 22) edge = e.clientX; });
+  document.addEventListener("pointerup", (e) => { if (edge !== null && e.clientX - edge > 70) openTopics(); edge = null; });
+
+  // actions inside bubbles
+  $("list").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-act]");
+    if (!t) return;
+    const a = t.dataset.act, i = t.dataset.i;
+    if (a === "retry") retryMsg(i);
+    if (a === "openthread") openThread(i);
+    if (a === "copydraft") { const m = S.msgs.find((x) => x.id === i); if (m) navigator.clipboard.writeText(draftOf(m) || m.text || "").then(() => toast("اتنسخت")); }
+    if (a === "editdraft") useAsDraft(i).then(editDraft);
+  });
+}
+
+/* ---------- composer ---------- */
+function autoGrow() {
+  const t = $("inp");
+  t.style.height = "auto";
+  t.style.height = Math.min(120, t.scrollHeight) + "px";
+}
+
+function openPlus() {
+  const body = '<div class="acts">' +
+    '<button data-p="cam">📷 كاميرا</button>' +
+    '<button data-p="pho">🖼️ صور</button>' +
+    '<button data-p="fil">📎 ملفات</button>' +
+    '<button data-p="voice">🎤 تسجيل صوتي</button>' +
+    "</div>" +
+    '<div class="empty">لحد ' + LIM.files + ' عناصر في الرسالة · الملف لحد ' + LIM.fileMB + ' ميجا · الرسالة لحد ' + LIM.msgMB + ' ميجا · الفويس لحد 5 دقايق.</div>';
+  sheet("إرفاق", body);
+  for (const b of $("sheet").querySelectorAll("[data-p]")) b.onclick = () => {
+    const k = b.dataset.p;
+    closeSheet();
+    if (k === "cam") $("camIn").click();
+    if (k === "pho") $("phoIn").click();
+    if (k === "fil") $("filIn").click();
+    if (k === "voice") recordVoice();
+  };
+}
+
+let rec = null, recChunks = [], recTimer = 0, recStart = 0;
+async function recordVoice() {
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast("التسجيل مش متاح هنا"); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recChunks = [];
+    rec = new MediaRecorder(stream);
+    rec.ondataavailable = (e) => { if (e.data.size) recChunks.push(e.data); };
+    rec.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      const blob = new Blob(recChunks, { type: rec.mimeType || "audio/webm" });
+      const f = new File([blob], "voice-" + fmtT(now()) + ".webm", { type: blob.type });
+      addAttachment(f, "audio");
+      toast("الفويس جاهز — دوس إرسال");
+    };
+    recStart = now();
+    rec.start();
+    sheet("تسجيل صوتي", '<div class="empty" id="recT">بيتسجل… 0:00</div><button class="srow danger" id="recStop"><span class="ic">⏹️</span><span>وقّف وارفق</span></button><button class="srow" id="recCancel"><span class="ic">✕</span><span>إلغاء</span></button>');
+    recTimer = setInterval(() => {
+      const s = Math.floor((now() - recStart) / 1000);
+      const el = $("recT");
+      if (el) el.textContent = "بيتسجل… " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      if (s >= LIM.voiceSec) { toast("وصلت 5 دقايق"); stopRec(true); }
+    }, 500);
+    $("recStop").onclick = () => stopRec(true);
+    $("recCancel").onclick = () => stopRec(false);
+  } catch (e) { toast("مش قادر أسجل: " + (e.message || "")); }
+}
+function stopRec(keep) {
+  clearInterval(recTimer);
+  try { if (rec && rec.state !== "inactive") { if (!keep) rec.onstop = null; rec.stop(); } } catch (e) {}
+  closeSheet();
+}
+
+/* ---------- share target ---------- */
+async function intakeShare(data) {
+  if (!data) return;
+  if (data.text) { $("inp").value = (data.text + " " + (data.title || "")).trim(); autoGrow(); }
+  const files = data.files || [];
+  for (const f of files.slice(0, LIM.files)) addAttachment(f, /^image\//.test(f.type) ? "image" : /^video\//.test(f.type) ? "video" : "file");
+  if (files.length) toast("اتضاف " + Math.min(files.length, LIM.files) + " عنصر — دوس إرسال");
+}
+
+/* ---------- boot ---------- */
+function boot() {
+  paintHeader();
+  paintNotifBanner();
+  bindGestures();
+  applyTheme();
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+
+  $("av").onclick = openSettings;
+  $("topicsBtn").onclick = openTopics;
+  $("send").onclick = () => send($("inp").value);
+  $("plus").onclick = openPlus;
+  $("threadX").onclick = closeThread;
+  $("draftCopy").onclick = copyDraft;
+  $("draftEdit").onclick = editDraft;
+  $("draftX").onclick = async () => { await saveMeta({ draft: null }); paintDraftBar(); };
+  $("notifOn").onclick = async () => {
+    const r = await Notification.requestPermission().catch(() => "denied");
+    if (r === "granted") { await saveMeta({ settings: { ...settings(), notify: true } }); }
+    paintNotifBanner();
+    if (r !== "granted") toast("من إعدادات الموبايل: التطبيقات ← AYOUB Ai ← الإشعارات");
+  };
+  $("notifX").onclick = () => { try { localStorage.setItem("ay_notif_x", String(now())); } catch (e) {} paintNotifBanner(); };
+
+  $("inp").addEventListener("input", autoGrow);
+  $("inp").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !/Android|iPhone/i.test(navigator.userAgent)) { e.preventDefault(); send($("inp").value); }
+  });
+
+  $("camIn").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) addAttachment(f, "image"); };
+  $("phoIn").onchange = (e) => { for (const f of e.target.files) addAttachment(f); e.target.value = ""; };
+  $("filIn").onchange = (e) => { for (const f of e.target.files) addAttachment(f); e.target.value = ""; };
+
+  const net = () => { paintHeader(); if (navigator.onLine && S.pending.length) drainPending(); };
+  addEventListener("online", net);
+  addEventListener("offline", net);
+
+  $("gateGoogle").onclick = async () => {
+    try { await setPersistence(S.auth, browserLocalPersistence); await signInWithPopup(S.auth, new GoogleAuthProvider()); }
+    catch (e) { toast("الدخول فشل: " + (e.code || e.message)); }
+  };
+  $("gateAnon").onclick = async () => {
+    try { await signInAnonymously(S.auth); } catch (e) { toast("الدخول فشل: " + (e.code || e.message)); }
+  };
+
+  if ("serviceWorker" in navigator && !isWrapper) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.addEventListener("message", async (e) => {
+      const d = e.data || {};
+      if (d.type === "share") {
+        const files = [];
+        for (const f of d.files || []) {
+          try { const r = await fetch(f.url); files.push(new File([await r.blob()], f.name, { type: f.type })); } catch (err) {}
+        }
+        intakeShare({ text: d.text, title: d.title, files });
+      }
+      if (d.type === "native-reply") send(d.text);
+    });
+  }
+  if (isWrapper) {
+    window.onNativeReply = (text) => { if (text) send(text); };
+    if (window.Native && window.Native.pendingReplies) {
+      try { const q = JSON.parse(window.Native.pendingReplies() || "[]"); q.forEach((t) => send(t)); window.Native.clearReplies(); } catch (e) {}
+    }
+  }
+  paintNotifBanner();
+}
+
+boot();
+/* ---------- shared-in from other apps (share target) ---------- */
+async function loadShared() {
+  try {
+    const cache = await caches.open("share");
+    const metaRes = await cache.match("/share-meta");
+    if (!metaRes) return;
+    const meta = await metaRes.json();
+    const files = [];
+    for (const f of meta.files || []) {
+      const r = await cache.match(f.url);
+      if (!r) continue;
+      const blob = await r.blob();
+      files.push(new File([blob], f.name || "file", { type: f.type || blob.type }));
+      await cache.delete(f.url);
+    }
+    await cache.delete("/share-meta");
+    await intakeShare({ text: meta.text, title: meta.title, files });
+  } catch (e) { console.warn("share", e.message); }
+}
+if (new URLSearchParams(location.search).has("share")) setTimeout(loadShared, 700);
