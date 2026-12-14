@@ -114,28 +114,26 @@ const settings = () => S.meta.settings || {};
 const msgPath = () => ["users", S.uid, "chats", "app"];
 const msgsCol = () => collection(S.db, ...msgPath(), "messages");
 
-// Meta writes touch only the keys this device is changing. Threads are written one key at a
-// time (threads.<id>), because writing the whole threads map from a stale copy would delete
-// topics another device or an older tab had just made.
+// Meta writes send only the keys this device is changing, and setDoc merges map fields key by
+// key, so a thread this device never heard of is not touched. (Dotted field names are NOT used
+// here: in setDoc a dotted key becomes a literal field name, which is how a stray
+// "threads.<id>" field once appeared in the document.)
 async function saveMeta(patch) {
-  const out = {};
+  const next = { ...S.meta };
   for (const [k, v] of Object.entries(patch || {})) {
-    if (k === "threads" && v && typeof v === "object") {
-      for (const [id, tv] of Object.entries(v)) out["threads." + id] = tv;
-    } else {
-      out[k] = v;
-    }
+    if (k === "threads" && v && typeof v === "object") next.threads = { ...(S.meta.threads || {}), ...v };
+    else next[k] = v;
   }
-  S.meta = { ...S.meta, ...patch };
-  if (!Object.keys(out).length) return;
-  try { await setDoc(doc(S.db, ...msgPath()), out, { merge: true }); } catch (e) { console.warn("meta", e.message); }
+  S.meta = next;
+  if (!patch || !Object.keys(patch).length) return;
+  try { await setDoc(doc(S.db, ...msgPath()), patch, { merge: true }); } catch (e) { console.warn("meta", e.message); }
 }
 
 async function dropThreadMeta(id) {
   const t = { ...(S.meta.threads || {}) };
   delete t[id];
   S.meta = { ...S.meta, threads: t };
-  try { await setDoc(doc(S.db, ...msgPath()), { ["threads." + id]: deleteField() }, { merge: true }); }
+  try { await updateDoc(doc(S.db, ...msgPath()), { ["threads." + id]: deleteField() }); }
   catch (e) { console.warn("meta drop", e.message); }
 }
 
