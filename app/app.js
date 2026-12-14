@@ -1667,7 +1667,8 @@ openSettings = function () {
       row2({ icon: setIcon("refresh"), label: updInfo ? "فيه نسخة جديدة (" + (updInfo.name || updInfo.code) + ")" : "اتأكد من التحديث",
              sub: updDiag.why === "تمام" ? "آخر فحص: نسخة الموقع " + (updDiag.seen || "?") + "، اللي عندك " + (updDiag.have || "?") : updDiag.why,
              chev: true, id: "updCheck", red: !!updInfo }) +
-      (updDiag.err ? '<div class="note">' + esc(updDiag.err) + "</div>" : "")) +
+      (updDiag.err ? '<div class="note">' + esc(updDiag.err) + "</div>" : "") +
+      (lastCrash() ? row2({ icon: setIcon("info"), label: "آخر مرة وقف", sub: String(lastCrash()).slice(0, 160), red: true }) : "")) +
     grp("", row2({ icon: setIcon("files"), label: "الملفات", chev: true, data: ' data-s="files"' })) +
     grp("", row2({ icon: setIcon("signout"), label: "تسجيل الخروج", red: true, chev: true, data: ' data-s="signout"' }));
   sheetPage("AYOUB Ai", body);
@@ -3982,6 +3983,10 @@ async function vmSayReply(text) {
 }
 
 function openVoice() {
+  try { openVoiceInner(); } catch (e) { try { sheetPage("وضع الكلام", '<div class="vmwrap"><div class="vmstate">الشاشة مش قادرة تفتح: ' + esc(String((e && e.message) || e)) + "</div></div>"); } catch (x) { toast("وضع الكلام مش شغال على الجهاز ده"); } }
+}
+
+function openVoiceInner() {
   sheetPage("وضع الكلام",
     '<div class="vmwrap">' +
       '<div class="vmface" id="vmFace">🎙️</div>' +
@@ -4001,9 +4006,15 @@ async function vmStart() {
   if (vmBusy) return;
   vmChunks = [];
   const N = window.Native;
-  // Inside the Android app the phone records, not the WebView: the WebView recorder is not
-  // dependable on Android Go, and the native one asks for the mic permission properly.
-  if (N && N.startMic) {
+  // Inside the Android app the phone records, but only when it says it can: a probe first, so a
+  // device that cannot record falls back to the WebView recorder instead of failing.
+  let canNative = false;
+  try { canNative = !!(N && N.startMic && (!N.audioReady || N.audioReady() === "ok")); } catch (e) { canNative = false; }
+  if (N && N.startMic && !canNative && N.audioReady) {
+    const why0 = String(N.audioReady());
+    if (why0 === "perm") { vmFace("🎤"); vmSay("محتاج إذن المايك الأول."); try { N.startMic(); } catch (e) {} return; }
+  }
+  if (canNative) {
     vmNative = true;
     vmFace("👂");
     vmSay("بسمعك… دوس تاني لما تخلص.");
@@ -4124,6 +4135,15 @@ window.onScreenShot = async (b64, why) => {
     await vmSayReply(res.text);
   } finally { vmBusy = false; }
 };
+
+window.onCrashLog = (txt) => {
+  try { localStorage.setItem("ay_crash", String(txt || "").slice(0, 600)); } catch (e) {}
+  try { toast("آخر مرة التطبيق وقف: " + String(txt || "").slice(0, 120)); } catch (e) {}
+};
+
+function lastCrash() {
+  try { return localStorage.getItem("ay_crash") || ""; } catch (e) { return ""; }
+}
 
 function seeScreen() {
   if (vmBusy) return;
