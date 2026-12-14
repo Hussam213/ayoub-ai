@@ -398,6 +398,12 @@ async function downscale(file, max) {
 /* ---------- sending ---------- */
 async function send(text, opts) {
   text = (text || "").trim();
+  // No session, no send: show the sign-in screen instead of a refusal from the server.
+  if (!S.user) {
+    try { $("gate").hidden = false; } catch (e) {}
+    await aiSay("الجلسة انتهت. سجّل دخول تاني وأنا معاك.");
+    return;
+  }
   const atts = S.attached.slice();
   if (!text && !atts.length) return;
   if (text.length > 20000) { toast("الرسالة طويلة جدًا"); return; }
