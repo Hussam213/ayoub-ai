@@ -5040,17 +5040,17 @@ async function catchUpNotes() {
     if (!S.user) return;
     const tok = await S.user.getIdToken().catch(() => "");
     if (!tok) return;
-    const r = await fetch("https://ayoub-ai-wa.vercel.app/api/apppush", {
+    const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "due", token: tok }), signal: AbortSignal.timeout(12000)
+      body: JSON.stringify({ action: "note-due", token: tok }), signal: AbortSignal.timeout(12000)
     });
     const j = await r.json().catch(() => null);
     const items = (j && j.items) || [];
     if (!items.length) return;
     for (const it of items.slice(0, 5)) await aiSay("🔔 " + String(it.text || "").slice(0, 400));
-    await fetch("https://ayoub-ai-wa.vercel.app/api/apppush", {
+    await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "seen", token: tok, ids: items.map((x) => x.id) }), signal: AbortSignal.timeout(12000)
+      body: JSON.stringify({ action: "note-seen", token: tok, ids: items.map((x) => x.id) }), signal: AbortSignal.timeout(12000)
     }).catch(() => {});
   } catch (e) {}
 }
