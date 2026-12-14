@@ -1548,7 +1548,7 @@ function row2(o) {
 const sw2 = (on, id) => '<span class="sw2' + (on ? " on" : "") + '" id="' + id + '"><i></i></span>';
 
 /* ---------- root ---------- */
-function openSettings() {
+openSettings = function () {
   const st = settings();
   const name = st.name || (S.user && S.user.displayName) || "AYOUB Ai";
   const connCount = CONNECTORS.filter((c) => { try { return c.connected(); } catch (e) { return false; } }).length;
@@ -1576,10 +1576,10 @@ function openSettings() {
     await saveMeta({ settings: { ...settings(), notify: !(settings().notify !== false) } });
     openSettings();
   };
-}
+};
 
 /* ---------- account ---------- */
-function sheetAccount() {
+sheetAccount = function () {
   const st = settings();
   const body = grp("معلومات الحساب",
     row2({ icon: "👤", label: "الاسم", value: st.name || (S.user && S.user.displayName) || "—", chev: true, data: ' data-f="name"' }) +
@@ -1593,7 +1593,7 @@ function sheetAccount() {
     if (k === "secure") { toast(S.user && !S.user.isAnonymous ? "داخل بحساب موثّق" : "ادخل بكود تيليجرام أو جوجل"); return; }
     editField(k, { name: "الاسم", phone: "الرقم", email: "الإيميل" }[k], settings()[k] || (k === "email" ? (S.user && S.user.email) : "") || "");
   };
-}
+};
 
 function editField(key, label, value) {
   sheetPage(label, '<label class="field"><span>' + esc(label) + '</span><input id="efVal" value="' + esc(value || "") + '"></label>' +
@@ -1608,7 +1608,7 @@ function editField(key, label, value) {
 }
 
 /* ---------- privacy ---------- */
-function sheetPrivacy() {
+sheetPrivacy = function () {
   const st = settings();
   const body =
     grp("البيانات والخصوصية",
@@ -1637,10 +1637,10 @@ function sheetPrivacy() {
       } catch (e) { toast("مش قادر: " + e.message); }
     };
   };
-}
+};
 
 /* ---------- connectors ---------- */
-function openConnectors() {
+openConnectors = function () {
   const mine = CONNECTORS.filter((c) => !c.nativeOnly);
   const native = CONNECTORS.filter((c) => c.nativeOnly);
   const recommended = mine.filter((c) => { try { return !c.connected(); } catch (e) { return true; } });
@@ -1662,17 +1662,17 @@ function openConnectors() {
     catch (e) { toast(String(e.code || e.message || "فشل")); }
     openConnectors();
   };
-}
+};
 
 /* ---------- vault ---------- */
-function openVault() {
+openVault = function () {
   const rec = vaultRec();
   if (!rec) return vaultSetupSheet();
   if (!V.key) return vaultUnlockSheet();
   return vaultListSheet();
-}
+};
 
-function vaultSetupSheet() {
+vaultSetupSheet = function () {
   sheetPage("الخزنة",
     grp("", row2({ icon: "🔑", label: "أنشئ خزنة", sub: "PIN بين ٦ و٨ أرقام. المفتاح بيتولد على الجهاز.", chev: true, id: "vNew" })) +
     '<div class="note">لو نسيت الـPIN مفيش استرجاع، والباسوردات مش بتخرج من الجهاز غير مشفّرة.</div>');
@@ -1693,9 +1693,9 @@ function vaultSetupSheet() {
       vaultTouch(); toast("الخزنة جاهزة"); vaultListSheet();
     };
   };
-}
+};
 
-function vaultUnlockSheet() {
+vaultUnlockSheet = function () {
   sheetPage("الخزنة مقفولة",
     '<label class="field"><span>PIN</span><input id="vPin" type="password" inputmode="numeric" autocomplete="current-password"></label>' +
     grp("", row2({ icon: "🔓", label: "افتح", id: "vOpen" })) +
@@ -1712,9 +1712,9 @@ function vaultUnlockSheet() {
       vaultTouch(); vaultListSheet();
     } catch (e) { toast("الـPIN غلط"); }
   };
-}
+};
 
-function vaultListSheet() {
+vaultListSheet = function () {
   const rows = V.entries.map((e) =>
     row2({ icon: "🌐", label: e.site, sub: e.user, value: "افتح", chev: true, data: ' data-vopen="' + e.id + '"' })
   ).join("") || row2({ icon: "🌐", label: "مفيش حسابات محفوظة", disabled: true });
@@ -1730,9 +1730,9 @@ function vaultListSheet() {
   $("vAdd").onclick = vaultAddSheet;
   $("vAddTop").onclick = vaultAddSheet;
   $("vLock").onclick = () => { lockVault("manual"); closeSheet(); };
-}
+};
 
-function vaultAddSheet() {
+vaultAddSheet = function () {
   sheetPage("حساب جديد",
     '<label class="field"><span>الموقع</span><input id="vSite" placeholder="github.com" autocapitalize="none"></label>' +
     '<label class="field"><span>اسم المستخدم</span><input id="vUser" autocapitalize="none"></label>' +
@@ -1749,9 +1749,9 @@ function vaultAddSheet() {
     V.entries.push({ id: entry.id, site, user, pass });
     vaultTouch(); toast("اتحفظ مشفّر"); vaultListSheet();
   };
-}
+};
 
-async function vaultUse(id) {
+vaultUse = async function (id) {
   const e = V.entries.find((x) => x.id === id);
   if (!e) return;
   vaultTouch();
@@ -1764,10 +1764,10 @@ async function vaultUse(id) {
     '<div class="note">فتحت ' + esc(e.site) + ' في تاب جديد، وكلمة السر بتتمسح من الكليبورد بعد ٢٥ ثانية.</div>');
   $("vCopyU").onclick = () => navigator.clipboard.writeText(e.user).then(() => toast("اتنسخ"));
   $("vCopyP").onclick = () => { navigator.clipboard.writeText(e.pass).then(() => toast("اتنسخت")); setTimeout(() => { navigator.clipboard.writeText("").catch(() => {}); }, 25000); };
-}
+};
 
 /* ---------- notifications / appearance / files / sign out ---------- */
-function sheetNotify() {
+sheetNotify = function () {
   const perm = typeof Notification !== "undefined" ? Notification.permission : "unsupported";
   sheetPage("الإشعارات",
     grp("", row2({ icon: "🔔", label: "الإشعارات", sub: perm === "denied" ? "مقفولة من إعدادات الموبايل" : "ردود المساعد وطلبات الموافقة", right: sw2(settings().notify !== false && perm === "granted", "ntSw") })) +
@@ -1780,9 +1780,9 @@ function sheetNotify() {
     sheetNotify();
   };
   $("ntOpen").onclick = () => { if (window.Native && window.Native.settings) window.Native.settings(); else toast("من إعدادات الموبايل: التطبيقات ← AYOUB Ai ← الإشعارات"); };
-}
+};
 
-function sheetTheme() {
+sheetTheme = function () {
   const t = settings().theme || "system";
   const pick = (k, label) => row2({ icon: t === k ? "✓" : " ", label, value: t === k ? "" : "", right: "", data: ' data-th="' + k + '"' });
   sheetPage("المظهر", grp("", pick("system", "System") + pick("light", "Light") + pick("dark", "Dark")) + '<div class="note">الاختيار على الموبايل ده بس.</div>');
@@ -1790,9 +1790,9 @@ function sheetTheme() {
     await saveMeta({ settings: { ...settings(), theme: b.dataset.th } });
     applyTheme(); sheetTheme();
   };
-}
+};
 
-function sheetFiles() {
+sheetFiles = function () {
   const items = S.msgs.filter((m) => m.media).slice().reverse();
   const rows = items.slice(0, 30).map((m) =>
     row2({ icon: m.media.kind === "image" ? "🖼️" : m.media.kind === "audio" ? "🎤" : m.media.kind === "video" ? "🎬" : "📎", label: m.media.name || (m.media.kind === "image" ? "صورة" : "ملف"), sub: fmtD(m.ts) + " · " + bytes(m.media.size || 0), chev: true, data: ' data-file="' + m.id + '"' })
@@ -1807,13 +1807,13 @@ function sheetFiles() {
     a.href = url; a.download = (S.msgs.find((m) => m.id === b.dataset.file)?.media?.name) || "file";
     a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
-}
+};
 
-function sheetSignOut() {
+sheetSignOut = function () {
   sheetPage("تسجيل الخروج",
     grp("", row2({ icon: "🚪", label: "تسجيل الخروج", sub: "بيقفل الشات على الجهاز ده، وحسابك بيفضل", red: true, id: "soYes" })));
   $("soYes").onclick = async () => {
     try { await signOut(S.auth); } catch (e) {}
     closeSheet(); $("gate").hidden = false; toast("خرجت. تقدر تدخل تاني");
   };
-}
+};
