@@ -236,6 +236,7 @@ footer{background:var(--bg);border-top:0;padding:8px 12px calc(10px + env(safe-a
   <div id="gateErr" style="color:#b4472f;font-size:12.5px;min-height:16px"></div>
 </div>
 
+<script>window.addEventListener("error",function(e){window.__err=(e.message||"")+" @"+String(e.filename||"").split("/").pop()+":"+e.lineno});window.addEventListener("unhandledrejection",function(e){window.__err=String((e.reason&&e.reason.message)||e.reason)});</script>
 <script type="module">const b=document.createElement("script");b.type="module";b.src="app.js?v="+Date.now();document.body.appendChild(b);</script>
 </body>
 </html>
