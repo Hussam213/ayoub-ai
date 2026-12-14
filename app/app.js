@@ -165,11 +165,22 @@ onAuthStateChanged(S.auth, async (u) => {
   await startChat();
 });
 
+// Older builds wrote a thread's id into the document as a literal field name ("threads.<id>"),
+// which leaves junk next to settings/threads. Clean any that are still there, once per open.
+async function sweepStrayFields(data) {
+  const stray = Object.keys(data || {}).filter((k) => k.includes("."));
+  if (!stray.length) return;
+  const patch = {};
+  for (const k of stray) patch[k] = deleteField();
+  try { await updateDoc(doc(S.db, ...msgPath()), patch); } catch (e) { console.warn("sweep", e.message); }
+}
+
 async function startChat() {
   if (S.unsub) { S.unsub(); S.unsub = null; }
   try {
     const snap = await getDoc(doc(S.db, ...msgPath()));
     if (snap.exists()) S.meta = { threads: {}, settings: {}, draft: null, ...snap.data() };
+    if (snap.exists()) sweepStrayFields(snap.data());
   } catch (e) { console.warn("meta read", e.message); }
   applyTheme();
   paintHeader();
