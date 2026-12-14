@@ -224,10 +224,10 @@ function bubbleBody(m) {
 function stateLine(m) {
   const st = S.states[m.id];
   if (!st) return "";
-  if (st === "sending") return '<span>Sending</span>';
-  if (st === "delivered") return '<span>Delivered</span>';
-  if (st === "read") return '<span>Read</span>';
-  if (st === "failed") return '<span>Not delivered</span><button class="retry" data-act="retry" data-i="' + m.id + '">Try again</button>';
+  if (st === "sending") return '<span>بيتبعت…</span>';
+  if (st === "delivered") return '<span>وصلت</span>';
+  if (st === "read") return '<span>اتقرت</span>';
+  if (st === "failed") return '<span>مش واصلة</span><button class="retry" data-act="retry" data-i="' + m.id + '">ابعت تاني</button>';
   return "";
 }
 
