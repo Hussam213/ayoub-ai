@@ -250,7 +250,7 @@ function render() {
   const arr = visibleMsgs();
   const frag = [];
   if (!arr.length) {
-    frag.push('<div class="empty">ابعت أول رسالة. الشات واحد بس، وكل حاجة بتتسجل هنا.<br>من علامة + تقدر تبعت صورة أو ملف أو فويس نوت.</div>');
+    frag.push(emptyChatHtml());
   }
   const batch = {}, skip = new Set();
   for (let i = 1; i < arr.length; i++) {
@@ -3279,3 +3279,153 @@ document.addEventListener("click", (e) => {
   e.stopPropagation();
   openMsgMenu(b.dataset.i);
 }, true);
+/* ---------- Topics, rebuilt, and a first screen that says what this is ----------
+   The topics sheet was a list of plain rows with no way to do anything to a topic. Now it is
+   the same card language as the connectors sheet, and every topic has a real menu: rename it,
+   delete it with its messages, or open it. The empty chat stops being a blank box. */
+
+function threadMsgs(id) { return S.msgs.filter((m) => m.id === id || m.threadId === id); }
+
+function topicsSheet() {
+  const threads = Object.keys(S.meta.threads || {}).map((id) => ({ id, ...S.meta.threads[id] }))
+    .filter((t) => t.title)
+    .sort((a, b) => (b.lastTs || b.createdTs || 0) - (a.lastTs || a.createdTs || 0));
+  if (!threads.length) {
+    return sheetPage("المواضيع", '<div class="cnnote">لسه مفيش مواضيع بأسماء. أي ثريد بيفتح من رسالة، وبعد كام رد بسميه وأحط له أيقونة.</div>');
+  }
+  const body = '<div class="cnsearchbox"><input id="tq" placeholder="ابحث في أسماء المواضيع" autocomplete="off"></div>' +
+    '<div class="cnwrap" id="tWrap">' +
+    threads.map((t) =>
+      '<div class="cncard" style="margin-top:10px"><div class="cnrow" data-t="' + t.id + '">' +
+      '<span class="cnico">' + esc(t.icon || "💬") + "</span>" +
+      '<span class="cnmain"><span class="cnname">' + esc(t.title) + "</span>" +
+      '<span class="cnsub">' + (t.count || threadMsgs(t.id).length) + " رسالة · آخر نشاط " + fmtD(t.lastTs || t.createdTs || now()) + "</span></span>" +
+      '<span class="cnright"><button class="cndots" data-tmenu="' + t.id + '" aria-label="خيارات الموضوع">•••</button></span>' +
+      "</div></div>").join("") + "</div>";
+  sheetPage("المواضيع", body);
+  const q = document.getElementById("tq");
+  if (q) q.oninput = () => {
+    const v = q.value.trim();
+    for (const card of document.querySelectorAll("#tWrap .cncard")) {
+      const t = (card.textContent || "");
+      card.style.display = !v || t.indexOf(v) >= 0 ? "" : "none";
+    }
+  };
+  for (const row of document.querySelectorAll("[data-t]")) {
+    row.onclick = (e) => {
+      if (e.target && e.target.closest("[data-tmenu]")) return;
+      closeSheet();
+      openThread(row.dataset.t);
+    };
+  }
+  for (const b of document.querySelectorAll("[data-tmenu]")) {
+    b.onclick = (e) => { e.stopPropagation(); topicMenu(b.dataset.tmenu); };
+  }
+}
+
+function topicMenu(id) {
+  const t = (S.meta.threads || {})[id] || {};
+  const n = threadMsgs(id).length;
+  const acts = [
+    row2({ icon: "💬", label: "افتح الموضوع", id: "tpOpen" }),
+    row2({ icon: "✏️", label: "غيّر الاسم", id: "tpRename" }),
+    row2({ icon: "🗑️", label: "امسح الموضوع", id: "tpDel", red: true }),
+    row2({ icon: "↩️", label: "رجوع", id: "tpBack" }),
+  ];
+  sheetPage(t.title || "الموضوع", '<div class="cnnote">' + n + " رسالة في الموضوع ده.</div>" + grp("", acts.join("")));
+  document.getElementById("tpOpen").onclick = () => { closeSheet(); openThread(id); };
+  document.getElementById("tpBack").onclick = () => topicsSheet();
+  document.getElementById("tpRename").onclick = () => {
+    sheetPage("اسم الموضوع", '<div class="cnsearchbox"><input id="tpName" value="' + esc(t.title || "") + '" autocomplete="off"></div>' +
+      grp("", row2({ icon: "✅", label: "احفظ الاسم", id: "tpSave" }) + row2({ icon: "↩️", label: "رجوع", id: "tpBack2" })));
+    document.getElementById("tpSave").onclick = async () => {
+      const v = (document.getElementById("tpName").value || "").trim().slice(0, 40);
+      if (!v) { toast("اكتب اسم"); return; }
+      await saveMeta({ threads: { ...(S.meta.threads || {}), [id]: { ...t, title: v } } });
+      render();
+      toast("اتغيّر الاسم");
+      topicsSheet();
+    };
+    document.getElementById("tpBack2").onclick = () => topicMenu(id);
+  };
+  document.getElementById("tpDel").onclick = async () => {
+    sheetPage("امسح الموضوع", '<div class="cnnote">هيتمسح الموضوع و' + n + " رسالة معاه. مش هينفع نرجّعهم.</div>" +
+      grp("", row2({ icon: "🗑️", label: "امسح", id: "tpYes", red: true }) + row2({ icon: "↩️", label: "رجوع", id: "tpNo" })));
+    document.getElementById("tpNo").onclick = () => topicMenu(id);
+    document.getElementById("tpYes").onclick = async () => {
+      const mine = threadMsgs(id);
+      let failed = 0;
+      for (const m of mine) {
+        try { await deleteDoc(doc(S.db, ...msgPath(), "messages", m.id)); } catch (e) { failed++; }
+        try { await idb.del(m.id); } catch (e) {}
+      }
+      const meta = { ...(S.meta.threads || {}) };
+      delete meta[id];
+      await saveMeta({ threads: meta });
+      const gone = new Set(mine.map((m) => m.id));
+      S.msgs = S.msgs.filter((m) => !gone.has(m.id));
+      if (S.thread === id) S.thread = null;
+      closeSheet();
+      render();
+      toast(failed ? "اتمسح الموضوع، و" + failed + " رسالة مش قادر أمسحها" : "اتمسح الموضوع");
+    };
+  };
+}
+
+openTopics = function () { topicsSheet(); };
+
+/* ---------- the empty chat ---------- */
+const STARTERS = [
+  { t: "اشرحلي حاجة صعبة", p: "اشرحلي ببساطة: " },
+  { t: "لخّص لي لينك", p: "لخّص لي اللينك ده: " },
+  { t: "ساعدني أذاكر", p: "ساعدني أذاكر " },
+  { t: "اكتبلي إيميل", p: "اكتبلي إيميل بخصوص " },
+];
+
+function emptyChatHtml() {
+  return '<div class="welcome">' +
+    '<div class="wtitle">أهلاً، أنا Ayoub Ai</div>' +
+    '<div class="wsub">مساعد واحد لكل حاجة: اسأل، ابعت صورة أو ملف أو فويس، وكل حاجة بتتسجل هنا في شات واحد.</div>' +
+    '<div class="wchips">' + STARTERS.map((s, i) =>
+      '<button class="chip" data-starter="' + i + '">' + esc(s.t) + "</button>").join("") + "</div>" +
+    "</div>";
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target && e.target.closest ? e.target.closest("[data-starter]") : null;
+  if (!b) return;
+  const s = STARTERS[Number(b.dataset.starter)];
+  if (!s) return;
+  const inp = document.getElementById("inp");
+  if (!inp) return;
+  inp.value = s.p;
+  inp.dispatchEvent(new Event("input"));
+  inp.focus();
+}, true);
+/* ---------- a quieter message menu ----------
+   A ⋯ on every bubble made the chat read like a settings list, and on short bubbles it sat
+   right under the text. The menu now opens from the message itself: long press on a phone,
+   right click on a computer, and the dots only show themselves when the pointer is over a
+   message so they never fight with the text. */
+
+document.addEventListener("contextmenu", (e) => {
+  const row = e.target && e.target.closest ? e.target.closest(".row[data-i]") : null;
+  if (!row) return;
+  e.preventDefault();
+  openMsgMenu(row.dataset.i);
+}, true);
+
+let lpTimer2 = 0, lpRow2 = null;
+document.addEventListener("touchstart", (e) => {
+  const row = e.target && e.target.closest ? e.target.closest(".row[data-i]") : null;
+  if (!row) return;
+  lpRow2 = row.dataset.i;
+  clearTimeout(lpTimer2);
+  lpTimer2 = setTimeout(() => {
+    if (lpRow2) { try { openMsgMenu(lpRow2); } catch (err) {} }
+  }, 500);
+}, { passive: true });
+const cancelPress = () => { clearTimeout(lpTimer2); lpRow2 = null; };
+document.addEventListener("touchend", cancelPress, { passive: true });
+document.addEventListener("touchmove", cancelPress, { passive: true });
+document.addEventListener("touchcancel", cancelPress, { passive: true });
