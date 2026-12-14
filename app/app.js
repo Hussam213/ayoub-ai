@@ -147,6 +147,7 @@ async function startChat() {
   }, (err) => { console.warn("msgs", err.message); toast("مش قادر أقرا الشات: " + err.message); });
   if (!S.key) loadKey();
   if (S.pending.length && navigator.onLine) drainPending();
+  hideSplash();
   if ("serviceWorker" in navigator && !isWrapper) navigator.serviceWorker.ready.then(() => {}).catch(() => {});
 }
 
@@ -155,6 +156,13 @@ async function loadKey() {
     const s = await getDoc(doc(S.db, "config", "ai"));
     S.key = (s.data() || {}).k || "";
   } catch (e) { console.warn("key", e.message); }
+}
+
+function hideSplash() {
+  const sp = $("splash");
+  if (!sp || sp.classList.contains("off")) return;
+  sp.classList.add("off");
+  setTimeout(() => sp.remove(), 400);
 }
 
 function paintHeader() {
@@ -169,6 +177,7 @@ function paintHeader() {
   hs.classList.toggle("off", !on);
   $("bannerOff").hidden = on;
 }
+setTimeout(hideSplash, 2500);
 /* ---------- rendering ---------- */
 function threadOf(m) { return m.threadId || null; }
 function threadMeta(id) { return (S.meta.threads || {})[id] || null; }
