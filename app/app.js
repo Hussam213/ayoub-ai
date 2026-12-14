@@ -2473,3 +2473,119 @@ async function pasteLinkSignIn() {
 }
 
 try { wireGate(); } catch (e) {}
+/* ---------- sign-in: a 6-digit code sent to the person's own email ----------
+   The server makes the code, mails it from his own Gmail, keeps only a hash, and hands back
+   a server-minted account on success. Ten minutes, single use, five wrong tries and it locks.
+   Google stays for the browser only, because Google refuses to run inside the APK. */
+
+const CODE_API = "https://ayoub-ai-wa.vercel.app/api/emailcode";
+let codeEmail = "";
+
+async function codePost(payload) {
+  const r = await fetch(CODE_API, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(j.msg || "مش قادر أكمل دلوقتي. جرّب تاني.");
+  return j;
+}
+
+function gateMsgEl() { return document.getElementById("gateErr"); }
+function gateSay(m) { const el = gateMsgEl(); if (el) el.textContent = m || ""; }
+
+function buildCodeGate() {
+  const step1 = document.getElementById("gateStep1");
+  const step2 = document.getElementById("gateStep2");
+  if (!step1 || !step2) return;
+
+  step1.hidden = false;
+  step2.hidden = true;
+  step1.innerHTML =
+    '<label class="field"><span>إيميلك</span><input id="gateEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" dir="ltr"></label>' +
+    '<button id="gateEmailGo">ابعتلي كود</button>' +
+    '<div class="note" id="gateEmailNote">هيبعتلك 6 أرقام على إيميلك. مفيش باسورد ومفيش SMS.</div>' +
+    '<div id="gateGoogleWrap"><div class="orsep">أو</div><button id="gateGoogle">الدخول بجوجل</button></div>';
+
+  step2.innerHTML =
+    '<div class="note" id="gateCodeTo"></div>' +
+    '<label class="field"><span>الكود</span><input id="gateCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" dir="ltr" style="text-align:center;letter-spacing:6px;font-size:20px"></label>' +
+    '<button id="gateVerify">دخول</button>' +
+    '<div style="height:8px"></div>' +
+    '<button id="gateAgain" style="background:none;border:0;color:var(--me);font:inherit;font-size:13px">مش وصلك؟ ابعت كود تاني</button>';
+
+  const em = document.getElementById("gateEmail");
+  const go = document.getElementById("gateEmailGo");
+  go.onclick = () => askCode(em.value);
+  em.onkeydown = (e) => { if (e.key === "Enter") askCode(em.value); };
+
+  const codeEl = document.getElementById("gateCode");
+  document.getElementById("gateVerify").onclick = () => useCode(codeEl.value);
+  codeEl.onkeydown = (e) => { if (e.key === "Enter") useCode(codeEl.value); };
+  document.getElementById("gateAgain").onclick = () => askCode(codeEmail);
+
+  const g = document.getElementById("gateGoogle");
+  const gw = document.getElementById("gateGoogleWrap");
+  if (gw && isWrapper) gw.style.display = "none";
+  if (g) g.onclick = async () => {
+    gateSay("");
+    try {
+      await setPersistence(S.auth, browserLocalPersistence);
+      await signInWithPopup(S.auth, new GoogleAuthProvider());
+      document.getElementById("gate").hidden = true;
+    } catch (e) { gateSay(errAr(e)); }
+  };
+}
+
+async function askCode(rawEmail) {
+  gateSay("");
+  const email = String(rawEmail || "").trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { gateSay("اكتب إيميل صح"); return; }
+  const btn = document.getElementById("gateEmailGo");
+  const label = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "بيبعت…"; }
+  try {
+    const j = await codePost({ action: "start", email });
+    codeEmail = email;
+    document.getElementById("gateStep1").hidden = true;
+    document.getElementById("gateStep2").hidden = false;
+    document.getElementById("gateCodeTo").textContent = "بعتنالك كود على " + email + ". اكتب الـ6 أرقام هنا.";
+    const c = document.getElementById("gateCode");
+    if (c) { c.value = ""; c.focus(); }
+    gateSay("");
+  } catch (e) {
+    gateSay(e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+  }
+}
+
+async function useCode(rawCode) {
+  gateSay("");
+  const code = String(rawCode || "").replace(/\D/g, "");
+  if (code.length !== 6) { gateSay("الكود 6 أرقام"); return; }
+  const btn = document.getElementById("gateVerify");
+  const label = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "بيدخل…"; }
+  try {
+    const j = await codePost({ action: "verify", email: codeEmail, code });
+    try {
+      await signInWithEmailAndPassword(S.auth, j.email, j.password);
+    } catch (e) {
+      const c = String((e && e.code) || "");
+      if (c.includes("user-not-found") || c.includes("invalid-credential") || c.includes("invalid-login")) {
+        await createUserWithEmailAndPassword(S.auth, j.email, j.password);
+      } else throw e;
+    }
+    await saveMeta({ settings: { ...settings(), email: codeEmail } });
+    document.getElementById("gate").hidden = true;
+    toast("دخلت. أهلاً بيك.");
+  } catch (e) {
+    gateSay(errAr(e));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+  }
+}
+
+try { buildCodeGate(); } catch (e) {}
