@@ -169,7 +169,7 @@ function hideSplash() {
 function paintHeader() {
   const st = settings();
   const name = st.name || (S.user && S.user.displayName) || "AYOUB Ai";
-  $("hname").textContent = "AYOUB Ai";
+  const hn = $("hname"); if (hn) hn.textContent = "AYOUB Ai";
   const av = $("av");
   av.setAttribute("title", name);
   const on = navigator.onLine;
@@ -1831,3 +1831,31 @@ sheetSignOut = function () {
   const av = document.getElementById("av");
   if (av) av.onclick = openSettings;
 })();
+
+/* ---------- one conversation across surfaces ----------
+   The bot keeps its own memory on the server; the app imports what was said on Telegram and
+   writes its own turns back (in /api/appchat), so the thread continues instead of forking. */
+let importedOnce = false;
+async function importBotHistory() {
+  if (importedOnce || !S.user || !S.uid) return;
+  importedOnce = true;
+  try {
+    const tok = await S.user.getIdToken();
+    const r = await fetch("https://ayoub-ai-wa.vercel.app/api/apphistory", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: tok })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !Array.isArray(j.turns) || !j.turns.length) return;
+    const key = (role, text) => (role === "user" ? "user:" : "ai:") + String(text || "").trim().slice(0, 120);
+    const have = new Set(S.msgs.map((m) => key(m.role, m.text)));
+    let added = 0;
+    for (const t of j.turns) {
+      if (!t.text || have.has(key(t.role, t.text))) continue;
+      const rec = { id: nid(), role: t.role === "user" ? "user" : "ai", ts: t.ts || now(), text: t.text, threadId: null, imported: true };
+      S.msgs.push(rec); have.add(key(t.role, t.text)); added++;
+      try { await setDoc(doc(S.db, ...msgPath(), "messages", rec.id), rec); } catch (e) {}
+    }
+    if (added) { S.msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0)); render(); toast("جبت " + added + " رسالة من تيليجرام"); }
+  } catch (e) { console.warn("history", e.message); }
+}
+setTimeout(importBotHistory, 2500);
