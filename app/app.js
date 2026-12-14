@@ -170,7 +170,7 @@ function paintHeader() {
   const name = st.name || (S.user && S.user.displayName) || "AYOUB Ai";
   $("hname").textContent = "AYOUB Ai";
   const av = $("av");
-  av.textContent = (name || "A").trim().charAt(0).toUpperCase();
+  av.setAttribute("title", name);
   const on = navigator.onLine;
   const hs = $("hstat");
   hs.textContent = on ? "متصل" : "Offline";
