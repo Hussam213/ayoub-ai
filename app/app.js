@@ -3393,6 +3393,8 @@ function topicMenu(id) {
 }
 
 openTopics = function () { topicsSheet(); };
+// the header button captured the old function when it was bound, so bind it again
+try { const tb = document.getElementById("topicsBtn"); if (tb) tb.onclick = openTopics; } catch (e) {}
 
 /* ---------- the empty chat ---------- */
 const STARTERS = [
