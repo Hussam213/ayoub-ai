@@ -550,7 +550,7 @@ async function aiReply(job) {
     } catch (e) { console.warn("ai write", e.message); }
   };
 
-  let ok = false, err = "", denied = false;
+  let ok = false, err = "", denied = false, serverMsg = "";
   // First choice: the bot's own backend, so app and Telegram share one assistant and one key.
   try {
     const payload = {
@@ -590,7 +590,14 @@ async function aiReply(job) {
         }
       }
       if (!acc.trim()) ok = false;
-    } else { err = "HTTP " + r.status; if (r.status === 403) denied = true; }
+    } else {
+      let j = null;
+      try { j = await r.json(); } catch (e) {}
+      serverMsg = (j && (j.msg || j.error)) || "";
+      err = serverMsg || ("HTTP " + r.status);
+      // A refusal or a limit is the server's final word: do not fall back to the key path.
+      if (r.status === 403 || r.status === 429) denied = true;
+    }
   } catch (e) { err = e.message || String(e); }
 
   const deadline = now() + 45000;
@@ -632,7 +639,7 @@ async function aiReply(job) {
   if (!ok) {
     S.msgs = S.msgs.filter((m) => m.id !== aiId);
     render();
-    await aiSay(aiFailLine(err));
+    await aiSay(serverMsg || aiFailLine(err));
     throw new Error(err || "مش قادر أوصل للمساعد");
   }
   rec.text = acc;
