@@ -4621,6 +4621,8 @@ const EN = {
   "الحصة النهاردة": "Today's allowance",
   "بنجيبها…": "Loading…",
   "من غير حد في الساعة": "No hourly limit",
+  "من غير حد": "No limit",
+  "من غير حد ساعة ولا يوم": "No hourly or daily limit",
   "في الساعة": "Per hour",
   "المتصفح": "Browser",
   "إنت على الموقع، مش جوه التطبيق": "You are on the website, not inside the app",
@@ -4883,12 +4885,13 @@ async function loadQuota() {
 }
 function quotaText() {
   if (!QUOTA.loaded) return tr("بنجيبها…");
+  if (QUOTA.unlimited) return tr("من غير حد");
   const cap = QUOTA.dayCap || 0;
   return Math.max(0, cap - (QUOTA.usedDay || 0)) + " / " + cap;
 }
 function quotaSub() {
   if (!QUOTA.loaded) return "";
-  if (QUOTA.role === "owner") return tr("من غير حد في الساعة");
+  if (QUOTA.unlimited) return tr("من غير حد ساعة ولا يوم");
   return tr("في الساعة") + ": " + (QUOTA.hourCap || 0);
 }
 const _openSettingsQuota = openSettings;
