@@ -3984,6 +3984,8 @@ async function vmSayReply(text) {
   speakArabic(text, () => { vmFace("🎙️"); vmSay("دوس واتكلم تاني، أو دوس «شوف الشاشة»."); });
 }
 
+window.openVoice = openVoice;
+
 function openVoice() {
   try { openVoiceInner(); } catch (e) { try { sheetPage("وضع الكلام", '<div class="vmwrap"><div class="vmstate">الشاشة مش قادرة تفتح: ' + esc(String((e && e.message) || e)) + "</div></div>"); } catch (x) { toast("وضع الكلام مش شغال على الجهاز ده"); } }
 }
