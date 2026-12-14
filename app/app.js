@@ -2822,3 +2822,206 @@ try {
   const avb = document.getElementById("av");
   if (avb) avb.onclick = openSettings;
 } catch (e) {}
+/* ---------- Connectors, final pass ----------
+   Line and brand marks instead of emoji, and a connected row never offers to connect again:
+   it shows the account it is connected with and a three-dot menu that lists what that
+   connection can really do. Everything still answers a tap. */
+
+const CN_ICONS = {
+  shoppay: '<svg viewBox="0 0 24 24"><path d="M6 8.5h12l-1 11.5H7z"/><path d="M9.2 8.5a2.8 2.8 0 0 1 5.6 0"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 13.8a3.6 3.6 0 0 0 5.1 0l2.3-2.3a3.6 3.6 0 0 0-5.1-5.1L11 7.7"/><path d="M14 10.2a3.6 3.6 0 0 0-5.1 0l-2.3 2.3a3.6 3.6 0 0 0 5.1 5.1l1.3-1.3"/></svg>',
+  onepassword: '<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="4.2"/><path d="M12.2 12.2 19 19"/><path d="M15.6 15.6 14 17.2"/><path d="M18 18 16.4 19.6"/></svg>',
+  calendar: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3.5v4M16 3.5v4"/></svg>',
+  google: '<svg class="brand" viewBox="0 0 24 24"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.7 4.7 0 0 1-2 3.1v2.6h3.2c1.9-1.7 3-4.3 3-7.6z"/><path fill="#34A853" d="M12 22c2.6 0 4.8-.9 6.4-2.3l-3.2-2.5c-.9.6-2 .9-3.2.9-2.5 0-4.6-1.7-5.4-3.9H3.3v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.6 14.2a6 6 0 0 1 0-3.8V7.8H3.3a10 10 0 0 0 0 8.9l3.3-2.5z"/><path fill="#EA4335" d="M12 6.1c1.4 0 2.7.5 3.7 1.4l2.8-2.8A10 10 0 0 0 3.3 7.8l3.3 2.6C7.4 7.8 9.5 6.1 12 6.1z"/></svg>',
+  telegram: '<svg viewBox="0 0 24 24"><path d="M20.4 4.6 3.9 10.9c-.8.3-.8 1.3.1 1.6l4 1.2 1.5 4.5c.2.7 1.1.9 1.6.3l2.2-2.3 3.9 2.8c.6.4 1.4.1 1.6-.6l2.5-12.5c.2-.9-.6-1.6-1.4-1.3z"/><path d="M8 13.7 16.7 8"/></svg>',
+  contacts: '<svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><circle cx="12" cy="10" r="2.5"/><path d="M8.3 17.2c.7-1.7 2.1-2.6 3.7-2.6s3 .9 3.7 2.6"/></svg>',
+  outlook: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5 12 13l7.5-5.5"/></svg>',
+  linear: '<svg viewBox="0 0 24 24"><path d="M4.2 14.6 9.4 19.8M4.2 10.2 13.8 19.8M5.8 6.4 17.6 18.2M9.2 4.6 19.4 14.8"/></svg>',
+  notion: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8.6 16.6v-9.2l6.8 9.2v-9.2"/></svg>',
+  slack: '<svg viewBox="0 0 24 24"><path d="M9.4 3.6v7.2M14.6 13.2v7.2M3.6 14.6h7.2M13.2 9.4h7.2"/><path d="M7.2 9.4H6a1.8 1.8 0 0 1 0-3.6"/></svg>',
+  granola: '<svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>',
+  bank: '<svg viewBox="0 0 24 24"><path d="M3.5 10 12 4.5 20.5 10"/><path d="M5.8 10v8M9.7 10v8M14.3 10v8M18.2 10v8M3.5 20.5h17"/></svg>',
+};
+
+function cnIcon(id) { return CN_ICONS[id] || CN_ICONS.link; }
+
+function cnState() {
+  const providers = (S.user && S.user.providerData) || [];
+  return {
+    email: (settings().email || (S.user && S.user.email) || "").trim(),
+    googleOn: providers.some((p) => p.providerId === "google.com"),
+    phone: settings().phone || "",
+    nativeOn: !!isWrapper,
+    providers,
+  };
+}
+
+function cnRows() {
+  const st = cnState();
+  const connected = [];
+  connected.push({ id: "google", name: "Google Workspace", on: st.googleOn, sub: st.googleOn ? st.email : "" });
+  connected.push({ id: "telegram", name: "Telegram", on: !!st.phone, sub: st.phone || "" });
+  if (st.nativeOn) {
+    connected.push({ id: "contacts", name: "Contacts", on: true, sub: "جهات اتصال الموبايل" });
+    connected.push({ id: "calendar", name: "Calendar", on: true, sub: "تقويم الموبايل" });
+  }
+  const on = connected.filter((r) => r.on);
+  const suggested = [
+    { id: "shoppay", name: "Shop Pay" },
+    { id: "link", name: "Link" },
+    { id: "onepassword", name: "1Password" },
+  ];
+  if (!st.nativeOn) suggested.push({ id: "calendar", name: "Calendar" });
+  return [
+    { title: "مقترح", items: suggested },
+    { title: "متصل", items: on },
+    { title: "موصلات تانية", items: [
+      { id: "outlook", name: "Outlook" },
+      { id: "linear", name: "Linear" },
+      { id: "notion", name: "Notion" },
+      { id: "slack", name: "Slack" },
+      { id: "granola", name: "Granola" },
+      { id: "bank", name: "Bank accounts" },
+    ] },
+  ];
+}
+
+function cnRowHtml(it) {
+  const right = it.on
+    ? '<span class="cnsubR">' + esc(it.sub || "متصل") + '</span><span class="cndots">•••</span>'
+    : '<span class="cnact">اربط</span><span class="cnchev">›</span>';
+  return '<button class="cnrow" data-cn="' + it.id + '">' +
+    '<span class="cnico">' + cnIcon(it.id) + "</span>" +
+    '<span class="cnmain"><span class="cnname">' + esc(it.name) + "</span>" +
+    (it.on && it.sub ? '<span class="cnsub">' + esc(it.sub) + "</span>" : "") + "</span>" +
+    '<span class="cnright">' + right + "</span></button>";
+}
+
+function cnExplain(title, body) {
+  sheetPage(title, '<div class="cnnote">' + esc(body) + "</div>" +
+    grp("", row2({ icon: "↩️", label: "رجوع", id: "cnBack" })));
+  const b = document.getElementById("cnBack");
+  if (b) b.onclick = () => openConnectors();
+}
+
+function cnMenu(title, lines, actions) {
+  const body = lines.map((l) => '<div class="cnnote">' + esc(l) + "</div>").join("") +
+    grp("", actions.map((a) => row2({ icon: a.icon, label: a.label, id: a.id })).join("")) +
+    grp("", row2({ icon: "↩️", label: "رجوع", id: "cnBack" }));
+  sheetPage(title, body);
+  for (const a of actions) {
+    const el = document.getElementById(a.id);
+    if (el) el.onclick = a.run;
+  }
+  const b = document.getElementById("cnBack");
+  if (b) b.onclick = () => openConnectors();
+}
+
+openConnectors = function () {
+  const secs = cnRows().filter((s) => s.items.length);
+  const body = '<div class="cnwrap" id="cnWrap">' + secs.map((s, i) =>
+    '<div class="cnsec" data-sec="' + i + '">' + esc(s.title) + "</div>" +
+    '<div class="cncard" data-card="' + i + '">' + s.items.map(cnRowHtml).join("") + "</div>").join("") +
+    '<div class="cnnote" id="cnEmpty" hidden>مفيش موصل بالاسم ده.</div></div>';
+  sheetPage("الموصلات", body, '<button class="xbtn" id="cnSearch" aria-label="بحث">⌕</button>');
+  const sh = document.getElementById("sheet");
+  if (sh) sh.classList.add("cn-sheet");
+
+  const search = document.getElementById("cnSearch");
+  if (search) search.onclick = () => {
+    let q = document.getElementById("cnq");
+    if (q) { q.focus(); return; }
+    const box = document.createElement("div");
+    box.className = "cnsearchbox";
+    box.innerHTML = '<input id="cnq" placeholder="ابحث: جوجل، Google، تيليجرام…" autocomplete="off">';
+    const wrap = document.getElementById("cnWrap");
+    wrap.parentNode.insertBefore(box, wrap);
+    q = document.getElementById("cnq");
+    const norm = (s) => String(s || "").toLowerCase().replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim();
+    q.oninput = () => {
+      const v = norm(q.value);
+      let shown = 0;
+      for (const row of document.querySelectorAll("#cnWrap .cnrow")) {
+        const id = row.dataset.cn;
+        const text = norm((row.textContent || "") + " " + (CN_ALIAS[id] || ""));
+        const hit = !v || text.indexOf(v) >= 0;
+        row.style.display = hit ? "" : "none";
+        if (hit && v) shown++;
+      }
+      for (const card of document.querySelectorAll("#cnWrap .cncard")) {
+        const any = Array.from(card.querySelectorAll(".cnrow")).some((r) => r.style.display !== "none");
+        card.style.display = any ? "" : "none";
+        const head = document.querySelector('#cnWrap .cnsec[data-sec="' + card.dataset.card + '"]');
+        if (head) head.style.display = any ? "" : "none";
+      }
+      const empty = document.getElementById("cnEmpty");
+      if (empty) empty.hidden = !(v && !shown);
+    };
+    q.focus();
+  };
+
+  for (const row of document.querySelectorAll("#cnWrap .cnrow")) {
+    row.onclick = async () => {
+      const id = row.dataset.cn;
+      const st = cnState();
+      if (id === "google") {
+        if (st.googleOn) {
+          const only = st.providers.length < 2;
+          return cnMenu("Google Workspace", [
+            "مربط بالإيميل: " + (st.email || "—"),
+            only ? "ده طريقة الدخول الوحيدة دلوقتي، فالفصل مش متاح قبل ما تضيف طريقة تانية." : "تقدر تفصل جوجل وتفضل داخل بالإيميل.",
+          ], only ? [] : [{
+            id: "cnUnlinkGoogle", icon: "🔓", label: "افصل جوجل",
+            run: async () => {
+              try { await unlink(S.user, "google.com"); toast("اتفصل جوجل"); openConnectors(); }
+              catch (e) { toast(connAr(e)); }
+            },
+          }]);
+        }
+        if (isWrapper) return cnExplain("Google Workspace", "جوجل بيمنع تسجيل الدخول جوه التطبيقات من نوع WebView، فمش هينفع نربط من هنا. افتح الموقع في المتصفح واربط من هناك، أو استخدم كود الإيميل.");
+        try {
+          await linkWithPopup(S.user, new GoogleAuthProvider());
+          toast("اتربط بجوجل");
+          openConnectors();
+        } catch (e) { cnExplain("Google Workspace", connAr(e)); }
+        return;
+      }
+      if (id === "telegram") {
+        if (st.phone) {
+          return cnMenu("Telegram", ["الشات مربوط بالرقم: " + st.phone], [
+            { id: "cnReBind", icon: "🔁", label: "إعادة الربط", run: () => { closeSheet(); openTelegramBind(); } },
+            { id: "cnUnbind", icon: "🔓", label: "افصل تيليجرام", run: async () => {
+                try { await bindCall("unbind"); toast("اتفصل"); openConnectors(); }
+                catch (e) { toast(errAr(e)); }
+              } },
+          ]);
+        }
+        closeSheet();
+        return openTelegramBind();
+      }
+      if (id === "contacts") {
+        if (isWrapper && window.Native && window.Native.contacts) {
+          closeSheet();
+          window.Native.contacts();
+          return;
+        }
+        return cnExplain("Contacts", "جهات الاتصال بتشتغل في نسخة الأندرويد بس، ومن جوه التطبيق على الموبايل.");
+      }
+      if (id === "calendar") {
+        if (isWrapper && window.Native && window.Native.calendar) {
+          closeSheet();
+          window.Native.calendar(14);
+          return;
+        }
+        return cnExplain("Calendar", "تقويم الموبايل بيشتغل في نسخة الأندرويد بس. جوجل كالندر هيتضاف لما الربط بجوجل يشتغل من المتصفح.");
+      }
+      const names = { shoppay: "Shop Pay", link: "Link", onepassword: "1Password", outlook: "Outlook", linear: "Linear", notion: "Notion", slack: "Slack", granola: "Granola", bank: "Bank accounts" };
+      return cnExplain(names[id] || id, "الموصل ده لسه مش متاح في التطبيق. لما يبقى فيه ربط حقيقي هيظهر هنا، ومش هدّعي إنه شغال قبل كده.");
+    };
+  }
+};
+
+try {
+  const avb = document.getElementById("av");
+  if (avb) avb.onclick = openSettings;
+} catch (e) {}
