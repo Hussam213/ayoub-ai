@@ -4362,6 +4362,9 @@ const EN = {
   "بنجيبها…": "Loading…",
   "من غير حد في الساعة": "No hourly limit",
   "في الساعة": "Per hour",
+  "المتصفح": "Browser",
+  "إنت على الموقع، مش جوه التطبيق": "You are on the website, not inside the app",
+  "اتصال بين حسابك وحساب تاني بموافقة الطرفين": "A link between your account and someone else's, agreed by both sides",
   "الملفات": "Files",
 };
 
@@ -4514,3 +4517,14 @@ openSettings = function () {
   const had = QUOTA.loaded;
   loadQuota().then(() => { if (!had && $("quotaRow")) openSettings(); });
 };
+
+
+/* The settings button was bound to an earlier copy of openSettings, so wrapping the function is
+   not enough: listen for the button itself and refresh the allowance once the server answers. */
+document.addEventListener("click", (e) => {
+  const t = e.target && e.target.closest ? e.target.closest("button.brand, [data-s='account']") : null;
+  if (!t) return;
+  const had = QUOTA.loaded;
+  loadQuota().then(() => { if (!had && $("quotaRow")) openSettings(); });
+}, true);
+if (S.user) loadQuota();
