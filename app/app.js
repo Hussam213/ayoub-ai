@@ -218,13 +218,16 @@ function draftOf(m) {
   return r ? r[1].trim() : null;
 }
 
-function bubbleBody(m) {
+function bubbleBody(m, thumbs) {
   let text = m.text || "";
   const d = draftOf(m);
   if (d) text = text.replace(/<draft>[\s\S]*?<\/draft>/i, "").trim();
   let html = text ? md(text) : "";
   const md0 = m.media;
-  if (md0) {
+  if (thumbs && thumbs.length > 1) {
+    html += '<div class="thumbs">' + thumbs.map((tid) =>
+      '<img data-mid="' + tid + '" alt="صورة" src="">').join("") + "</div>";
+  } else if (md0) {
     if (md0.kind === "image") html += '<img class="ph" data-mid="' + m.id + '" alt="صورة" src="' + (md0.thumb || "") + '">';
     else if (md0.kind === "audio") html += '<audio controls data-mid="' + m.id + '"></audio>';
     else {
@@ -257,8 +260,24 @@ function render() {
   if (!arr.length) {
     frag.push('<div class="empty">ابعت أول رسالة. الشات واحد بس، وكل حاجة بتتسجل هنا.<br>من علامة + تقدر تبعت صورة أو ملف أو فويس نوت.</div>');
   }
+  const batch = {}, skip = new Set();
+  for (let i = 1; i < arr.length; i++) {
+    const a = arr[i - 1], b = arr[i];
+    const ok = a.role === "user" && b.role === "user" && a.media && b.media &&
+      a.media.kind === "image" && b.media.kind === "image" &&
+      !(b.reactions && Object.keys(b.reactions).length) &&
+      Math.abs((b.ts || 0) - (a.ts || 0)) < 5000;
+    if (!ok) continue;
+    const key = batch[a.id] || a.id;
+    batch["_" + key] = batch["_" + key] || [a.id];
+    batch["_" + key].push(b.id);
+    batch[b.id] = key;
+    skip.add(b.id);
+  }
   let lastDay = "";
   for (const m of arr) {
+    if (skip.has(m.id)) continue;
+    const thumbs = batch["_" + m.id] || null;
     const day = fmtD(m.ts || now());
     if (day !== lastDay) { frag.push('<div class="empty" style="padding:8px">' + day + "</div>"); lastDay = day; }
     const me = m.role === "user";
@@ -269,7 +288,7 @@ function render() {
     frag.push(
       '<div class="row ' + (me ? "me" : "ai") + '" data-i="' + m.id + '">' +
         '<span class="time">' + fmtT(m.ts || now()) + "</span>" +
-        '<div class="bub">' + bubbleBody(m) + reacts +
+        '<div class="bub">' + bubbleBody(m, thumbs) + reacts +
           (me ? '<div class="meta">' + stateLine(m) + "</div>" : "") + tl +
         "</div>" +
       "</div>"
@@ -1104,10 +1123,10 @@ function autoGrow() {
 
 function openPlus() {
   const body = '<div class="grab"></div><div class="tiles">' +
-    '<button data-p="cam"><i>📷</i>كاميرا</button>' +
-    '<button data-p="pho"><i>🖼️</i>صور</button>' +
-    '<button data-p="fil"><i>📎</i>ملفات</button>' +
-    '<button data-p="voice"><i>🎤</i>تسجيل صوتي</button>' +
+    '<button data-p="cam"><svg viewBox="0 0 24 24"><path d="M4 8.5h3l1.4-2h7.2L17 8.5h3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></svg>كاميرا</button>' +
+    '<button data-p="pho"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 17l4.5-4.5 3.5 3.5 3-3 4 4"/></svg>صور</button>' +
+    '<button data-p="fil"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2.4h7.4a2 2 0 0 1 2 2v7.6a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z"/></svg>ملفات</button>' +
+    '<button data-p="voice"><svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg>تسجيل صوتي</button>' +
     "</div>" +
     '<div class="empty">لحد ' + LIM.files + ' عناصر في الرسالة · الملف لحد ' + LIM.fileMB + ' ميجا · الرسالة لحد ' + LIM.msgMB + ' ميجا · الفويس لحد 5 دقايق.</div>';
   sheet("إرفاق", body);
