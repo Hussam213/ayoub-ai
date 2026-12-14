@@ -2,7 +2,7 @@
 // assistant prompt as the bot and the site, so one assistant serves all three.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
-  getAuth, signInAnonymously, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
+  getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
   signOut, updateProfile, setPersistence, browserLocalPersistence,
   signInWithEmailAndPassword, createUserWithEmailAndPassword, linkWithPopup, unlink
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
