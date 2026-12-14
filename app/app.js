@@ -3944,6 +3944,77 @@ try {
     return _send0(t, o);
   };
 } catch (e) {}
+
+/* ---------- reminders that arrive while the app is closed ----------
+   The phone holds the schedule (an alarm plus a saved copy), so nothing here depends on the app
+   being open, on a server, or on a paid service. Arabic time words are read directly. */
+function parseRemind(text) {
+  const t = String(text || "").trim();
+  const m = /(?:^|\s)(?:فكرني|فكّرني|ذكرني|ذكّرني|نبهني|نبّهني|remind me)(?=\s|$)/i.exec(t);
+  if (!m) return null;
+  let rest = t.slice(m.index + m[0].length).trim();
+  if (!rest) return null;
+  const everyDay = /(كل يوم|كل صباح|كل صبح|every day|every morning)/i.test(rest);
+  rest = rest.replace(/(كل يوم|كل صباح|كل صبح|every day|every morning)/ig, " ").trim();
+  const now0 = new Date();
+  const at = new Date(now0.getTime());
+  let found = false;
+  const inM = /(?:بعد|في خلال|after)\s*(\d+)?\s*(دقيقة|دقايق|دقيقتين|ساعة|ساعتين|ساعات|يوم|يومين|أيام|minute|minutes|hour|hours|day|days)/i.exec(rest);
+  if (inM) {
+    const n = inM[1] ? parseInt(inM[1], 10) : (/ساعتين|two hours/i.test(inM[2]) ? 2 : /دقيقتين/.test(inM[2]) ? 2 : /يومين/.test(inM[2]) ? 2 : 1);
+    const unit = inM[2];
+    const ms = /دقيق|دقايق|دقائق|minute/i.test(unit) ? 60000 : /ساع|hour/i.test(unit) ? 3600000 : 86400000;
+    at.setTime(now0.getTime() + n * ms);
+    rest = rest.replace(inM[0], " ").trim();
+    found = true;
+  } else if (/(بكرة|بكره|غداً|غدا|tomorrow)/i.test(rest)) {
+    at.setDate(at.getDate() + 1);
+    at.setHours(9, 0, 0, 0);
+    rest = rest.replace(/(بكرة|بكره|غداً|غدا|tomorrow)/ig, " ").trim().replace(/^(الصبح|صباحا|صباحاً)\s*/, "").trim();
+    found = true;
+  } else if (/(الصبح|صباحا|صباحاً|morning)/i.test(rest) && everyDay) {
+    at.setHours(8, 0, 0, 0);
+    if (at.getTime() <= now0.getTime()) at.setDate(at.getDate() + 1);
+    rest = rest.replace(/(الصبح|صباحا|صباحاً|morning)/ig, " ").trim();
+    found = true;
+  }
+  const clock = /(?:الساعة|ساعة|at)\s*(\d{1,2})(?::(\d{2}))?/i.exec(rest);
+  if (clock) {
+    const h = parseInt(clock[1], 10), mi = clock[2] ? parseInt(clock[2], 10) : 0;
+    if (h >= 0 && h <= 23) {
+      at.setHours(h, mi, 0, 0);
+      if (at.getTime() <= now0.getTime()) at.setDate(at.getDate() + 1);
+      rest = rest.replace(clock[0], " ").trim();
+      found = true;
+    }
+  }
+  if (!found) return null;
+  const body = rest.replace(/^(?:إن|ان|عشان|أن|that|to)\s+/i, "").replace(/\s+/g, " ").trim();
+  return { at: at.getTime(), everyDay, text: body || "تذكير" };
+}
+
+function maybeRemind(text) {
+  const r = parseRemind(text);
+  if (!r) return false;
+  const N = window.Native;
+  if (!N || !N.remindAt) { aiSay("التذكيرات بتشتغل من جوه تطبيق الأندرويد بس."); return true; }
+  const id = "rm" + r.at;
+  let res = "";
+  try { res = String(N.remindAt(r.at, id, r.text, !!r.everyDay)); } catch (e) { res = "fail"; }
+  const when = new Date(r.at).toLocaleString("ar-EG", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric" });
+  if (res === "fail") { aiSay("مش قادر أحجز التذكير ده على الجهاز. جرّب وقت تاني."); return true; }
+  const late = res === "window" ? " (أندرويد ممكن يأخره دقايق لو مش مديني إذن التذكيرات الدقيقة)" : "";
+  aiSay("تمام، هفكرك " + (r.everyDay ? "كل يوم" : "") + " الساعة " + when + ": " + r.text + late);
+  return true;
+}
+
+try {
+  const _send1 = send;
+  send = function (t, o) {
+    try { if (maybeRemind(t)) return; } catch (e) {}
+    return _send1(t, o);
+  };
+} catch (e) {}
 /* ---------- the Telegram row asks the server, every time the sheet opens ----------
    The bot and the bind screen both read the server's binding, but the connectors row read a
    local setting that only the app's own bind flow ever wrote. So a bind done from the bot showed
