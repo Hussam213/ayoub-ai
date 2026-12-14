@@ -4003,7 +4003,7 @@ function openVoiceInner(auto) {
       '<button class="vmic" id="vmMic" aria-label="ابدأ الكلام">🎤</button>' +
       '<button class="vmsee" id="vmSee"><span>👁️</span><span>شوف الشاشة</span></button>' +
       '<button class="vmsee" id="vmFloat"><span>🔘</span><span>شريط التحكم</span></button>' +
-      '<div class="vmnote">الصوت بيتسجل من المايك، والرد بيتقري عليك بصوت الموبايل. الشاشة أندرويد بيسألك عليها كل مرة، ومفيش تسجيل أو صورة بتتحفظ على السيرفر.</div>' +
+      '<div class="vmnote">الصوت بيتسجل من المايك، والرد بيتقري عليك بصوت الموبايل. الشاشة أندرويد بيسألك عليها مرة واحدة في الجلسة، وبعدها بيتابع من غير ما يسأل تاني. مفيش تسجيل أو صورة بتتحفظ على السيرفر.</div>' +
     '</div>');
   const mic = $("vmMic");
   if (mic) mic.onclick = () => { if (vmBusy) return; if (vmRec && vmRec.state === "recording") vmStop(); else vmStart(); };
@@ -4396,8 +4396,8 @@ const EN = {
   "وقفت. دوس على 🎙️ لما تحب تكمّل.": "Stopped. Tap 🎙️ when you want to carry on.",
   "دوس على الزرار واتكلم، وأنا هرد عليك بصوت. أو خليني أشوف الشاشة وأتكلم فيها معاك.":
     "Tap the button and talk, and I will answer out loud. Or let me look at your screen and talk about it.",
-  "الصوت بيتسجل من المايك، والرد بيتقري عليك بصوت الموبايل. الشاشة أندرويد بيسألك عليها كل مرة، ومفيش تسجيل أو صورة بتتحفظ على السيرفر.":
-    "Your voice is recorded from the mic and the answer is read out by the phone. Android asks you about the screen every time, and nothing is kept on the server.",
+  "الصوت بيتسجل من المايك، والرد بيتقري عليك بصوت الموبايل. الشاشة أندرويد بيسألك عليها مرة واحدة في الجلسة، وبعدها بيتابع من غير ما يسأل تاني. مفيش تسجيل أو صورة بتتحفظ على السيرفر.":
+    "Your voice is recorded from the mic and the answer is read out by the phone. Android asks about the screen once per session, then it keeps watching without asking again. Nothing is kept on the server.",
   "رسالة": "Message",
   "إرفاق": "Attach",
   "كاميرا": "Camera",
