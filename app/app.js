@@ -884,44 +884,46 @@ function sheetNotify() {
 /* ---------- native bridge (APK only) ---------- */
 const NAT = () => (window.Native && window.Native.available ? window.Native : null);
 
-async function nativeTry(kind) {
+function nativeTry(kind) {
   const n = NAT();
   if (!n) { toast("دي في نسخة الأندرويد بس"); return; }
-  try {
-    if (kind === "contacts") {
-      const raw = n.contacts();
-      const list = JSON.parse(raw || "[]");
-      if (list.error) return nativeErr(list.error);
-      sheet("جهات الاتصال", '<div class="empty">' + list.length + " جهة اتصال متاحة.</div>" +
-        '<button class="srow" id="cnSend"><span class="ic">📤</span><span>ابعت للمساعد إن الموصل شغال</span></button>');
-      $("cnSend").onclick = () => { closeSheet(); send("الموصل شغال: " + list.length + " جهة اتصال على الموبايل. لو قلتلك «ابعت لفلان» هستخدمهم."); };
-    }
-    if (kind === "calendar") {
-      const raw = n.calendar(14);
-      const list = JSON.parse(raw || "[]");
-      if (list.error) return nativeErr(list.error);
-      const body = list.length
-        ? '<div class="tlist">' + list.slice(0, 40).map((e) => '<div class="trow"><span class="tico">📅</span><span class="tt"><span class="tn">' + esc(e.title || "حدث") + '</span><span class="td">' + esc(e.when || "") + "</span></span></div>").join("") + "</div>"
-        : '<div class="empty">مفيش أحداث في الـ14 يوم الجايين.</div>';
-      sheet("التقويم", body + '<button class="srow" id="calSend"><span class="ic">📤</span><span>ابعت الأحداث للمساعد</span></button>');
-      $("calSend").onclick = () => {
-        closeSheet();
-        send("دي أحداث التقويم عندي: " + list.slice(0, 30).map((e) => (e.when || "") + " — " + (e.title || "")).join(" / "));
-      };
-    }
-    if (kind === "location") {
-      window.onNativeLocation = (json) => {
-        let o = {};
-        try { o = JSON.parse(json || "{}"); } catch (e) {}
-        if (o.error) return nativeErr(o.error);
-        sheet("الموقع", '<div class="empty">مكانك الحالي: ' + (o.address || (o.lat + ", " + o.lon)) + "</div>" +
-          '<button class="srow" id="locSend"><span class="ic">📤</span><span>ابعت مكاني للمساعد</span></button>');
-        $("locSend").onclick = () => { closeSheet(); send("مكاني دلوقتي: " + (o.address || o.lat + ", " + o.lon)); };
-      };
-      n.location();
-    }
-  } catch (e) { nativeErr(e.message || String(e)); }
+  if (kind === "contacts") { toast("بقرا جهات الاتصال…"); n.contacts(); }
+  if (kind === "calendar") { toast("بقرا التقويم…"); n.calendar(14); }
+  if (kind === "location") { toast("بجيب مكانك…"); n.location(); }
 }
+
+function parseJ(raw) { try { return JSON.parse(raw || "[]"); } catch (e) { return []; } }
+
+window.onNativeContacts = (raw) => {
+  const list = parseJ(raw);
+  if (list.error) return nativeErr(list.error);
+  sheet("جهات الاتصال", '<div class="empty">' + list.length + " جهة اتصال متاحة.</div>" +
+    '<button class="srow" id="cnSend"><span class="ic">📤</span><span>ابعت للمساعد إن الموصل شغال</span></button>');
+  $("cnSend").onclick = () => { closeSheet(); send("الموصل شغال: " + list.length + " جهة اتصال على الموبايل. لو قلتلك «ابعت لفلان» هستخدمهم."); };
+};
+
+window.onNativeCalendar = (raw) => {
+  const list = parseJ(raw);
+  if (list.error) return nativeErr(list.error);
+  const body = list.length
+    ? '<div class="tlist">' + list.slice(0, 40).map((e) => '<div class="trow"><span class="tico">📅</span><span class="tt"><span class="tn">' + esc(e.title || "حدث") + '</span><span class="td">' + esc(e.when || "") + "</span></span></div>").join("") + "</div>"
+    : '<div class="empty">مفيش أحداث في الـ14 يوم الجايين.</div>';
+  sheet("التقويم", body + '<button class="srow" id="calSend"><span class="ic">📤</span><span>ابعت الأحداث للمساعد</span></button>');
+  $("calSend").onclick = () => {
+    closeSheet();
+    send("دي أحداث التقويم عندي: " + list.slice(0, 30).map((e) => (e.when || "") + " — " + (e.title || "")).join(" / "));
+  };
+};
+
+window.onNativeLocation = (raw) => {
+  const o = parseJ(raw);
+  const obj = Array.isArray(o) ? {} : o;
+  if (obj.error) return nativeErr(obj.error);
+  const where = obj.address || (obj.lat + ", " + obj.lon);
+  sheet("الموقع", '<div class="empty">مكانك الحالي: ' + esc(where) + "</div>" +
+    '<button class="srow" id="locSend"><span class="ic">📤</span><span>ابعت مكاني للمساعد</span></button>');
+  $("locSend").onclick = () => { closeSheet(); send("مكاني دلوقتي: " + where); };
+};
 
 function nativeErr(msg) {
   sheet("مش شغال", '<div class="empty">' + esc(msg) + '</div><div class="empty">لو ده إذن، دوّر على «الموصلات» تاني وبوافق على الإذن.</div>');
