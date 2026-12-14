@@ -3672,3 +3672,85 @@ try {
     })();
   };
 } catch (e) {}
+/* ---------- updating the app from inside the app ----------
+   He should not have to hunt for an APK by hand every time. The app asks a small version file
+   next to the site, and only when the published code is newer than the installed one does a
+   quiet bar appear. Tapping it downloads the file natively, checks the published sha256, and
+   opens the installer. Nothing is shown when there is nothing new. */
+
+const UPDATE_URL = "https://hussam213.github.io/ayoub-ai/app/version.json";
+let updInfo = null, updBusy = false;
+
+function updBar() {
+  let el = document.getElementById("updBar");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "updBar";
+    el.className = "updbar";
+    el.hidden = true;
+    const host = document.getElementById("app") || document.body;
+    host.insertBefore(el, host.firstChild.nextSibling);
+  }
+  return el;
+}
+
+function showUpdate(info) {
+  const el = updBar();
+  el.hidden = false;
+  el.innerHTML = '<button class="updgo"><span class="updt">فيه نسخة جديدة (' + esc(info.name || info.code) + ")</span>" +
+    '<span class="updn">' + esc(info.notes || "اضغط للتحديث") + "</span></button>";
+  el.querySelector(".updgo").onclick = () => startUpdate();
+}
+
+function startUpdate() {
+  if (updBusy || !updInfo) return;
+  const N = window.Native;
+  if (!N || !N.update) { toast("التحديث من جوه التطبيق بيشتغل في نسخة الأندرويد بس"); return; }
+  updBusy = true;
+  const el = updBar();
+  el.hidden = false;
+  el.innerHTML = '<div class="updgo"><span class="updt">بنزّل النسخة الجديدة…</span><span class="updn" id="updPct">0%</span></div>';
+  N.update(updInfo.apk, updInfo.sha256 || "");
+}
+
+window.onUpdateProgress = (pct) => {
+  const p = document.getElementById("updPct");
+  if (p) p.textContent = pct >= 0 ? pct + "%" : "…";
+  if (pct === 100) { const t = document.querySelector("#updBar .updt"); if (t) t.textContent = "بنفتح المثبّت…"; }
+};
+
+window.onUpdateFail = (msg) => {
+  updBusy = false;
+  const el = updBar();
+  el.hidden = false;
+  el.innerHTML = '<button class="updgo"><span class="updt">التحديث مكمّلش</span>' +
+    '<span class="updn">' + esc(msg || "جرّب تاني") + "</span></button>";
+  el.querySelector(".updgo").onclick = () => startUpdate();
+};
+
+window.onUpdateNeedPermission = () => {
+  updBusy = false;
+  const el = updBar();
+  el.hidden = false;
+  el.innerHTML = '<button class="updgo"><span class="updt">محتاج إذن التثبيت مرة واحدة</span>' +
+    '<span class="updn">من الإعدادات اللي فتحتها: فعّل «السماح من هذا المصدر» لتطبيق AYOUB Ai، وارجع واضغط هنا تاني.</span></button>';
+  el.querySelector(".updgo").onclick = () => startUpdate();
+};
+
+async function checkUpdate(quiet) {
+  if (!isWrapper || !window.Native || !window.Native.versionCode) return;
+  try {
+    const r = await fetch(UPDATE_URL + "?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const j = await r.json();
+    const have = Number(window.Native.versionCode() || 0);
+    if (Number(j.code || 0) > have) { updInfo = j; showUpdate(j); }
+    else if (!quiet) toast("إنت على أحدث نسخة");
+  } catch (e) { if (!quiet) toast("مش قادر أشوف النسخ الجديدة دلوقتي"); }
+}
+
+try {
+  setTimeout(() => checkUpdate(true), 2500);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(true); });
+  window.checkUpdate = checkUpdate;
+} catch (e) {}
