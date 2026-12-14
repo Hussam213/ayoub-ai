@@ -633,8 +633,51 @@ async function aiReply(job) {
     } else {
       let j = null;
       try { j = await r.json(); } catch (e) {}
-      serverMsg = (j && (j.msg || j.error)) || "";
+      const code = (j && j.error) || "";
+      serverMsg = (j && j.msg) || "";
       err = serverMsg || ("HTTP " + r.status);
+      // The session ran out, not the account: refresh the token once and try again, and if that
+      // still fails, put the sign-in screen back instead of leaving him stuck in a dead chat.
+      if ((r.status === 401 || code === "auth") && S.user) {
+        let fresh = "";
+        try { fresh = await S.user.getIdToken(true); } catch (e) {}
+        if (fresh) {
+          payload.token = fresh;
+          try {
+            const r2 = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
+              method: "POST", headers: { "content-type": "application/json" },
+              body: JSON.stringify(payload), signal: AbortSignal.timeout(45000)
+            });
+            if (r2.ok && r2.body) {
+              const rd = r2.body.getReader();
+              const dec2 = new TextDecoder();
+              let buf2 = "";
+              while (true) {
+                const { done, value } = await rd.read();
+                if (done) break;
+                buf2 += dec2.decode(value, { stream: true });
+                const lines = buf2.split("\n");
+                buf2 = lines.pop() || "";
+                for (const l of lines) {
+                  if (!l.startsWith("data:")) continue;
+                  try {
+                    const jj = JSON.parse(l.slice(5));
+                    if (jj.t) { acc += jj.t; rec.text = acc; render(); flush(false); }
+                    if (jj.shot) addShot(jj.shot);
+                    if (jj.done) ok = true;
+                    if (jj.error) err = jj.msg || "خطأ";
+                  } catch (e) {}
+                }
+              }
+              if (!acc.trim()) ok = false;
+              if (ok) serverMsg = "";
+            }
+          } catch (e) {}
+        }
+      }
+      if (!ok && (r.status === 401 || code === "auth")) {
+        try { $("gate").hidden = false; } catch (e) {}
+      }
       // A refusal or a limit is the server's final word: do not fall back to the key path.
     }
   } catch (e) { err = e.message || String(e); }
