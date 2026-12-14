@@ -797,7 +797,7 @@ function sheetContact() {
 function sheetTheme() {
   const t = settings().theme || "system";
   const body = '<div class="seg" id="thSeg">' +
-    ["system", "light", "dark"].map((k) => '<button data-th="' + k + '" class="' + (t === k ? "on" : "") + '">' + { system: "System", light: "Light", dark: "Dark" }[k] + "</button>").join("") +
+    ["system", "light", "dark"].map((k) => '<button data-th="' + k + '" class="' + (t === k ? "on" : "") + '">' + { system: "حسب النظام", light: "فاتح", dark: "غامق" }[k] + "</button>").join("") +
     '</div><div class="empty">الاختيار على الموبايل ده بس.</div>';
   sheet("المظهر", body);
   for (const b of $("thSeg").children) b.onclick = async () => {
@@ -1589,6 +1589,23 @@ function row2(o) {
 
 const sw2 = (on, id) => '<span class="sw2' + (on ? " on" : "") + '" id="' + id + '"><i></i></span>';
 
+
+/* line icons for the settings rows, same weight as the connector marks */
+const SET_ICONS = {
+  telegram: '<svg viewBox="0 0 24 24"><path d="M20.5 4.6 3.8 10.8c-.6.2-.6 1 .1 1.2l4.2 1.3 1.5 4.4c.2.6 1 .8 1.4.3l2.2-2.4 3.9 2.8c.5.4 1.2.1 1.4-.5l2.4-12.2c.2-.8-.5-1.4-1.2-1.1z"/><path d="M8.1 13.3 17 7.6"/></svg>',
+  account: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.4" r="3.4"/><path d="M5.5 20c.9-3.4 3.4-5.2 6.5-5.2s5.6 1.8 6.5 5.2"/></svg>',
+  privacy: '<svg viewBox="0 0 24 24"><path d="M12 3.5 5 6.2v5.5c0 4.2 2.8 7.4 7 8.8 4.2-1.4 7-4.6 7-8.8V6.2z"/><path d="M9.3 12.1 11.4 14l3.4-3.6"/></svg>',
+  connectors: '<svg viewBox="0 0 24 24"><path d="M10.4 13.6a3.6 3.6 0 0 0 5.1 0l2.2-2.2a3.6 3.6 0 0 0-5.1-5.1l-1.2 1.2"/><path d="M13.6 10.4a3.6 3.6 0 0 0-5.1 0l-2.2 2.2a3.6 3.6 0 0 0 5.1 5.1l1.2-1.2"/></svg>',
+  vault: '<svg viewBox="0 0 24 24"><circle cx="9.2" cy="9.2" r="4"/><path d="M12.1 12.1 19 19"/><path d="M15.7 15.7 14.2 17.2"/><path d="M18.1 18.1 16.6 19.6"/></svg>',
+  bell: '<svg viewBox="0 0 24 24"><path d="M7.4 10.3a4.6 4.6 0 0 1 9.2 0c0 3.1 1.2 4.4 1.2 4.4H6.2s1.2-1.3 1.2-4.4z"/><path d="M10.4 17.6a1.8 1.8 0 0 0 3.2 0"/></svg>',
+  theme: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 3.6v16.8"/><path d="M12 3.6a8.4 8.4 0 0 1 0 16.8z" fill="currentColor" stroke="none" opacity=".18"/></svg>',
+  files: '<svg viewBox="0 0 24 24"><path d="M4 8.2A2.2 2.2 0 0 1 6.2 6h3.3l1.8 2.1h6.5A2.2 2.2 0 0 1 20 10.3v7.5A2.2 2.2 0 0 1 17.8 20H6.2A2.2 2.2 0 0 1 4 17.8z"/></svg>',
+  network: '<svg viewBox="0 0 24 24"><circle cx="8.6" cy="9" r="2.9"/><path d="M3.6 19c.7-2.9 2.6-4.4 5-4.4s4.3 1.5 5 4.4"/><circle cx="16.6" cy="8.2" r="2.3"/><path d="M15 13.4c2.5-.5 4.6 1 5.4 3.6"/></svg>',
+  signout: '<svg viewBox="0 0 24 24"><path d="M14.5 4.5H7.2A1.7 1.7 0 0 0 5.5 6.2v11.6a1.7 1.7 0 0 0 1.7 1.7h7.3"/><path d="M13 12h7"/><path d="M17.2 8.6 20.6 12l-3.4 3.4"/></svg>'
+};
+const setIcon = (k) => SET_ICONS[k] || SET_ICONS.account;
+const THEME_AR = { system: "حسب النظام", light: "فاتح", dark: "غامق" };
+
 /* ---------- root ---------- */
 openSettings = function () {
   const st = settings();
@@ -1597,15 +1614,15 @@ openSettings = function () {
   const body =
     '<div class="avatar"><img src="logo-mark-512.png" alt=""></div>' +
     '<div class="headname">AYOUB Ai</div>' +
-    grp("", row2({ icon: "✈️", label: "تيليجرام", value: st.phone || "مش مربوط", chev: true, data: ' data-s="contact"' })) +
-    grp("", row2({ icon: "👤", label: "حسابك", chev: true, data: ' data-s="account"' }) +
-      row2({ icon: "🛡️", label: "الخصوصية", chev: true, data: ' data-s="privacy"' }) +
-      row2({ icon: "🧩", label: "الموصلات", value: String(connCount), chev: true, data: ' data-s="connectors"' }) +
-      row2({ icon: "🔑", label: "الخزنة", chev: true, data: ' data-s="vault"' })) +
-    grp("", row2({ icon: "🔔", label: "الإشعارات", right: sw2(settings().notify !== false && notifAllowed(), "swNotif") }) +
-      row2({ icon: "🎨", label: "المظهر", value: { system: "System", light: "Light", dark: "Dark" }[st.theme || "system"], right: '<span class="chev">⌄</span>', data: ' data-s="theme"' })) +
-    grp("", row2({ icon: "📁", label: "الملفات", chev: true, data: ' data-s="files"' })) +
-    grp("", row2({ icon: "🚪", label: "تسجيل الخروج", red: true, chev: true, data: ' data-s="signout"' }));
+    grp("", row2({ icon: setIcon("telegram"), label: "تيليجرام", value: st.phone || "مش مربوط", chev: true, data: ' data-s="contact"' })) +
+    grp("", row2({ icon: setIcon("account"), label: "حسابك", chev: true, data: ' data-s="account"' }) +
+      row2({ icon: setIcon("privacy"), label: "الخصوصية", chev: true, data: ' data-s="privacy"' }) +
+      row2({ icon: setIcon("connectors"), label: "الموصلات", value: connCount ? connCount + (connCount === 1 ? " موصل" : " موصلين") : "", chev: true, data: ' data-s="connectors"' }) +
+      row2({ icon: setIcon("vault"), label: "الخزنة", chev: true, data: ' data-s="vault"' })) +
+    grp("", row2({ icon: setIcon("bell"), label: "الإشعارات", right: sw2(settings().notify !== false && notifAllowed(), "swNotif") }) +
+      row2({ icon: setIcon("theme"), label: "المظهر", value: THEME_AR[st.theme || "system"], right: '<span class="chev">⌄</span>', data: ' data-s="theme"' })) +
+    grp("", row2({ icon: setIcon("files"), label: "الملفات", chev: true, data: ' data-s="files"' })) +
+    grp("", row2({ icon: setIcon("signout"), label: "تسجيل الخروج", red: true, chev: true, data: ' data-s="signout"' }));
   sheetPage("AYOUB Ai", body);
   for (const b of $("sheet").querySelectorAll("[data-s]")) b.onclick = () => settingsGo(b.dataset.s);
   const sw = $("swNotif");
@@ -2068,7 +2085,7 @@ openSettings = function () {
     if (!last) return;
     const g = document.createElement("div");
     g.className = "grp";
-    g.innerHTML = '<div class="card">' + row2({ icon: "🤝", label: "الشبكة الموثوقة", sub: "اتصال بين حسابك وحساب تاني بموافقة الطرفين", chev: true, id: "netRow" }) + "</div>";
+    g.innerHTML = '<div class="card">' + row2({ icon: setIcon("network"), label: "الشبكة الموثوقة", sub: "اتصال بين حسابك وحساب تاني بموافقة الطرفين", chev: true, id: "netRow" }) + "</div>";
     last.parentNode.insertBefore(g, last);
     $("netRow").onclick = () => openNetwork();
   } catch (e) {}
