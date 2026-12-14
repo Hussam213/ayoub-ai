@@ -652,6 +652,9 @@ async function aiReply(job) {
   // He asked for a voice note, so the same answer also arrives as audio he can play, with the
   // words underneath. Made by the phone itself, so nothing is paid and nothing leaves the device.
   maybeSpeakReply(acc, aiId, outText);
+  // He asked to sign in somewhere: nothing happens until he says yes to a prompt that names the
+  // site and the login. The password never goes to the server or to the model.
+  maybeSiteSignIn(outText);
   const th = job.threadId;
   if (th) {
     const t = { ...(threadMeta(th) || { anchorId: th, count: 0, createdTs: now() }) };
@@ -1545,10 +1548,68 @@ async function vaultDelete(id) {
   vaultListSheet();
 }
 
+/* ---------- signing in on a site, only after he says yes ----------
+   The prompt names the site and the login before anything happens, because a yes he cannot see
+   the subject of is not a yes. The password comes from this phone's vault, goes straight into
+   the page's own form, and is never sent to our server or to the model. */
+
+function savedLoginFor(text) {
+  const t = String(text || "").toLowerCase();
+  if (!t || !V.entries.length) return null;
+  for (const e of V.entries) {
+    const host = String(e.site || "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+    if (host && (t.includes(host) || t.includes(host.split(".")[0]))) return e;
+  }
+  return null;
+}
+
+function signInIntent(text) {
+  return /(ادخل|دخول|سجّل|سجل\s*دخول|sign\s*in|log\s*in|login)/i.test(String(text || ""));
+}
+
+function maybeSiteSignIn(askedText) {
+  try {
+    if (!signInIntent(askedText)) return;
+    if (!V.key) return; // the vault has to be open first: no key, no password, no prompt
+    const e = savedLoginFor(askedText);
+    if (!e) return;
+    askSiteSignIn(e);
+  } catch (err) {}
+}
+
+function askSiteSignIn(e) {
+  if (!e) return;
+  const url = /^https?:\/\//.test(e.site) ? e.site : "https://" + e.site;
+  const host = String(e.site).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  sheet("الدخول على " + host,
+    '<div class="empty">هفتح <b>' + esc(host) + '</b> وأسجّل بالحساب <b>' + esc(e.user || "المحفوظ") + '</b> اللي محفوظ على الموبايل ده. كلمة السر مش بتطلع من الجهاز ومش بتوصل للسيرفر.</div>' +
+    '<button class="srow" id="siGo"><span class="ic">🔓</span><span>افتح وسجّل</span></button>' +
+    '<button class="srow" id="siBrowser"><span class="ic">🌐</span><span>افتح في متصفح الموبايل</span></button>' +
+    '<button class="srow" id="siNo"><span class="ic">✕</span><span>لأ، مفيش دخول</span></button>');
+  $("siGo").onclick = () => {
+    closeSheet();
+    const N = window.Native;
+    if (N && N.openSite) { N.openSite(url, e.user || "", e.pass || "", host); return; }
+    toast("الدخول من جوه التطبيق في نسخة الأندرويد بس — هفتحه في تاب");
+    window.open(url, "_blank", "noopener");
+  };
+  $("siBrowser").onclick = () => {
+    closeSheet();
+    const N = window.Native;
+    if (N && N.openInBrowser) { N.openInBrowser(url); return; }
+    window.open(url, "_blank", "noopener");
+  };
+  $("siNo").onclick = () => { closeSheet(); aiSay("تمام، مش هدخل على " + host + "."); };
+}
+
+window.onSiteFail = (why) => { try { toast("مش قادر أفتح الموقع: " + String(why || "")); } catch (e) {} };
+
 async function vaultUse(id) {
   const e = V.entries.find((x) => x.id === id);
   if (!e) return;
   vaultTouch();
+  askSiteSignIn(e);
+  return;
   const url = /^https?:\/\//.test(e.site) ? e.site : "https://" + e.site;
   try {
     await navigator.clipboard.writeText(e.pass);
@@ -3747,9 +3808,63 @@ window.onNativeContacts = (raw) => {
 
 window.onNativeSay = (t) => { if (t) aiSay(String(t)); };
 
+/* ---------- calling someone ----------
+   Android forbids any app from putting its own voice into a phone call, so the app cannot hold
+   the conversation. What it can do is open the dialer with the number ready and hand him the
+   words to say. It never places the call itself: he presses the green button. */
+function parseCallIntent(text) {
+  const t = String(text || "").trim();
+  const m = /^(?:اتصل|اتصلي|كلم|كلمي|رن|رنّ|call)\s*(?:ب|بـ|على|علي|في|with|to)?\s*([\s\S]+)$/i.exec(t);
+  if (!m) return null;
+  const rest = m[1].trim();
+  if (!rest) return null;
+  const pm = /(\+?\d[\d\s\-]{6,}\d)/.exec(rest);
+  if (pm) return { who: rest.replace(pm[0], "").trim() || ("الرقم " + pm[1]), number: pm[1].replace(/[^\d+]/g, ""), note: rest.slice(pm.index + pm[0].length).trim() };
+  return { who: rest.replace(/^(?:الرقم|رقم)\s+/, "").trim(), number: "", note: "" };
+}
+
+function openCallSheet(c, note) {
+  const num = String(c.number || "").replace(/\s+/g, "");
+  sheetPage("اتصال بـ " + (c.name || num), '<div class="cnnote">الرقم: ' + esc(num || "—") + "</div>" +
+    (note ? '<div class="cnnote">هيفتح الكرّاك وجاهز، وإنت اللي بتدوس الأخضر.</div>' : "") +
+    grp("", row2({ icon: "📞", label: "افتح الكرّاك بالرقم", id: "cDial" }) +
+      row2({ icon: "↩️", label: "إلغاء", id: "cNo" })));
+  const N = window.Native;
+  document.getElementById("cNo").onclick = () => closeSheet();
+  document.getElementById("cDial").onclick = () => {
+    closeSheet();
+    if (!N || !N.dial) { toast("الكرّاك بيتفتح من جوه تطبيق الأندرويد بس"); return; }
+    N.dial(num);
+    aiSay("فتحت الكرّاك على " + (c.name || num) + ". دوس الأخضر. لو عايز جملة تقولها في المكالمة قولّي وأنا أكتبهالك.");
+  };
+}
+
+function maybeCall(text) {
+  const it = parseCallIntent(text);
+  if (!it) return false;
+  if (!isWrapper || !window.Native) {
+    aiSay("فتح الكرّاك بيتعمل من جوه تطبيق الأندرويد بس.");
+    return true;
+  }
+  if (it.number) { openCallSheet({ name: it.who, number: it.number }, it.note); return true; }
+  if (!(S.contacts || []).length) {
+    aiSay("لسه مقريتش جهات الاتصال. افتح الإعدادات ← الموصلات ← Contacts واقرأها مرة، وبعدها أقدر أفتح الكرّاك لأي حد.");
+    return true;
+  }
+  const cands = matchContacts(it.who, 5);
+  const c = cands.length ? cands[0].c : null;
+  if (!c || !c.number) {
+    aiSay("مفيش جهة اتصال اسمها «" + it.who + "» عندي. قولي الرقم وأنا أفتح الكرّاك عليه.");
+    return true;
+  }
+  openCallSheet(c, it.note);
+  return true;
+}
+
 try {
   const _send0 = send;
   send = function (t, o) {
+    try { if (maybeCall(t)) return; } catch (e) {}
     try { if (maybeSendToContact(t)) return; } catch (e) {}
     return _send0(t, o);
   };
