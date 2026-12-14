@@ -1988,6 +1988,8 @@ openNetChat = async function (id, name) {
     for (const b of $("sheet").querySelectorAll("[data-close]")) b.onclick = closeSheet;
     $("peerSend").onclick = send;
     $("peerIn").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
+    const wrap = $("sheet").querySelector(".peerwrap");
+    if (wrap) wrap.style.height = Math.max(240, $("sheet").clientHeight - 62) + "px";
     const box = $("peerBox"); if (box) box.scrollTop = box.scrollHeight;
   };
   const load = async () => {
