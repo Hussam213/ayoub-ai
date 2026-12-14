@@ -1665,6 +1665,7 @@ openSettings = function () {
       row2({ icon: setIcon("theme"), label: "المظهر", value: THEME_AR[st.theme || "system"], right: '<span class="chev">⌄</span>', data: ' data-s="theme"' })) +
     grp("التطبيق",
       row2({ icon: setIcon("info"), label: "النسخة", value: versionLabel() }) +
+      row2({ icon: setIcon("info"), label: "الحصة النهاردة", value: quotaText(), sub: quotaSub(), id: "quotaRow" }) +
       row2({ icon: setIcon("refresh"), label: updInfo ? "فيه نسخة جديدة (" + (updInfo.name || updInfo.code) + ")" : "اتأكد من التحديث",
              sub: updDiag.why === "تمام" ? "آخر فحص: نسخة الموقع " + (updDiag.seen || "?") + "، اللي عندك " + (updDiag.have || "?") : updDiag.why,
              chev: true, id: "updCheck", red: !!updInfo }) +
@@ -4357,6 +4358,10 @@ const EN = {
   "إلغاء": "Cancel",
   "تمام": "OK",
   "آخر مرة وقف": "Last crash",
+  "الحصة النهاردة": "Today's allowance",
+  "بنجيبها…": "Loading…",
+  "من غير حد في الساعة": "No hourly limit",
+  "في الساعة": "Per hour",
   "الملفات": "Files",
 };
 
@@ -4473,3 +4478,39 @@ try { const av = document.getElementById("av"); if (av) av.onclick = openSetting
 window.__applyLang = applyLang;
 try { applyLang(); } catch (e) {}
 try { setTimeout(applyLang, 1200); setTimeout(applyLang, 4000); document.addEventListener("visibilitychange", () => applyLang()); } catch (e) {}
+
+
+/* ---------- quota: what is left today, answered by the server ----------
+   The ceiling belongs to the server, not to the app: this only shows it. The owner has no hourly
+   cap at all, and a guest sees the hour and the day the server actually enforces. */
+const QUOTA = { loaded: false, role: "", usedDay: 0, dayCap: 0, hourCap: 0, who: "" };
+async function loadQuota() {
+  try {
+    if (!S.user) return QUOTA;
+    const tok = await S.user.getIdToken().catch(() => "");
+    if (!tok) return QUOTA;
+    const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "whoami", token: tok }), signal: AbortSignal.timeout(12000)
+    });
+    const j = await r.json().catch(() => null);
+    if (j && j.ok) { Object.assign(QUOTA, j); QUOTA.loaded = true; }
+  } catch (e) {}
+  return QUOTA;
+}
+function quotaText() {
+  if (!QUOTA.loaded) return tr("بنجيبها…");
+  const cap = QUOTA.dayCap || 0;
+  return Math.max(0, cap - (QUOTA.usedDay || 0)) + " / " + cap;
+}
+function quotaSub() {
+  if (!QUOTA.loaded) return "";
+  if (QUOTA.role === "owner") return tr("من غير حد في الساعة");
+  return tr("في الساعة") + ": " + (QUOTA.hourCap || 0);
+}
+const _openSettingsQuota = openSettings;
+openSettings = function () {
+  _openSettingsQuota();
+  const had = QUOTA.loaded;
+  loadQuota().then(() => { if (!had && $("quotaRow")) openSettings(); });
+};
