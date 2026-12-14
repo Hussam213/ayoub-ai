@@ -1859,3 +1859,170 @@ async function importBotHistory() {
   } catch (e) { console.warn("history", e.message); }
 }
 setTimeout(importBotHistory, 2500);
+/* ---------- Trusted Network: consent between two AYOUB Ai accounts ----------
+   Nothing here connects two accounts by itself. A request has to be accepted on the
+   other side, and the server refuses to relay anything without an accepted record.
+   The identifier shown is random; the phone number never leaves the server. */
+
+const PEER_API = "https://ayoub-ai-wa.vercel.app/api/peer";
+let netTimer = 0;
+const netStop = () => { if (netTimer) { clearInterval(netTimer); netTimer = 0; } };
+
+async function peerCall(action, extra) {
+  const tok = await S.user.getIdToken();
+  const r = await fetch(PEER_API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.assign({ action, token: tok }, extra || {})),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j && j.msg) || "مش قادر أوصل للسيرفر");
+  if (j && j.ok === false) throw new Error(j.msg || "مش قادر");
+  return j || {};
+}
+
+const copyText = (t) => {
+  try { navigator.clipboard.writeText(t); toast("اتنسخ"); }
+  catch (e) {
+    const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a);
+    a.select(); try { document.execCommand("copy"); toast("اتنسخ"); } catch (x) { toast(t); } a.remove();
+  }
+};
+
+openNetwork = async function () {
+  netStop();
+  sheetPage("الشبكة الموثوقة", '<div class="grp"><div class="card"><div class="srow2"><span class="lb">بجيب بياناتك…</span></div></div></div>');
+  let me, reqs, conns, invs;
+  try {
+    const out = await Promise.all([peerCall("me"), peerCall("requests"), peerCall("connections"), peerCall("invites")]);
+    me = out[0]; reqs = out[1]; conns = out[2]; invs = out[3];
+  } catch (e) {
+    sheetPage("الشبكة الموثوقة", grp("", row2({ icon: "⚠️", label: "مش قادر أوصل", sub: e.message || "جرّب تاني" })));
+    return;
+  }
+  const reqRows = reqs.list.length
+    ? reqs.list.map((r) => row2({ icon: "👤", label: r.name, sub: "طلب اتصال", chev: true, id: "nreq_" + r.id.replace("-", "") })).join("")
+    : row2({ icon: "📭", label: "مفيش طلبات", sub: "لما حد يبعتلك دعوة وتقبلها تظهر هنا", disabled: true });
+  const connRows = conns.list.length
+    ? conns.list.map((c) => row2({ icon: "🤝", label: c.name, sub: "متصل", chev: true, id: "ncon_" + c.id.replace("-", "") })).join("")
+    : row2({ icon: "🔗", label: "مفيش اتصالات", sub: "مفيش حد متصل بحسابك دلوقتي", disabled: true });
+  const invRows = invs.invites.length
+    ? invs.invites.map((i) => row2({
+        icon: i.revoked ? "🚫" : i.exp > Date.now() ? "🎟️" : "⌛",
+        label: i.code,
+        sub: i.revoked ? "ملغية" : i.exp > Date.now() ? "شغالة · استخدمت " + i.uses + "/" + i.max : "انتهت",
+        value: i.revoked ? "" : "إلغاء", id: "ninv_" + i.code.replace(/-/g, ""),
+      })).join("")
+    : row2({ icon: "🎟️", label: "مفيش دعوات", sub: "اعمل دعوة وابعت الكود لحد تثق فيه", disabled: true });
+  const body =
+    grp("معرّفك",
+      row2({ icon: "🆔", label: "المعرّف", value: me.id, id: "netId" }) +
+      row2({ icon: "✏️", label: "اسمك للشبكة", value: me.name, chev: true, id: "netName" })) +
+    grp("طلبات اتصال", reqRows) +
+    grp("اتصالاتك", connRows) +
+    grp("دعواتك", row2({ icon: "➕", label: "اعمل دعوة جديدة", sub: "كود لمرة واحدة، 7 أيام", id: "netNew" }) + invRows) +
+    grp("", row2({ icon: "🔐", label: "إزاي بيتخزن", sub: "رقمك مش بيطلع للسيرفر ولا للطرف التاني", chev: true, id: "netHow" }));
+  sheetPage("الشبكة الموثوقة", body);
+  $("netId").onclick = () => copyText(me.id);
+  $("netName").onclick = () => {
+    sheetPage("اسمك للشبكة", '<label class="field"><span>الاسم اللي هيشوفوه</span><input id="nnVal" value="' + esc(me.name) + '"></label>' +
+      '<button class="srow2" id="nnSave"><span class="ic2">✓</span><span class="lb">حفظ</span></button>');
+    $("nnSave").onclick = async () => {
+      try { await peerCall("rename", { name: $("nnVal").value.trim() }); toast("اتحفظ"); openNetwork(); }
+      catch (e) { toast(e.message); }
+    };
+  };
+  $("netNew").onclick = async () => {
+    try {
+      const r = await peerCall("invite");
+      sheetPage("دعوة جديدة", grp("ابعت الكود ده", row2({ icon: "🎟️", label: r.code, sub: "لمرة واحدة · 7 أيام", id: "nnewCode" })) +
+        grp("", row2({ icon: "📋", label: "انسخ الكود", id: "nnewCopy" }) + row2({ icon: "↩️", label: "رجوع", id: "nnewBack" })));
+      $("nnewCopy").onclick = () => copyText(r.code);
+      $("nnewCode").onclick = () => copyText(r.code);
+      $("nnewBack").onclick = () => openNetwork();
+    } catch (e) { toast(e.message); }
+  };
+  $("netHow").onclick = () => sheetPage("إزاي بيتخزن", grp("الخصوصية",
+    row2({ icon: "🆔", label: "معرّف عشوائي", sub: "مش مبني على رقمك ولا إيميلك" }) +
+    row2({ icon: "🔒", label: "رقمك على السيرفر بس", sub: "مش بيتبعت لأي حساب تاني ولا بيظهر في الدعوة" }) +
+    row2({ icon: "✅", label: "مفيش اتصال من غير قبول", sub: "الدعوة بتعمل طلب، والطرف التاني لازم يقبل" }) +
+    row2({ icon: "🚫", label: "الكود الملغي أو المنتهي مش بيوصل", sub: "وبيتلغي في أي وقت من الشاشة دي" }) +
+    row2({ icon: "📤", label: "لو الكود اتسرّب", sub: "أقصى حاجة: طلب اتصال ترفضه. مش بيقرا حاجة ومش بيعرف رقمك" })));
+  for (const r of reqs.list) {
+    const el = $("nreq_" + r.id.replace("-", "")); if (!el) continue;
+    el.onclick = () => {
+      sheetPage("طلب اتصال", grp(r.name, row2({ icon: "👤", label: "عايز يتصل بحسابك", sub: "مش هيوصل حاجة قبل ما تقبل" })) +
+        grp("", row2({ icon: "✅", label: "أقبل", id: "nAcc" }) + row2({ icon: "✖️", label: "أرفض", red: true, id: "nDec" })));
+      $("nAcc").onclick = async () => { try { await peerCall("accept", { id: r.id }); toast("اتقبل"); openNetwork(); } catch (e) { toast(e.message); } };
+      $("nDec").onclick = async () => { try { await peerCall("decline", { id: r.id }); toast("اترفض"); openNetwork(); } catch (e) { toast(e.message); } };
+    };
+  }
+  for (const c of conns.list) {
+    const el = $("ncon_" + c.id.replace("-", "")); if (!el) continue;
+    el.onclick = () => openNetChat(c.id, c.name);
+  }
+  for (const i of invs.invites) {
+    const el = $("ninv_" + i.code.replace(/-/g, "")); if (!el || i.revoked) continue;
+    el.onclick = async (ev) => {
+      ev.stopPropagation();
+      try { await peerCall("revoke", { code: i.code }); toast("اتلغت"); openNetwork(); }
+      catch (e) { toast(e.message); }
+    };
+  }
+};
+
+openNetChat = async function (id, name) {
+  netStop();
+  let msgs = [];
+  const paint = () => {
+    const rows = msgs.length
+      ? msgs.map((m) => '<div class="row ' + (m.from === id ? "ai" : "me") + '"><div class="bub">' + esc(m.text) +
+          '<div class="ps">' + new Date(m.at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }) + "</div></div></div>").join("")
+      : '<div class="row ai"><div class="bub">مفيش رسايل لسه. اكتب أول واحدة.</div></div>';
+    $("sheet").innerHTML =
+      '<div class="top"><button class="xbtn" data-close aria-label="إغلاق">✕</button><h3>' + esc(name) + '</h3><span class="xsp"></span></div>' +
+      '<div class="peerwrap"><div class="peerbox" id="peerBox">' + rows + '</div>' +
+      '<div class="peerfoot"><div class="cap"><textarea id="peerIn" rows="1" placeholder="رسالة" aria-label="رسالة"></textarea>' +
+      '<button class="sndbtn" id="peerSend" aria-label="إرسال">➤</button></div></div></div>';
+    for (const b of $("sheet").querySelectorAll("[data-close]")) b.onclick = closeSheet;
+    $("peerSend").onclick = send;
+    $("peerIn").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
+    const box = $("peerBox"); if (box) box.scrollTop = box.scrollHeight;
+  };
+  const load = async () => {
+    try {
+      const r = await peerCall("inbox", { since: 0 });
+      msgs = (r.msgs || []).filter((m) => m.from === id);
+      paint();
+    } catch (e) {
+      sheetPage(name, grp("", row2({ icon: "⚠️", label: "مش قادر أجيب الرسايل", sub: e.message })));
+    }
+  };
+  const send = async () => {
+    const v = ($("peerIn") && $("peerIn").value || "").trim();
+    if (!v) return;
+    try { await peerCall("send", { to: id, text: v }); await load(); }
+    catch (e) { toast(e.message); }
+  };
+  await load();
+  netTimer = setInterval(load, 8000);
+};
+
+const _closeSheetNet = closeSheet;
+closeSheet = function () { netStop(); _closeSheetNet(); };
+
+const _openSettingsNet = openSettings;
+openSettings = function () {
+  _openSettingsNet();
+  try {
+    if ($("netRow")) return;
+    const groups = $("sheet").querySelectorAll(".grp");
+    const last = groups[groups.length - 1];
+    if (!last) return;
+    const g = document.createElement("div");
+    g.className = "grp";
+    g.innerHTML = '<div class="card">' + row2({ icon: "🤝", label: "الشبكة الموثوقة", sub: "اتصال بين حسابك وحساب تاني بموافقة الطرفين", chev: true, id: "netRow" }) + "</div>";
+    last.parentNode.insertBefore(g, last);
+    $("netRow").onclick = () => openNetwork();
+  } catch (e) {}
+};
