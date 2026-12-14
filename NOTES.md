@@ -247,3 +247,12 @@ Screenshot words now count as a web action ("افتح <link> وابعت سكري
 The answer prompt is told when an image is attached, so it cannot claim a text-only limit.
 The sign-in gate now uses the Worker's `hasPassword` (a visible password box) instead of
 matching the word "password" in the page text.
+
+## Dec 14, 13:40 - site: the same "screenshot" claim, fixed
+
+The site had the same gap as the bot: `webIntent` needs a link, so "ابعت السكرين اللي اخدتها"
+fell through to the text model, which could claim an image it never sent. Now `SHOT_RX` routes a
+screenshot request (link or not) to `runWeb`; with no link it reopens `lastWebUrl`, the page the
+last run ended on. A screenshot request now goes through the Worker `/run` even without a saved
+login (`wantShot`), and when no image comes back the reply says so. The site's system prompt also
+forbids claiming a sent image.
