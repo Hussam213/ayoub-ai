@@ -3464,18 +3464,68 @@ function rememberContacts(raw) {
   return S.contacts.length;
 }
 
-function findContact(q) {
+// distance for two short strings, so a misspelt or shortened name still finds its person
+function edist(a, b) {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+// best matches first: exact, then a name that starts with what he typed, then one that contains
+// it, then the closest spellings. Returns up to `limit` people.
+function matchContacts(q, limit) {
   const list = S.contacts || [];
-  if (!list.length) return null;
   const n = CN_NORM(q);
-  if (!n) return null;
-  let exact = null, part = null;
+  if (!n || !list.length) return [];
+  const scored = [];
   for (const c of list) {
     const cn = CN_NORM(c.name);
-    if (cn === n) { exact = c; break; }
-    if (!part && cn.indexOf(n) === 0) part = c;
+    if (!cn) continue;
+    let score = 9;
+    if (cn === n) score = 0;
+    else if (cn.indexOf(n) === 0) score = 1;
+    else if (cn.indexOf(n) >= 0) score = 2;
+    else {
+      const d = edist(n, cn);
+      const tol = Math.max(2, Math.floor(n.length / 3));
+      if (d <= tol) score = 3;
+      else {
+        const tok = cn.split(" ").some((w) => w.indexOf(n) === 0 || edist(n, w) <= tol);
+        if (tok) score = 4;
+      }
+    }
+    if (score < 9) scored.push({ c, score, d: edist(n, cn) });
   }
-  return exact || part;
+  scored.sort((a, b) => a.score - b.score || a.d - b.d);
+  const seen = new Set();
+  const out = [];
+  for (const s of scored) {
+    const k = (s.c.name || "") + "|" + (s.c.number || "");
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(s.c);
+    if (out.length >= (limit || 5)) break;
+  }
+  return out;
+}
+
+function findContact(q) { const m = matchContacts(q, 1); return m.length ? m[0] : null; }
+
+function pickContactSheet(list, who, body) {
+  const rows = list.map((c, i) =>
+    row2({ icon: "👤", label: c.name || "", sub: c.number || "", id: "pk" + i })).join("");
+  sheetPage("مين " + who + "؟", '<div class="cnnote">مفيش اسم مطابق بالظبط. دول أقرب اللي عندي، اختار:</div>' + grp("", rows + row2({ icon: "↩️", label: "إلغاء", id: "pkNo" })));
+  list.forEach((c, i) => { const el = document.getElementById("pk" + i); if (el) el.onclick = () => openSendSheet(c, body); });
+  const no = document.getElementById("pkNo"); if (no) no.onclick = () => closeSheet();
 }
 
 // "ابعت لفلان: الكلام" / "ابعت ل فلان الكلام" / "ابعت رسالة لفلان ..."
@@ -3532,7 +3582,9 @@ function maybeSendToContact(text) {
     aiSay("لسه مقريتش جهات الاتصال. افتح الإعدادات ← الموصلات ← Contacts واقرأها مرة، وبعدها أقدر أجهزلك رسالة لأي حد.");
     return true;
   }
-  const c = findContact(it.who);
+  const cands = matchContacts(it.who, 5);
+  if (cands.length > 1) { pickContactSheet(cands, it.who, it.body); return true; }
+  const c = cands[0];
   if (!c) {
     aiSay("مفيش جهة اتصال اسمها «" + it.who + "» في اللي قريته من موبايلك. جرّب الاسم زي ما هو محفوظ، أو افتح الموصلات واقرأها تاني.");
     return true;
