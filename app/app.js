@@ -1825,3 +1825,9 @@ sheetSignOut = function () {
     closeSheet(); $("gate").hidden = false; toast("خرجت. تقدر تدخل تاني");
   };
 };
+
+/* boot() ran before these overrides existed, so re-point the entry points at the new screens. */
+(function rebind() {
+  const av = document.getElementById("av");
+  if (av) av.onclick = openSettings;
+})();
