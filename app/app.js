@@ -1611,6 +1611,8 @@ const SET_ICONS = {
   theme: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 3.6v16.8"/><path d="M12 3.6a8.4 8.4 0 0 1 0 16.8z" fill="currentColor" stroke="none" opacity=".18"/></svg>',
   files: '<svg viewBox="0 0 24 24"><path d="M4 8.2A2.2 2.2 0 0 1 6.2 6h3.3l1.8 2.1h6.5A2.2 2.2 0 0 1 20 10.3v7.5A2.2 2.2 0 0 1 17.8 20H6.2A2.2 2.2 0 0 1 4 17.8z"/></svg>',
   network: '<svg viewBox="0 0 24 24"><circle cx="8.6" cy="9" r="2.9"/><path d="M3.6 19c.7-2.9 2.6-4.4 5-4.4s4.3 1.5 5 4.4"/><circle cx="16.6" cy="8.2" r="2.3"/><path d="M15 13.4c2.5-.5 4.6 1 5.4 3.6"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 11v5.4"/><circle cx="12" cy="8.1" r="1" fill="currentColor" stroke="none"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24"><path d="M19.4 12a7.4 7.4 0 1 1-2.2-5.2"/><path d="M19.6 4.6v4.2h-4.2"/></svg>',
   signout: '<svg viewBox="0 0 24 24"><path d="M14.5 4.5H7.2A1.7 1.7 0 0 0 5.5 6.2v11.6a1.7 1.7 0 0 0 1.7 1.7h7.3"/><path d="M13 12h7"/><path d="M17.2 8.6 20.6 12l-3.4 3.4"/></svg>'
 };
 const setIcon = (k) => SET_ICONS[k] || SET_ICONS.account;
@@ -1631,10 +1633,22 @@ openSettings = function () {
       row2({ icon: setIcon("vault"), label: "الخزنة", chev: true, data: ' data-s="vault"' })) +
     grp("", row2({ icon: setIcon("bell"), label: "الإشعارات", right: sw2(settings().notify !== false && notifAllowed(), "swNotif") }) +
       row2({ icon: setIcon("theme"), label: "المظهر", value: THEME_AR[st.theme || "system"], right: '<span class="chev">⌄</span>', data: ' data-s="theme"' })) +
+    grp("التطبيق",
+      row2({ icon: setIcon("info"), label: "النسخة", value: versionLabel() }) +
+      row2({ icon: setIcon("refresh"), label: updInfo ? "فيه نسخة جديدة (" + (updInfo.name || updInfo.code) + ")" : "اتأكد من التحديث",
+             sub: updDiag.why === "تمام" ? "آخر فحص: نسخة الموقع " + (updDiag.seen || "?") + "، اللي عندك " + (updDiag.have || "?") : updDiag.why,
+             chev: true, id: "updCheck", red: !!updInfo }) +
+      (updDiag.err ? '<div class="note">' + esc(updDiag.err) + "</div>" : "")) +
     grp("", row2({ icon: setIcon("files"), label: "الملفات", chev: true, data: ' data-s="files"' })) +
     grp("", row2({ icon: setIcon("signout"), label: "تسجيل الخروج", red: true, chev: true, data: ' data-s="signout"' }));
   sheetPage("AYOUB Ai", body);
   for (const b of $("sheet").querySelectorAll("[data-s]")) b.onclick = () => settingsGo(b.dataset.s);
+  const uc = $("updCheck");
+  if (uc) uc.onclick = async () => {
+    if (updInfo) { startUpdate(); return; }
+    await checkUpdate(false);
+    openSettings();
+  };
   const sw = $("swNotif");
   if (sw) sw.onclick = async (e) => {
     e.stopPropagation();
@@ -3718,8 +3732,49 @@ try {
    quiet bar appear. Tapping it downloads the file natively, checks the published sha256, and
    opens the installer. Nothing is shown when there is nothing new. */
 
-const UPDATE_URL = "https://hussam213.github.io/ayoub-ai/app/version.json";
+const UPDATE_URLS = [
+  "https://hussam213.github.io/ayoub-ai/app/version.json",
+  "https://raw.githubusercontent.com/Hussam213/ayoub-ai/main/app/version.json",
+  "https://cdn.jsdelivr.net/gh/Hussam213/ayoub-ai@main/app/version.json"
+];
 let updInfo = null, updBusy = false;
+// Why the last check ended the way it did, so a silent return is never the whole story.
+let updDiag = { why: "لسه ما اتفحصش", at: 0 };
+
+function nativeVersion() {
+  try { return Number((window.Native && window.Native.versionCode && window.Native.versionCode()) || 0); }
+  catch (e) { return 0; }
+}
+function nativeName() {
+  try { return (window.Native && window.Native.versionName && window.Native.versionName()) || ""; }
+  catch (e) { return ""; }
+}
+function updBlocked() {
+  if (!isWrapper) return "إنت على الموقع، مش جوه التطبيق";
+  if (!window.Native) return "جسر التطبيق مش موجود";
+  if (!window.Native.versionCode) return "التطبيق مش بيقول نسخته";
+  if (!nativeVersion()) return "نسخة التطبيق صفر";
+  return "";
+}
+function versionLabel() {
+  const v = nativeVersion(), n = nativeName();
+  if (!v && !n) return isWrapper ? "مش معروف" : "المتصفح";
+  return (n || String(v)) + " (كود " + v + ")";
+}
+
+async function fetchVersion() {
+  let last = "";
+  for (const u of UPDATE_URLS) {
+    try {
+      const r = await fetch(u + "?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) { last = "HTTP " + r.status; continue; }
+      const j = await r.json();
+      if (j && Number(j.code)) return j;
+      last = "ملف غير مفهوم";
+    } catch (e) { last = (e && e.message) || "فشل الاتصال"; }
+  }
+  throw new Error(last || "فشل الاتصال");
+}
 
 function updBar() {
   let el = document.getElementById("updBar");
@@ -3780,15 +3835,28 @@ window.onUpdateNeedPermission = () => {
 };
 
 async function checkUpdate(quiet) {
-  if (!isWrapper || !window.Native || !window.Native.versionCode) return;
+  const blocked = updBlocked();
+  if (blocked) {
+    updDiag = { why: blocked, at: Date.now() };
+    if (!quiet) toast(blocked);
+    return;
+  }
+  const have = nativeVersion();
   try {
-    const r = await fetch(UPDATE_URL + "?t=" + Date.now(), { cache: "no-store" });
-    if (!r.ok) return;
-    const j = await r.json();
-    const have = Number(window.Native.versionCode() || 0);
-    if (Number(j.code || 0) > have) { updInfo = j; showUpdate(j); }
-    else if (!quiet) toast("إنت على أحدث نسخة");
-  } catch (e) { if (!quiet) toast("مش قادر أشوف النسخ الجديدة دلوقتي"); }
+    const j = await fetchVersion();
+    const seen = Number(j.code || 0);
+    updDiag = { why: "تمام", at: Date.now(), have: have, seen: seen };
+    if (seen > have) {
+      updInfo = j;
+      showUpdate(j);
+      if (!quiet) toast("فيه نسخة جديدة (" + (j.name || seen) + ")");
+    } else if (!quiet) {
+      toast("إنت على أحدث نسخة (" + (nativeName() || String(have)) + ")");
+    }
+  } catch (e) {
+    updDiag = { why: "مش قادر أوصل للسيرفر", at: Date.now(), err: String((e && e.message) || e) };
+    if (!quiet) toast("مش قادر أشوف النسخ الجديدة دلوقتي");
+  }
 }
 
 try {
