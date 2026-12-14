@@ -117,8 +117,9 @@ S.db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager:
 onAuthStateChanged(S.auth, async (u) => {
   S.user = u;
   if (!u) {
-    if (!isWrapper) { $("gate").hidden = false; return; }
-    try { await signInAnonymously(S.auth); } catch (e) { toast("مش قادر أدخل: " + e.message); }
+    $("gate").hidden = false;
+    const sp = $("splash");
+    if (sp) sp.remove();
     return;
   }
   $("gate").hidden = true;
@@ -1269,11 +1270,7 @@ function bindGate() {
     try { await setPersistence(S.auth, browserLocalPersistence); await signInWithPopup(S.auth, new GoogleAuthProvider()); $("gate").hidden = true; }
     catch (e) { gateErr("دخول جوجل فشل: " + (e.code || e.message)); }
   };
-  $("gateAnon").onclick = async () => {
-    gateErr("");
-    try { await signInAnonymously(S.auth); $("gate").hidden = true; }
-    catch (e) { gateErr("مش قادر أدخل: " + (e.code || e.message)); }
-  };
+  if ($("gateAnon")) $("gateAnon").hidden = true;
   $("gateSms").onclick = () => gateErr("SMS محتاج خطة مدفوعة في فايربيس، فمش مفعّل. استخدم كود تيليجرام.");
 }
 
