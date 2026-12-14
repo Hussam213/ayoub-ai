@@ -4004,6 +4004,14 @@ function openVoiceInner() {
   if (mic) mic.onclick = () => { if (vmBusy) return; if (vmRec && vmRec.state === "recording") vmStop(); else vmStart(); };
   const see = $("vmSee");
   if (see) see.onclick = seeScreen;
+  paintWatchBtn();
+  try {
+    const xb = $("sheet").querySelector("[data-close]");
+    if (xb) {
+      const prev = xb.onclick;
+      xb.onclick = (ev) => { if (watching) stopWatchNow("user"); if (prev) prev(ev); };
+    }
+  } catch (e) {}
 }
 
 async function vmStart() {
@@ -4149,11 +4157,105 @@ function lastCrash() {
   try { return localStorage.getItem("ay_crash") || ""; } catch (e) { return ""; }
 }
 
-function seeScreen() {
-  if (vmBusy) return;
+
+/* ---------- watching the screen for a while ----------
+   Not video: the phone hands over one frame every ten seconds while the session lasts, and the
+   model is asked at most once every thirty seconds, and only when the picture actually changed.
+   That is at most two requests a minute, and usually none. */
+let watching = false, watchLastSent = 0, watchLastSig = "", watchSent = 0;
+
+function watchReason(r) {
+  const t = String(r || "");
+  if (t === "user") return "وقفت المشاهدة.";
+  if (t === "notification") return "وقفت المشاهدة من الإشعار.";
+  if (t === "system") return "أندرويد قفل المشاهدة.";
+  if (t === "denied") return "من غير إذن الشاشة مش هقدر أتابعها.";
+  if (t === "already") return "أنا بتابع الشاشة بالفعل.";
+  if (t === "no-consent") return "أندرويد مادّاش إذن الشاشة.";
+  if (t.indexOf("fail ") === 0) return "المشاهدة مش شغالة. السبب: " + t.slice(5);
+  if (t.indexOf("frame ") === 0) return "المشاهدة وقفت عند قراءة الصورة. السبب: " + t.slice(6);
+  return "المشاهدة وقفت.";
+}
+
+function paintWatchBtn() {
+  const b = $("vmSee");
+  if (!b) return;
+  b.innerHTML = watching ? "<span>⏹️</span><span>وقّف المشاهدة</span>" : "<span>👁️</span><span>شوف الشاشة</span>";
+}
+
+function startWatchNow() {
   const N = window.Native;
-  if (!N || !N.screenShot) { vmSay("الشاشة بتتشاف من جوه تطبيق الأندرويد بس."); return; }
+  if (!N || !N.startWatch) { vmSay("المشاهدة بتشتغل من جوه تطبيق الأندرويد بس."); return; }
   vmFace("👀");
-  vmSay("بستأذن أندرويد أشوف الشاشة…");
-  try { N.screenShot(); } catch (e) { vmSay("مش قادر أطلب إذن الشاشة."); }
+  vmSay("بستأذن أندرويد يتابع الشاشة…");
+  try { N.startWatch(); } catch (e) { vmSay("مش قادر أطلب إذن الشاشة."); }
+}
+
+function stopWatchNow(why) {
+  const N = window.Native;
+  try { if (N && N.stopWatch) N.stopWatch(); } catch (e) {}
+  if (watching) { watching = false; paintWatchBtn(); }
+}
+
+window.onWatchStart = () => {
+  watching = true; watchLastSent = 0; watchLastSig = ""; watchSent = 0;
+  vmFace("👀");
+  vmSay("بتابع الشاشة. هقولك لو فيه حاجة تخصك، ودوس «وقّف المشاهدة» لما تخلص.");
+  paintWatchBtn();
+};
+
+window.onWatchEnd = (reason) => {
+  const was = watching;
+  watching = false;
+  paintWatchBtn();
+  if (was || /denied|fail|no-consent|frame/.test(String(reason || ""))) { vmFace("🎙️"); vmSay(watchReason(reason)); }
+};
+
+async function frameSig(b64) {
+  const img = new Image();
+  img.src = "data:image/jpeg;base64," + b64;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = 24; c.height = 40;
+  const x = c.getContext("2d");
+  x.drawImage(img, 0, 0, 24, 40);
+  const d = x.getImageData(0, 0, 24, 40).data;
+  let sig = "";
+  for (let i = 0; i < d.length; i += 4) sig += String.fromCharCode(65 + ((d[i] + d[i + 1] + d[i + 2]) / 3 >> 4));
+  return sig;
+}
+
+window.onWatchFrame = async (b64) => {
+  if (!watching || !b64) return;
+  try {
+    const sig = await frameSig(b64);
+    const changed = sig !== watchLastSig;
+    if (!changed) return;
+    if (Date.now() - watchLastSent < 30000) return;
+    watchLastSig = sig;
+    watchLastSent = Date.now();
+    watchSent++;
+    const res = await vmAsk({
+      client: "app",
+      messages: vmHistory().concat([{ role: "user", text: "دي شاشة الموبايل دلوقتي وأنا بتابعها. لو فيه حاجة تستاهل تنبهني قولها في جملة قصيرة، ولو مفيش قول «تمام»." }]),
+      image: b64, imageMime: "image/jpeg"
+    });
+    if (res.err || !res.text) return;
+    const said = String(res.text).trim();
+    if (!said || /^تمام/.test(said)) return;
+    const uid = nid();
+    try { await setDoc(doc(S.db, ...msgPath(), "messages", uid), { id: uid, role: "ai", ts: now(), text: said, voice: true, watch: true, threadId: null }); } catch (e) {}
+    const el = $("vmLast");
+    if (el) el.textContent = said;
+    const seen = document.visibilityState === "visible";
+    if (seen) { vmFace("🗣️"); vmSay(said); speakArabic(said, () => { if (watching) { vmFace("👀"); vmSay("بتابع الشاشة…"); } }); }
+    else {
+      try { if (window.Native && window.Native.notify) window.Native.notify("AYOUB Ai", said, "watch"); } catch (e) {}
+    }
+  } catch (e) {}
+};
+
+function seeScreen() {
+  if (watching) { stopWatchNow("user"); return; }
+  startWatchNow();
 }
