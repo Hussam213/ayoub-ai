@@ -1865,6 +1865,7 @@ setTimeout(importBotHistory, 2500);
    The identifier shown is random; the phone number never leaves the server. */
 
 const PEER_API = "https://ayoub-ai-wa.vercel.app/api/peer";
+let openNetwork = null, openNetChat = null;
 let netTimer = 0;
 const netStop = () => { if (netTimer) { clearInterval(netTimer); netTimer = 0; } };
 
