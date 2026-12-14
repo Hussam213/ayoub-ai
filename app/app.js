@@ -186,6 +186,7 @@ async function startChat() {
   } catch (e) { console.warn("meta read", e.message); }
   applyTheme();
   paintHeader();
+  try { if (window.__applyLang) window.__applyLang(); } catch (e) {}
   S.unsub = onSnapshot(query(msgsCol(), orderBy("ts", "asc"), limit(600)), (snap) => {
     const fromServer = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const seen = new Set(fromServer.map((m) => m.id));
@@ -4097,6 +4098,7 @@ window.onNativeVoice = async (b64, why) => {
   try {
     const res = await vmAsk({
       client: "app",
+      lang: (typeof lang === "function" ? lang() : "ar"),
       messages: vmHistory().concat([{ role: "user", text: "رسالة صوتية" }]),
       audio: b64,
       audioMime: "audio/wav"
@@ -4120,6 +4122,7 @@ async function vmSend() {
     const b64 = await blobToB64(blob);
     const res = await vmAsk({
       client: "app",
+      lang: (typeof lang === "function" ? lang() : "ar"),
       messages: vmHistory().concat([{ role: "user", text: "رسالة صوتية" }]),
       audio: b64,
       audioMime: type.split(";")[0] || "audio/webm"
@@ -4305,3 +4308,164 @@ function seeScreen() {
   if (watching) { stopWatchNow("user"); return; }
   startWatchNow();
 }
+/* ---------- language: عربي / English ----------
+   The choice lives in the person's own settings, so it survives every launch and follows him to
+   any device he signs in on. Arabic is the default. English flips the layout to LTR and swaps the
+   visible words for their English ones; anything not in the dictionary stays as it was, so nothing
+   ever comes out half-translated or broken. */
+
+const EN = {
+  "الإعدادات": "Settings",
+  "التطبيق": "App",
+  "النسخة": "Version",
+  "اتأكد من التحديث": "Check for updates",
+  "الملفات": "Files",
+  "الشبكة الموثوقة": "Trusted Network",
+  "تسجيل الخروج": "Sign out",
+  "تيليجرام": "Telegram",
+  "مش مربوط": "Not linked",
+  "حسابك": "Your account",
+  "الخصوصية": "Privacy",
+  "الموصلات": "Connectors",
+  "الخزنة": "Vault",
+  "الإشعارات": "Notifications",
+  "المظهر": "Appearance",
+  "حسب النظام": "Follow system",
+  "فاتح": "Light",
+  "غامق": "Dark",
+  "اللغة": "Language",
+  "عربي": "Arabic",
+  "وضع الكلام": "Voice mode",
+  "شوف الشاشة": "Look at my screen",
+  "وقّف المشاهدة": "Stop watching",
+  "زرار عائم": "Floating button",
+  "اقفل الزرار العائم": "Close floating button",
+  "دوس على الزرار واتكلم، وأنا هرد عليك بصوت. أو خليني أشوف الشاشة وأتكلم فيها معاك.":
+    "Tap the button and talk, and I will answer out loud. Or let me look at your screen and talk about it.",
+  "الصوت بيتسجل من المايك، والرد بيتقري عليك بصوت الموبايل. الشاشة أندرويد بيسألك عليها كل مرة، ومفيش تسجيل أو صورة بتتحفظ على السيرفر.":
+    "Your voice is recorded from the mic and the answer is read out by the phone. Android asks you about the screen every time, and nothing is kept on the server.",
+  "رسالة": "Message",
+  "إرفاق": "Attach",
+  "كاميرا": "Camera",
+  "صور": "Photos",
+  "ملفات": "Files",
+  "تسجيل صوتي": "Voice note",
+  "المواضيع": "Topics",
+  "بحث": "Search",
+  "إغلاق": "Close",
+  "حفظ": "Save",
+  "إلغاء": "Cancel",
+  "تمام": "OK",
+  "آخر مرة وقف": "Last crash",
+  "الملفات": "Files",
+};
+
+function lang() {
+  const l = (settings().lang || "ar");
+  return l === "en" ? "en" : "ar";
+}
+
+function tr(s) {
+  if (lang() !== "en") return s;
+  const k = String(s || "").trim();
+  return EN[k] || s;
+}
+
+// Swap the visible words in place. Only exact matches from the dictionary are touched, so a
+// sentence we have not translated stays readable instead of turning into blanks.
+function trNode(root) {
+  if (lang() !== "en" || !root) return;
+  try {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    const hits = [];
+    let n;
+    while ((n = walker.nextNode())) {
+      const v = n.nodeValue;
+      if (!v) continue;
+      const k = v.trim();
+      if (EN[k]) hits.push([n, v.replace(k, EN[k])]);
+    }
+    for (const [node, val] of hits) node.nodeValue = val;
+    for (const el of root.querySelectorAll("[placeholder],[aria-label],[title]")) {
+      for (const a of ["placeholder", "aria-label", "title"]) {
+        const v = el.getAttribute(a);
+        if (v && EN[v.trim()]) el.setAttribute(a, EN[v.trim()]);
+      }
+    }
+  } catch (e) {}
+}
+
+function applyLang() {
+  try {
+    const l = lang();
+    document.documentElement.lang = l;
+    document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
+    const inp = document.getElementById("inp");
+    if (inp) inp.placeholder = l === "en" ? "Message" : "رسالة";
+    trNode(document.body);
+  } catch (e) {}
+}
+
+async function setLang(l) {
+  await saveMeta({ settings: { ...settings(), lang: l } });
+  applyLang();
+  render();
+  openSettings();
+}
+
+/* the language row sits at the top of settings, where it is found first */
+const _openSettingsLang = openSettings;
+openSettings = function () {
+  _openSettingsLang();
+  try {
+    const groups = $("sheet").querySelectorAll(".grp");
+    const first = groups[0];
+    if (!first) return;
+    const g = document.createElement("div");
+    g.className = "grp";
+    const label = lang() === "en" ? "Language" : "اللغة";
+    const value = lang() === "en" ? "English" : "عربي";
+    g.innerHTML = '<div class="card">' + row2({ icon: setIcon("account"), label: label, value: value, chev: true, id: "langRow" }) + "</div>";
+    first.parentNode.insertBefore(g, first);
+    $("langRow").onclick = () => {
+      sheetPage(lang() === "en" ? "Language" : "اللغة",
+        '<div class="grp"><div class="card">' +
+          row2({ icon: "", label: "عربي", right: lang() === "ar" ? '<span class="chev">✓</span>' : "", id: "lgAr" }) +
+          row2({ icon: "", label: "English", right: lang() === "en" ? '<span class="chev">✓</span>' : "", id: "lgEn" }) +
+        "</div></div>");
+      $("lgAr").onclick = () => setLang("ar");
+      $("lgEn").onclick = () => setLang("en");
+    };
+    trNode($("sheet"));
+  } catch (e) {}
+};
+
+/* the voice answer speaks the language of the switch, not always Arabic */
+const _arVoiceOld = arVoice;
+arVoice = function () {
+  try {
+    const vs = speechSynthesis.getVoices() || [];
+    if (lang() === "en") return vs.find((v) => /^en(-|_)?/i.test(v.lang || "")) || null;
+    return _arVoiceOld();
+  } catch (e) { return null; }
+};
+
+const _speakOld = speakArabic;
+speakArabic = function (text, onDone) {
+  try {
+    if (!("speechSynthesis" in window)) { vmSay(lang() === "en" ? "This phone has no speaking voice. The answer is written below." : "الموبايل ده مش فيه صوت ناطق. الرد مكتوب تحت."); if (onDone) onDone(); return; }
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text || "").slice(0, 900));
+    const v = arVoice();
+    u.lang = (v && v.lang) || (lang() === "en" ? "en-US" : "ar-EG");
+    if (v) u.voice = v;
+    u.rate = 1.02;
+    u.onend = () => { if (onDone) onDone(); };
+    u.onerror = () => { if (onDone) onDone(); };
+    speechSynthesis.speak(u);
+  } catch (e) { if (onDone) onDone(); }
+};
+
+window.__applyLang = applyLang;
+try { applyLang(); } catch (e) {}
+try { setTimeout(applyLang, 1200); setTimeout(applyLang, 4000); document.addEventListener("visibilitychange", () => applyLang()); } catch (e) {}
