@@ -1271,6 +1271,14 @@ function bindGate() {
     catch (e) { gateErr("دخول جوجل فشل: " + (e.code || e.message)); }
   };
   if ($("gateAnon")) $("gateAnon").hidden = true;
+  // Google blocks sign-in inside a WebView, so the wrapper offers the phone code only.
+  if (isWrapper && $("gateGoogle")) {
+    $("gateGoogle").hidden = true;
+    const hint = document.createElement("div");
+    hint.style.cssText = "font-size:12px;color:var(--dim);max-width:300px;line-height:1.6";
+    hint.textContent = "الدخول بجوجل مش مسموح جوه تطبيق أندرويد. استخدم كود تيليجرام.";
+    $("gateGoogle").parentNode.insertBefore(hint, $("gateGoogle"));
+  }
   $("gateSms").onclick = () => gateErr("SMS محتاج خطة مدفوعة في فايربيس، فمش مفعّل. استخدم كود تيليجرام.");
 }
 
