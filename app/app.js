@@ -530,7 +530,7 @@ async function aiReply(job) {
     } catch (e) { console.warn("ai write", e.message); }
   };
 
-  let ok = false, err = "";
+  let ok = false, err = "", denied = false;
   // First choice: the bot's own backend, so app and Telegram share one assistant and one key.
   try {
     const payload = {
@@ -570,10 +570,12 @@ async function aiReply(job) {
         }
       }
       if (!acc.trim()) ok = false;
-    } else err = "HTTP " + r.status;
+    } else { err = "HTTP " + r.status; if (r.status === 403) denied = true; }
   } catch (e) { err = e.message || String(e); }
 
-  for (const model of ok ? [] : MODELS) {
+  const deadline = now() + 45000;
+  for (const model of (ok || denied) ? [] : MODELS) {
+    if (now() > deadline) { err = err || "الوقت طال"; break; }
     try {
       const r = await fetch(BASE + model + ":streamGenerateContent?alt=sse", {
         method: "POST",
@@ -581,7 +583,8 @@ async function aiReply(job) {
         body: JSON.stringify(Object.assign({
           systemInstruction: { parts: [{ text: SYSTEM }] },
           contents
-        }, tools.length ? { tools } : {}))
+        }, tools.length ? { tools } : {})),
+        signal: AbortSignal.timeout(20000)
       });
       if (!r.ok || !r.body) { err = "HTTP " + r.status; continue; }
       const reader = r.body.getReader();
