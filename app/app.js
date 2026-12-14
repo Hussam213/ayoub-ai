@@ -3513,18 +3513,18 @@ function matchContacts(q, limit) {
     const k = (s.c.name || "") + "|" + (s.c.number || "");
     if (seen.has(k)) continue;
     seen.add(k);
-    out.push(s.c);
+    out.push(s);
     if (out.length >= (limit || 5)) break;
   }
   return out;
 }
 
-function findContact(q) { const m = matchContacts(q, 1); return m.length ? m[0] : null; }
+function findContact(q) { const m = matchContacts(q, 1); return m.length ? m[0].c : null; }
 
 function pickContactSheet(list, who, body) {
   const rows = list.map((c, i) =>
     row2({ icon: "👤", label: c.name || "", sub: c.number || "", id: "pk" + i })).join("");
-  sheetPage("مين " + who + "؟", '<div class="cnnote">مفيش اسم مطابق بالظبط. دول أقرب اللي عندي، اختار:</div>' + grp("", rows + row2({ icon: "↩️", label: "إلغاء", id: "pkNo" })));
+  sheetPage("مين " + who + "؟", '<div class="cnnote">في أكتر من حد قريب من الاسم ده. اختار:</div>' + grp("", rows + row2({ icon: "↩️", label: "إلغاء", id: "pkNo" })));
   list.forEach((c, i) => { const el = document.getElementById("pk" + i); if (el) el.onclick = () => openSendSheet(c, body); });
   const no = document.getElementById("pkNo"); if (no) no.onclick = () => closeSheet();
 }
@@ -3533,7 +3533,7 @@ function pickContactSheet(list, who, body) {
 // the words to send. Egyptian Arabic varies a lot, so the three parts are found separately.
 const SEND_START = /^(ابعت|ابعث|ارسل|أرسل|كلم|بلغ|قول|راسل|وصل|وصّل|رساله|رسالة|اتصل)(?=\s|$)/;
 const DIRECT_VERB = /^(كلم|راسل|وصل|وصّل|اتصل)$/;
-const BODY_WORDS = /^(?:وقولها|قولها|وقلها|قلها|بتقول|وقول|قوله|قول|يقول|وقال|قال|انه|إنه|ان|أن|فيها|فيه|على ان|ان)\s+/;
+const BODY_WORDS = /^(?:وقولها|قولها|وقلها|قلها|بتقول|وقول|قوله|قول|يقول|وقال|قال|انه|إنه|فيها|فيه|على|عن|بخصوص|ان|أن)\s+/;
 const TAIL_START = /^(?:السلام|سلام|انا|اني|إني|احنا|جاهز|تمام|عايز|عاوز|ممكن|هو|هي|مش|لا|ايوه|أيوه|طيب|بكرة|النهاردة|وصلت|هتأخر|هتاخر|على|عن|بخصوص|في)$/;
 const REFERS_TO_CHAT = /^(?:الرساله|الرسالة|الدي|دي|ده)\s*(?:دي|ده)?\s*(?:ل|لـ|الى|إلى)/;
 
@@ -3622,8 +3622,14 @@ function maybeSendToContact(text) {
     return true;
   }
   const cands = matchContacts(it.who, 5);
-  if (cands.length > 1) { pickContactSheet(cands, it.who, it.body); return true; }
-  const c = cands[0];
+  // One exact or starts-with match goes straight to the sheet; only a real tie asks him to choose.
+  const best = cands.length ? cands[0].score : 9;
+  const ties = cands.filter((x) => x.score === best).length;
+  if (cands.length > 1 && !(best <= 1 && ties === 1)) {
+    pickContactSheet(cands.map((x) => x.c), it.who, it.body);
+    return true;
+  }
+  const c = cands.length ? cands[0].c : null;
   if (!c) {
     aiSay("مفيش جهة اتصال اسمها «" + it.who + "» في اللي قريته من موبايلك. جرّب الاسم زي ما هو محفوظ، أو افتح الموصلات واقرأها تاني.");
     return true;
