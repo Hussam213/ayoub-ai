@@ -3905,7 +3905,7 @@ try {
    out loud by the phone's own Arabic voice. Screen vision goes through Android's own capture
    permission, one frame per ask, and nothing is kept on the server. */
 
-let vmRec = null, vmChunks = [], vmStream = null, vmBusy = false, vmNative = false;
+let vmRec = null, vmChunks = [], vmStream = null, vmBusy = false, vmNative = false, vmAbort = false;
 // where a finished native recording goes: the voice mode sheet, or a voice note in the chat
 let micTarget = "";
 
@@ -3988,11 +3988,13 @@ async function vmSayReply(text) {
 
 window.openVoice = openVoice;
 
-function openVoice() {
-  try { openVoiceInner(); } catch (e) { try { sheetPage("وضع الكلام", '<div class="vmwrap"><div class="vmstate">الشاشة مش قادرة تفتح: ' + esc(String((e && e.message) || e)) + "</div></div>"); } catch (x) { toast("وضع الكلام مش شغال على الجهاز ده"); } }
+// auto=true means the person summoned Aybo and is already talking: open the screen and listen,
+// without asking him to find a button first. That is the difference the shortcut path was missing.
+function openVoice(auto) {
+  try { openVoiceInner(auto === true); } catch (e) { try { sheetPage("وضع الكلام", '<div class="vmwrap"><div class="vmstate">الشاشة مش قادرة تفتح: ' + esc(String((e && e.message) || e)) + "</div></div>"); } catch (x) { toast("وضع الكلام مش شغال على الجهاز ده"); } }
 }
 
-function openVoiceInner() {
+function openVoiceInner(auto) {
   sheetPage("وضع الكلام",
     '<div class="vmwrap">' +
       '<div class="vmface" id="vmFace">🎙️</div>' +
@@ -4000,7 +4002,7 @@ function openVoiceInner() {
       '<div class="vmlast" id="vmLast"></div>' +
       '<button class="vmic" id="vmMic" aria-label="ابدأ الكلام">🎤</button>' +
       '<button class="vmsee" id="vmSee"><span>👁️</span><span>شوف الشاشة</span></button>' +
-      '<button class="vmsee" id="vmFloat"><span>🔘</span><span>زرار عائم</span></button>' +
+      '<button class="vmsee" id="vmFloat"><span>🔘</span><span>شريط التحكم</span></button>' +
       '<div class="vmnote">الصوت بيتسجل من المايك، والرد بيتقري عليك بصوت الموبايل. الشاشة أندرويد بيسألك عليها كل مرة، ومفيش تسجيل أو صورة بتتحفظ على السيرفر.</div>' +
     '</div>');
   const mic = $("vmMic");
@@ -4011,6 +4013,16 @@ function openVoiceInner() {
   if (fl) fl.onclick = overlayToggle;
   paintWatchBtn();
   paintOverlayBtn();
+  if (auto) {
+    // One short beat so the sheet is on screen before the microphone opens.
+    setTimeout(() => {
+      try {
+        if (vmBusy) return;
+        if (vmRec && vmRec.state === "recording") return;
+        vmStart();
+      } catch (e) {}
+    }, 380);
+  }
   try {
     const xb = $("sheet").querySelector("[data-close]");
     if (xb) {
@@ -4052,7 +4064,16 @@ async function vmStart() {
     const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
     vmRec = mime ? new MediaRecorder(vmStream, { mimeType: mime }) : new MediaRecorder(vmStream);
     vmRec.ondataavailable = (ev) => { if (ev.data && ev.data.size) vmChunks.push(ev.data); };
-    vmRec.onstop = () => vmSend();
+    // A recording the person cancelled must not be sent as if he had finished speaking.
+    vmRec.onstop = () => {
+      if (vmAbort) {
+        vmAbort = false;
+        vmChunks = [];
+        try { if (vmStream) vmStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+        return;
+      }
+      vmSend();
+    };
     vmRec.start();
   } catch (e) {
     try { if (vmStream) vmStream.getTracks().forEach((t) => t.stop()); } catch (x) {}
@@ -4270,15 +4291,15 @@ let overlayOn = false;
 function paintOverlayBtn() {
   const b = $("vmFloat");
   if (!b) return;
-  b.innerHTML = overlayOn ? "<span>🔘</span><span>اقفل الزرار العائم</span>" : "<span>🔘</span><span>زرار عائم</span>";
+  b.innerHTML = overlayOn ? "<span>🔘</span><span>اقفل شريط التحكم</span>" : "<span>🔘</span><span>شريط التحكم</span>";
 }
 
 function overlayExplain() {
-  sheetPage("زرار عائم",
+  sheetPage("شريط التحكم",
     '<div class="vmwrap">' +
       '<div class="vmface">🔘</div>' +
-      '<div class="vmstate">زرار صغير بيفضل فوق أي تطبيق. تدوس عليه يتكلم معاك، وتسحبه في أي حتة، وتضغط عليه مطول يقفل.</div>' +
-      '<div class="vmnote">محتاج إذن واحد من أندرويد: «الظهور فوق التطبيقات». من غيره الزرار مش هيظهر والتطبيق هيفتح عادي بدله.</div>' +
+      '<div class="vmstate">شريط صغير بيفضل فوق أي تطبيق: 🎙️ يتكلم معاك، 👁️ يشوف الشاشة، ⏹️ يوقف كل حاجة، ✕ يقفل. اسحبه من المقبض ⠿ لأي حتة، ودوس على المقبض يبقى نقطة صغيرة.</div>' +
+      '<div class="vmnote">محتاج إذن واحد من أندرويد: «الظهور فوق التطبيقات». من غيره الشريط مش هيظهر، والتطبيق هيفتح بنفسه ويسمعك على طول بدله.</div>' +
       '<button class="vmsee" id="vmGrant"><span>✅</span><span>افتح الإذن</span></button>' +
     '</div>');
   const g = $("vmGrant");
@@ -4287,21 +4308,21 @@ function overlayExplain() {
 
 function overlayToggle() {
   const N = window.Native;
-  if (!N || !N.startOverlay) { vmSay("الزرار العائم بيشتغل من جوه تطبيق الأندرويد بس."); return; }
+  if (!N || !N.startOverlay) { vmSay("شريط التحكم بيشتغل من جوه تطبيق الأندرويد بس."); return; }
   try {
     if (overlayOn) { N.stopOverlay(); return; }
     if (N.canOverlay && N.canOverlay()) { N.startOverlay(); return; }
     overlayExplain();
-  } catch (e) { vmSay("الزرار العائم مش شغال على الجهاز ده."); }
+  } catch (e) { vmSay("شريط التحكم مش شغال على الجهاز ده."); }
 }
 
 window.onOverlay = (state, why) => {
   const st = String(state || "");
-  if (st === "on") { overlayOn = true; vmSay("الزرار العائم شغال. اسحبه في أي حتة، دوس عليه يتكلم، واضغط مطول يقفل."); }
-  else if (st === "off") { overlayOn = false; vmSay("اتقفل الزرار العائم."); }
+  if (st === "on") { overlayOn = true; vmSay("شريط التحكم شغال: 🎙️ كلام، 👁️ شاشة، ⏹️ وقف، ✕ قفل. اسحبه من ⠿ لأي حتة."); }
+  else if (st === "off") { overlayOn = false; vmSay("اتقفل شريط التحكم."); }
   else if (st === "need") { vmSay("محتاج إذن «الظهور فوق التطبيقات» مرة واحدة."); overlayExplain(); }
-  else if (st === "denied") { overlayOn = false; vmSay("من غير الإذن الزرار العائم مش هيظهر. التطبيق هيفتح عادي بدله."); }
-  else if (st === "fail") { overlayOn = false; vmSay("الزرار العائم مش شغال. السبب: " + String(why || "")); }
+  else if (st === "denied") { overlayOn = false; vmSay("من غير الإذن الشريط مش هيظهر. التطبيق هيفتح عادي ويسمعك بدله."); }
+  else if (st === "fail") { overlayOn = false; vmSay("شريط التحكم مش شغال. السبب: " + String(why || "")); }
   paintOverlayBtn();
 };
 
@@ -4309,6 +4330,27 @@ function seeScreen() {
   if (watching) { stopWatchNow("user"); return; }
   startWatchNow();
 }
+
+
+/* ---------- the floating bar's stop button ----------
+   Everything that can be running at once: a recording, a spoken answer, and the screen watch
+   (which the phone stops through its own call). Nothing here sends a half-made recording. */
+window.vmStopAll = function () {
+  try {
+    vmAbort = true;
+    if (vmNative) {
+      vmNative = false;
+      try { if (window.Native && window.Native.stopMic) window.Native.stopMic(); } catch (e) {}
+    } else if (vmRec && vmRec.state === "recording") {
+      try { vmRec.stop(); } catch (e) {}
+    }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    vmFace("🎙️");
+    vmSay("وقفت. دوس على 🎙️ لما تحب تكمّل.");
+  } catch (e) {}
+};
+
+window.onSeeScreen = function () { try { seeScreen(); } catch (e) {} };
 /* ---------- language: عربي / English ----------
    The choice lives in the person's own settings, so it survives every launch and follows him to
    any device he signs in on. Arabic is the default. English flips the layout to LTR and swaps the
@@ -4339,8 +4381,17 @@ const EN = {
   "وضع الكلام": "Voice mode",
   "شوف الشاشة": "Look at my screen",
   "وقّف المشاهدة": "Stop watching",
-  "زرار عائم": "Floating button",
-  "اقفل الزرار العائم": "Close floating button",
+  "شريط التحكم": "Control bar",
+  "اقفل شريط التحكم": "Close control bar",
+  "شريط صغير بيفضل فوق أي تطبيق: 🎙️ يتكلم معاك، 👁️ يشوف الشاشة، ⏹️ يوقف كل حاجة، ✕ يقفل. اسحبه من المقبض ⠿ لأي حتة، ودوس على المقبض يبقى نقطة صغيرة.": "A small bar that stays over any app: 🎙️ talks to you, 👁️ looks at the screen, ⏹️ stops everything, ✕ closes it. Drag it by the ⠿ grip, and tap the grip to shrink it to a dot.",
+  "محتاج إذن واحد من أندرويد: «الظهور فوق التطبيقات». من غيره الشريط مش هيظهر، والتطبيق هيفتح بنفسه ويسمعك على طول بدله.": "One Android permission is needed: display over other apps. Without it the bar will not appear, and the app opens by itself and listens instead.",
+  "شريط التحكم شغال: 🎙️ كلام، 👁️ شاشة، ⏹️ وقف، ✕ قفل. اسحبه من ⠿ لأي حتة.": "The control bar is on: 🎙️ talk, 👁️ screen, ⏹️ stop, ✕ close. Drag it by ⠿ anywhere.",
+  "اتقفل شريط التحكم.": "Control bar closed.",
+  "من غير الإذن الشريط مش هيظهر. التطبيق هيفتح عادي ويسمعك بدله.": "Without the permission the bar will not show. The app opens and listens instead.",
+  "شريط التحكم مش شغال. السبب: ": "The control bar is not working. Reason: ",
+  "شريط التحكم بيشتغل من جوه تطبيق الأندرويد بس.": "The control bar works inside the Android app only.",
+  "شريط التحكم مش شغال على الجهاز ده.": "The control bar does not work on this device.",
+  "وقفت. دوس على 🎙️ لما تحب تكمّل.": "Stopped. Tap 🎙️ when you want to carry on.",
   "دوس على الزرار واتكلم، وأنا هرد عليك بصوت. أو خليني أشوف الشاشة وأتكلم فيها معاك.":
     "Tap the button and talk, and I will answer out loud. Or let me look at your screen and talk about it.",
   "الصوت بيتسجل من المايك، والرد بيتقري عليك بصوت الموبايل. الشاشة أندرويد بيسألك عليها كل مرة، ومفيش تسجيل أو صورة بتتحفظ على السيرفر.":
