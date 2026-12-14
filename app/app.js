@@ -1519,3 +1519,301 @@ function openConnectors() {
     openConnectors();
   };
 }
+/* ---------- settings design language, matched to the screens he sent ----------
+   One full-screen sheet per screen: circular close on the leading edge, centered title,
+   grouped white cards on the off-white canvas, thin line icons, values and chevrons on the
+   trailing edge, pill switches. Our own rows stay, presented the same way. */
+
+function sheetPage(title, body, right) {
+  $("sheet").innerHTML =
+    '<div class="top"><button class="xbtn" data-close aria-label="إغلاق">✕</button><h3>' + esc(title) + "</h3>" +
+    (right || '<span class="xsp"></span>') + "</div>" + body;
+  $("ov").classList.add("on");
+  for (const b of $("sheet").querySelectorAll("[data-close]")) b.onclick = closeSheet;
+}
+
+const grp = (title, rows) => '<div class="grp">' + (title ? "<h4>" + esc(title) + "</h4>" : "") + '<div class="card">' + rows + "</div></div>";
+
+function row2(o) {
+  const attrs = (o.id ? ' id="' + o.id + '"' : "") + (o.data || "") + (o.disabled ? " disabled" : "");
+  return '<button class="srow2' + (o.red ? " red" : "") + '"' + attrs + ">" +
+    '<span class="ic2">' + (o.icon || "") + "</span>" +
+    '<span class="lb">' + esc(o.label) + (o.sub ? '<span class="sub">' + esc(o.sub) + "</span>" : "") + "</span>" +
+    (o.value ? '<span class="val">' + esc(o.value) + "</span>" : "") +
+    (o.right || "") +
+    (o.chev ? '<span class="chev">›</span>' : "") +
+    "</button>";
+}
+
+const sw2 = (on, id) => '<span class="sw2' + (on ? " on" : "") + '" id="' + id + '"><i></i></span>';
+
+/* ---------- root ---------- */
+function openSettings() {
+  const st = settings();
+  const name = st.name || (S.user && S.user.displayName) || "AYOUB Ai";
+  const connCount = CONNECTORS.filter((c) => { try { return c.connected(); } catch (e) { return false; } }).length;
+  const body =
+    '<div class="avatar"><img src="logo-mark-512.png" alt=""></div>' +
+    '<div class="headname">AYOUB Ai</div>' +
+    grp("", row2({ icon: "✈️", label: "تيليجرام", value: st.phone || "مش مربوط", chev: true, data: ' data-s="contact"' })) +
+    grp("", row2({ icon: "👤", label: "حسابك", chev: true, data: ' data-s="account"' }) +
+      row2({ icon: "🛡️", label: "الخصوصية", chev: true, data: ' data-s="privacy"' }) +
+      row2({ icon: "🧩", label: "الموصلات", value: String(connCount), chev: true, data: ' data-s="connectors"' }) +
+      row2({ icon: "🔑", label: "الخزنة", chev: true, data: ' data-s="vault"' })) +
+    grp("", row2({ icon: "🔔", label: "الإشعارات", right: sw2(settings().notify !== false && notifAllowed(), "swNotif") }) +
+      row2({ icon: "🎨", label: "المظهر", value: { system: "System", light: "Light", dark: "Dark" }[st.theme || "system"], right: '<span class="chev">⌄</span>', data: ' data-s="theme"' })) +
+    grp("", row2({ icon: "📁", label: "الملفات", chev: true, data: ' data-s="files"' })) +
+    grp("", row2({ icon: "🚪", label: "تسجيل الخروج", red: true, chev: true, data: ' data-s="signout"' }));
+  sheetPage("AYOUB Ai", body);
+  for (const b of $("sheet").querySelectorAll("[data-s]")) b.onclick = () => settingsGo(b.dataset.s);
+  const sw = $("swNotif");
+  if (sw) sw.onclick = async (e) => {
+    e.stopPropagation();
+    if (!notifAllowed()) {
+      const r = await Notification.requestPermission().catch(() => "denied");
+      if (r !== "granted") { toast("من إعدادات الموبايل: التطبيقات ← AYOUB Ai ← الإشعارات"); return; }
+    }
+    await saveMeta({ settings: { ...settings(), notify: !(settings().notify !== false) } });
+    openSettings();
+  };
+}
+
+/* ---------- account ---------- */
+function sheetAccount() {
+  const st = settings();
+  const body = grp("معلومات الحساب",
+    row2({ icon: "👤", label: "الاسم", value: st.name || (S.user && S.user.displayName) || "—", chev: true, data: ' data-f="name"' }) +
+    row2({ icon: "📱", label: "الرقم", value: st.phone || "—", chev: true, data: ' data-f="phone"' }) +
+    row2({ icon: "✉️", label: "الإيميل", value: st.email || (S.user && S.user.email) || "—", chev: true, data: ' data-f="email"' }) +
+    row2({ icon: "🔐", label: "Secure sign-in", value: S.user && !S.user.isAnonymous ? "مفعّل" : "مش مفعّل", chev: true, data: ' data-f="secure"' })
+  );
+  sheetPage("حسابك", body);
+  for (const b of $("sheet").querySelectorAll("[data-f]")) b.onclick = () => {
+    const k = b.dataset.f;
+    if (k === "secure") { toast(S.user && !S.user.isAnonymous ? "داخل بحساب موثّق" : "ادخل بكود تيليجرام أو جوجل"); return; }
+    editField(k, { name: "الاسم", phone: "الرقم", email: "الإيميل" }[k], settings()[k] || (k === "email" ? (S.user && S.user.email) : "") || "");
+  };
+}
+
+function editField(key, label, value) {
+  sheetPage(label, '<label class="field"><span>' + esc(label) + '</span><input id="efVal" value="' + esc(value || "") + '"></label>' +
+    '<button class="srow2" id="efSave"><span class="ic2">✓</span><span class="lb">حفظ</span></button>');
+  $("efSave").onclick = async () => {
+    const v = $("efVal").value.trim();
+    await saveMeta({ settings: { ...settings(), [key]: v } });
+    if (key === "name" && S.user && v && !isWrapper) { try { await updateProfile(S.user, { displayName: v }); } catch (e) {} }
+    toast("اتحفظ");
+    sheetAccount();
+  };
+}
+
+/* ---------- privacy ---------- */
+function sheetPrivacy() {
+  const st = settings();
+  const body =
+    grp("البيانات والخصوصية",
+      row2({ icon: "🧪", label: "تحسين AYOUB Ai للجميع", sub: "لو مقفول، بياناتك مش بتتستخدم في التدريب.", right: sw2(st.training !== false, "pvTrain") }) +
+      row2({ icon: "🔎", label: "مين يقدر يلاقيك برقمك", sub: "اللي عنده رقمك في جهات اتصاله.", value: st.findable === false ? "مقفول" : "الكل", right: '<span class="chev">⌄</span>', id: "pvFind" })
+    ) +
+    grp("", row2({ icon: "🧹", label: "حذف البيانات الخارجية", chev: true, id: "pvExt" }) +
+      row2({ icon: "🧽", label: "حذف بيانات الموقع", chev: true, id: "pvSite" })) +
+    grp("", row2({ icon: "🗑️", label: "حذف الحساب", red: true, chev: true, id: "pvAcc" }));
+  sheetPage("الخصوصية", body);
+  $("pvTrain").onclick = async () => { await saveMeta({ settings: { ...settings(), training: !(settings().training !== false) } }); sheetPrivacy(); };
+  $("pvFind").onclick = async () => { await saveMeta({ settings: { ...settings(), findable: settings().findable === false } }); sheetPrivacy(); };
+  $("pvExt").onclick = async () => { await clearLocal(); toast("اتمسحت البيانات الخارجية"); };
+  $("pvSite").onclick = async () => { await clearLocal(); toast("اتمسحت بيانات الموقع"); };
+  $("pvAcc").onclick = () => {
+    sheetPage("حذف الحساب", grp("", row2({ icon: "🗑️", label: "امسح كل حاجة", sub: "الرسايل والثريدات والإعدادات نهائيًا", red: true, id: "delYes" })));
+    $("delYes").onclick = async () => {
+      try {
+        const docs = await getDocs(msgsCol());
+        const b = writeBatch(S.db);
+        docs.forEach((d) => b.delete(d.ref));
+        b.delete(doc(S.db, ...msgPath()));
+        await b.commit();
+        S.msgs = []; S.meta = { threads: {}, settings: {}, draft: null };
+        localStorage.clear(); render(); closeSheet(); toast("اتمسح");
+      } catch (e) { toast("مش قادر: " + e.message); }
+    };
+  };
+}
+
+/* ---------- connectors ---------- */
+function openConnectors() {
+  const mine = CONNECTORS.filter((c) => !c.nativeOnly);
+  const native = CONNECTORS.filter((c) => c.nativeOnly);
+  const recommended = mine.filter((c) => { try { return !c.connected(); } catch (e) { return true; } });
+  const connected = mine.filter((c) => { try { return c.connected(); } catch (e) { return false; } });
+
+  const recRows = recommended.map((c) => row2({ icon: c.icon, label: c.name, sub: c.what, value: "اربط", chev: true, data: ' data-conn="' + c.id + '" data-on="0"' })).join("") || row2({ icon: "✓", label: "كله مربوط", disabled: true });
+  const conRows = connected.map((c) => row2({ icon: c.icon, label: c.name, sub: c.what, right: '<span class="dots">•••</span>', data: ' data-conn="' + c.id + '" data-on="1"' })).join("");
+  const natRows = native.map((c) => row2({ icon: c.icon, label: c.name, sub: isWrapper ? "من موصلات الأندرويد" : "في نسخة الأندرويد بس", value: isWrapper ? "اربط" : "APK", chev: true, data: ' data-conn="' + c.id + '" data-on="0"' })).join("");
+
+  const body = grp("مقترح", recRows) + (conRows ? grp("متصل", conRows) : "") + grp("موصلات الموبايل", natRows);
+  sheetPage("الموصلات", body, '<button class="xbtn" id="cnSearch" aria-label="بحث">⌕</button>');
+  $("cnSearch").onclick = () => toast("البحث في الموصلات لسه مش موجود");
+  for (const b of $("sheet").querySelectorAll("[data-conn]")) b.onclick = async () => {
+    const c = CONNECTORS.find((x) => x.id === b.dataset.conn);
+    if (!c) return;
+    if (c.nativeOnly) { closeSheet(); if (isWrapper) sheetConnectors(); else toast("دي في نسخة الأندرويد"); return; }
+    b.disabled = true;
+    try { if (b.dataset.on === "1") await c.disconnect(); else await c.connect(); toast("تم"); }
+    catch (e) { toast(String(e.code || e.message || "فشل")); }
+    openConnectors();
+  };
+}
+
+/* ---------- vault ---------- */
+function openVault() {
+  const rec = vaultRec();
+  if (!rec) return vaultSetupSheet();
+  if (!V.key) return vaultUnlockSheet();
+  return vaultListSheet();
+}
+
+function vaultSetupSheet() {
+  sheetPage("الخزنة",
+    grp("", row2({ icon: "🔑", label: "أنشئ خزنة", sub: "PIN بين ٦ و٨ أرقام. المفتاح بيتولد على الجهاز.", chev: true, id: "vNew" })) +
+    '<div class="note">لو نسيت الـPIN مفيش استرجاع، والباسوردات مش بتخرج من الجهاز غير مشفّرة.</div>');
+  $("vNew").onclick = () => {
+    sheetPage("PIN جديد",
+      '<label class="field"><span>PIN</span><input id="vPin" type="password" inputmode="numeric" autocomplete="new-password"></label>' +
+      '<label class="field"><span>تأكيد الـPIN</span><input id="vPin2" type="password" inputmode="numeric" autocomplete="new-password"></label>' +
+      grp("", row2({ icon: "✓", label: "إنشاء", id: "vCreate" })));
+    $("vCreate").onclick = async () => {
+      const p1 = $("vPin").value.trim(), p2 = $("vPin2").value.trim();
+      if (p1.length < 6) return toast("خليها ٦ أرقام على الأقل");
+      if (p1 !== p2) return toast("الـPIN مش متطابق");
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const key = await deriveKey(p1, salt, V.iter);
+      const check = await encText(key, "ayoub-ai-vault-v1");
+      await saveVault({ salt: b64(salt), iter: V.iter, check, entries: [] });
+      V.key = key; V.salt = salt; V.entries = [];
+      vaultTouch(); toast("الخزنة جاهزة"); vaultListSheet();
+    };
+  };
+}
+
+function vaultUnlockSheet() {
+  sheetPage("الخزنة مقفولة",
+    '<label class="field"><span>PIN</span><input id="vPin" type="password" inputmode="numeric" autocomplete="current-password"></label>' +
+    grp("", row2({ icon: "🔓", label: "افتح", id: "vOpen" })) +
+    (isWrapper ? "" : '<div class="note">البصمة محتاجة نسخة الأندرويد.</div>'));
+  $("vOpen").onclick = async () => {
+    const rec = vaultRec();
+    const pin = $("vPin").value.trim();
+    if (!pin) return;
+    try {
+      const key = await deriveKey(pin, unb64(rec.salt), rec.iter);
+      if (await decText(key, rec.check) !== "ayoub-ai-vault-v1") throw new Error("bad");
+      V.key = key;
+      V.entries = await Promise.all((rec.entries || []).map(async (e) => ({ id: e.id, site: e.site, user: await decText(key, e.user), pass: await decText(key, e.pass) })));
+      vaultTouch(); vaultListSheet();
+    } catch (e) { toast("الـPIN غلط"); }
+  };
+}
+
+function vaultListSheet() {
+  const rows = V.entries.map((e) =>
+    row2({ icon: "🌐", label: e.site, sub: e.user, value: "افتح", chev: true, data: ' data-vopen="' + e.id + '"' })
+  ).join("") || row2({ icon: "🌐", label: "مفيش حسابات محفوظة", disabled: true });
+  sheetPage("الخزنة",
+    grp("", row2({ icon: "🌐", label: "دخول المواقع", value: String(V.entries.length), chev: true, id: "vTab1" })) +
+    grp("", row2({ icon: "💳", label: "الكروت", value: "0", chev: true, disabled: true }) +
+      row2({ icon: "🪪", label: "معلومات شخصية", value: "0", chev: true, disabled: true })) +
+    grp("محفوظ", rows) +
+    grp("", row2({ icon: "➕", label: "ضيف حساب", id: "vAdd" }) + row2({ icon: "🔒", label: "اقفل الخزنة", id: "vLock" })) +
+    '<div class="note">كلمة السر بتتفك في الذاكرة وقت الفتح بس، والملء التلقائي جوه صفحات المواقع مش مسموح من المتصفح.</div>',
+    '<button class="xbtn" id="vAddTop" aria-label="إضافة">+</button>');
+  for (const b of $("sheet").querySelectorAll("[data-vopen]")) b.onclick = () => vaultUse(b.dataset.vopen);
+  $("vAdd").onclick = vaultAddSheet;
+  $("vAddTop").onclick = vaultAddSheet;
+  $("vLock").onclick = () => { lockVault("manual"); closeSheet(); };
+}
+
+function vaultAddSheet() {
+  sheetPage("حساب جديد",
+    '<label class="field"><span>الموقع</span><input id="vSite" placeholder="github.com" autocapitalize="none"></label>' +
+    '<label class="field"><span>اسم المستخدم</span><input id="vUser" autocapitalize="none"></label>' +
+    '<label class="field"><span>كلمة السر</span><input id="vPass" type="password" autocomplete="new-password"></label>' +
+    grp("", row2({ icon: "💾", label: "احفظ مشفّر", id: "vSave" })));
+  $("vSave").onclick = async () => {
+    if (!V.key) return openVault();
+    const site = $("vSite").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    const user = $("vUser").value.trim();
+    const pass = $("vPass").value;
+    if (!site || !pass) return toast("لازم الموقع وكلمة السر");
+    const entry = { id: nid(), site, user: await encText(V.key, user), pass: await encText(V.key, pass), ts: now() };
+    await saveVault({ ...vaultRec(), entries: [...(vaultRec().entries || []), entry] });
+    V.entries.push({ id: entry.id, site, user, pass });
+    vaultTouch(); toast("اتحفظ مشفّر"); vaultListSheet();
+  };
+}
+
+async function vaultUse(id) {
+  const e = V.entries.find((x) => x.id === id);
+  if (!e) return;
+  vaultTouch();
+  const url = /^https?:\/\//.test(e.site) ? e.site : "https://" + e.site;
+  try { await navigator.clipboard.writeText(e.pass); setTimeout(() => { navigator.clipboard.writeText("").catch(() => {}); }, 25000); } catch (err) {}
+  window.open(url, "_blank", "noopener");
+  sheetPage("الدخول",
+    grp("", row2({ icon: "👤", label: "انسخ اسم المستخدم", value: e.user.slice(0, 18), id: "vCopyU" }) +
+      row2({ icon: "🔑", label: "انسخ كلمة السر", value: "••••••", id: "vCopyP" })) +
+    '<div class="note">فتحت ' + esc(e.site) + ' في تاب جديد، وكلمة السر بتتمسح من الكليبورد بعد ٢٥ ثانية.</div>');
+  $("vCopyU").onclick = () => navigator.clipboard.writeText(e.user).then(() => toast("اتنسخ"));
+  $("vCopyP").onclick = () => { navigator.clipboard.writeText(e.pass).then(() => toast("اتنسخت")); setTimeout(() => { navigator.clipboard.writeText("").catch(() => {}); }, 25000); };
+}
+
+/* ---------- notifications / appearance / files / sign out ---------- */
+function sheetNotify() {
+  const perm = typeof Notification !== "undefined" ? Notification.permission : "unsupported";
+  sheetPage("الإشعارات",
+    grp("", row2({ icon: "🔔", label: "الإشعارات", sub: perm === "denied" ? "مقفولة من إعدادات الموبايل" : "ردود المساعد وطلبات الموافقة", right: sw2(settings().notify !== false && perm === "granted", "ntSw") })) +
+    grp("", row2({ icon: "⚙️", label: "Open Settings", chev: true, id: "ntOpen" })) +
+    '<div class="note">' + (isWrapper ? "في تطبيق الأندرويد تقدر ترد على الرسالة من الإشعار." : "في المتصفح مفيش رد من الإشعار: تدوس عليه يفتح الشات.") + "</div>");
+  $("ntSw").onclick = async () => {
+    if (perm === "granted") { await saveMeta({ settings: { ...settings(), notify: !(settings().notify !== false) } }); sheetNotify(); return; }
+    const r = await Notification.requestPermission().catch(() => "denied");
+    if (r === "granted") await saveMeta({ settings: { ...settings(), notify: true } });
+    sheetNotify();
+  };
+  $("ntOpen").onclick = () => { if (window.Native && window.Native.settings) window.Native.settings(); else toast("من إعدادات الموبايل: التطبيقات ← AYOUB Ai ← الإشعارات"); };
+}
+
+function sheetTheme() {
+  const t = settings().theme || "system";
+  const pick = (k, label) => row2({ icon: t === k ? "✓" : " ", label, value: t === k ? "" : "", right: "", data: ' data-th="' + k + '"' });
+  sheetPage("المظهر", grp("", pick("system", "System") + pick("light", "Light") + pick("dark", "Dark")) + '<div class="note">الاختيار على الموبايل ده بس.</div>');
+  for (const b of $("sheet").querySelectorAll("[data-th]")) b.onclick = async () => {
+    await saveMeta({ settings: { ...settings(), theme: b.dataset.th } });
+    applyTheme(); sheetTheme();
+  };
+}
+
+function sheetFiles() {
+  const items = S.msgs.filter((m) => m.media).slice().reverse();
+  const rows = items.slice(0, 30).map((m) =>
+    row2({ icon: m.media.kind === "image" ? "🖼️" : m.media.kind === "audio" ? "🎤" : m.media.kind === "video" ? "🎬" : "📎", label: m.media.name || (m.media.kind === "image" ? "صورة" : "ملف"), sub: fmtD(m.ts) + " · " + bytes(m.media.size || 0), chev: true, data: ' data-file="' + m.id + '"' })
+  ).join("") || row2({ icon: "📁", label: "مفيش ملفات لسه", disabled: true });
+  sheetPage("الملفات", grp("الأحدث", rows), '<button class="xbtn" id="fSearch" aria-label="بحث">⌕</button>');
+  $("fSearch").onclick = () => toast("البحث في الملفات لسه مش موجود");
+  for (const b of $("sheet").querySelectorAll("[data-file]")) b.onclick = async () => {
+    const blob = await idb.get(b.dataset.file);
+    if (!blob) return toast("الملف على الجهاز اللي اتبعت منه بس");
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = (S.msgs.find((m) => m.id === b.dataset.file)?.media?.name) || "file";
+    a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  };
+}
+
+function sheetSignOut() {
+  sheetPage("تسجيل الخروج",
+    grp("", row2({ icon: "🚪", label: "تسجيل الخروج", sub: "بيقفل الشات على الجهاز ده، وحسابك بيفضل", red: true, id: "soYes" })));
+  $("soYes").onclick = async () => {
+    try { await signOut(S.auth); } catch (e) {}
+    closeSheet(); $("gate").hidden = false; toast("خرجت. تقدر تدخل تاني");
+  };
+}
