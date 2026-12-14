@@ -3279,6 +3279,7 @@ function openMsgMenu(id) {
   ].filter(Boolean);
   const acts = [];
   if ((m.text || "").trim()) acts.push(row2({ icon: "📋", label: "انسخ النص", id: "mmCopy" }));
+  acts.push(row2({ icon: "💬", label: "رد في ثريد", id: "mmThread" }));
   acts.push(row2({ icon: "🗑️", label: "امسح الرسالة", id: "mmDel", red: true }));
   acts.push(row2({ icon: "↩️", label: "رجوع", id: "mmBack" }));
   const body = lines.map((l) => '<div class="cnnote">' + esc(l) + "</div>").join("") + grp("", acts.join(""));
@@ -3288,6 +3289,7 @@ function openMsgMenu(id) {
     try { await navigator.clipboard.writeText(m.text || ""); toast("اتنسخ"); } catch (e) { toast("مش قادر أنسخ هنا"); }
     closeSheet();
   };
+  document.getElementById("mmThread").onclick = () => { closeSheet(); startThread(id); };
   document.getElementById("mmDel").onclick = () => deleteOneMsg(id);
   document.getElementById("mmBack").onclick = () => closeSheet();
 }
