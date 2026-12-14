@@ -9,7 +9,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentSingleTabManager, doc, getDoc, setDoc,
-  updateDoc, collection, onSnapshot, query, orderBy, limit, deleteDoc, getDocs, writeBatch
+  updateDoc, collection, onSnapshot, query, orderBy, limit, deleteDoc, getDocs, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const CFG = {
@@ -114,9 +114,29 @@ const settings = () => S.meta.settings || {};
 const msgPath = () => ["users", S.uid, "chats", "app"];
 const msgsCol = () => collection(S.db, ...msgPath(), "messages");
 
+// Meta writes touch only the keys this device is changing. Threads are written one key at a
+// time (threads.<id>), because writing the whole threads map from a stale copy would delete
+// topics another device or an older tab had just made.
 async function saveMeta(patch) {
+  const out = {};
+  for (const [k, v] of Object.entries(patch || {})) {
+    if (k === "threads" && v && typeof v === "object") {
+      for (const [id, tv] of Object.entries(v)) out["threads." + id] = tv;
+    } else {
+      out[k] = v;
+    }
+  }
   S.meta = { ...S.meta, ...patch };
-  try { await setDoc(doc(S.db, ...msgPath()), patch, { merge: true }); } catch (e) { console.warn("meta", e.message); }
+  if (!Object.keys(out).length) return;
+  try { await setDoc(doc(S.db, ...msgPath()), out, { merge: true }); } catch (e) { console.warn("meta", e.message); }
+}
+
+async function dropThreadMeta(id) {
+  const t = { ...(S.meta.threads || {}) };
+  delete t[id];
+  S.meta = { ...S.meta, threads: t };
+  try { await setDoc(doc(S.db, ...msgPath()), { ["threads." + id]: deleteField() }, { merge: true }); }
+  catch (e) { console.warn("meta drop", e.message); }
 }
 
 /* ---------- theme ---------- */
@@ -3341,7 +3361,7 @@ function topicMenu(id) {
     document.getElementById("tpSave").onclick = async () => {
       const v = (document.getElementById("tpName").value || "").trim().slice(0, 40);
       if (!v) { toast("اكتب اسم"); return; }
-      await saveMeta({ threads: { ...(S.meta.threads || {}), [id]: { ...t, title: v } } });
+      await saveMeta({ threads: { [id]: { ...t, title: v } } });
       render();
       toast("اتغيّر الاسم");
       topicsSheet();
@@ -3359,9 +3379,7 @@ function topicMenu(id) {
         try { await deleteDoc(doc(S.db, ...msgPath(), "messages", m.id)); } catch (e) { failed++; }
         try { await idb.del(m.id); } catch (e) {}
       }
-      const meta = { ...(S.meta.threads || {}) };
-      delete meta[id];
-      await saveMeta({ threads: meta });
+      await dropThreadMeta(id);
       const gone = new Set(mine.map((m) => m.id));
       S.msgs = S.msgs.filter((m) => !gone.has(m.id));
       if (S.thread === id) S.thread = null;
