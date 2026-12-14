@@ -5031,3 +5031,27 @@ document.addEventListener("click", (e) => {
   loadQuota().then(() => { if (!had && $("quotaRow")) openSettings(); });
 }, true);
 if (S.user) loadQuota();
+
+/* ---------- what the assistant said while the app was closed ----------
+   Nothing depends on push being switched on: when the app opens it asks the server for anything
+   that came due and was never shown, and puts it in the chat as the assistant's own words. */
+async function catchUpNotes() {
+  try {
+    if (!S.user) return;
+    const tok = await S.user.getIdToken().catch(() => "");
+    if (!tok) return;
+    const r = await fetch("https://ayoub-ai-wa.vercel.app/api/apppush", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "due", token: tok }), signal: AbortSignal.timeout(12000)
+    });
+    const j = await r.json().catch(() => null);
+    const items = (j && j.items) || [];
+    if (!items.length) return;
+    for (const it of items.slice(0, 5)) await aiSay("🔔 " + String(it.text || "").slice(0, 400));
+    await fetch("https://ayoub-ai-wa.vercel.app/api/apppush", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "seen", token: tok, ids: items.map((x) => x.id) }), signal: AbortSignal.timeout(12000)
+    }).catch(() => {});
+  } catch (e) {}
+}
+setTimeout(catchUpNotes, 7000);
