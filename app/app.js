@@ -368,6 +368,8 @@ async function send(text, opts) {
   paintPrev();
   $("inp").value = "";
   autoGrow();
+  // after a send the composer goes back to the mic, instead of leaving a send arrow on an empty box
+  try { $("send").hidden = true; $("mic").hidden = false; } catch (e) {}
 
   const draft = S.meta.draft;
   let outText = text;
