@@ -499,11 +499,15 @@ async function blobToB64(blob) {
   return await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
 }
 
+// The last reply that is still waiting for its spoken version, if he asked for one.
+let lastAiId = "";
+
 async function aiSay(text, media) {
   const id = nid();
   const rec = { id, role: "ai", ts: now(), text, threadId: S.thread || null };
   if (media) rec.media = media;
   S.msgs.push(rec);
+  lastAiId = id;
   render();
   try { await setDoc(doc(S.db, ...msgPath(), "messages", id), rec); } catch (e) { console.warn("aiSay", e.message); }
   return id;
@@ -645,6 +649,9 @@ async function aiReply(job) {
   }
   rec.text = acc;
   await flush(true);
+  // He asked for a voice note, so the same answer also arrives as audio he can play, with the
+  // words underneath. Made by the phone itself, so nothing is paid and nothing leaves the device.
+  maybeSpeakReply(acc, aiId, outText);
   const th = job.threadId;
   if (th) {
     const t = { ...(threadMeta(th) || { anchorId: th, count: 0, createdTs: now() }) };
@@ -4372,6 +4379,46 @@ window.vmStopAll = function () {
 window.onSeeScreen = function () { try { seeScreen(); } catch (e) {} };
 
 window.onSeeScreenStart = function () { try { if (!watching) startWatchNow(); } catch (e) {} };
+
+
+/* ---------- a reply he can hear ----------
+   Only when he asks for one: a normal answer stays text. The audio is made by the phone's own
+   speech engine and kept inside the app, so it costs nothing and needs no server. */
+function wantsSpokenReply(t) {
+  return /(فويس|فويز|صوت|بصوت|سمعني|قولها\s*لي|voice\s*(note|reply)|audio|speak)/i.test(String(t || ""));
+}
+
+function maybeSpeakReply(text, msgId, askedText) {
+  try {
+    if (!text || !msgId) return;
+    if (!wantsSpokenReply(askedText)) return;
+    const N = window.Native;
+    if (!N || !N.speakNote) { toast("الصوت مش متاح في النسخة دي — الرد مكتوب تحت"); return; }
+    lastAiId = msgId;
+    N.speakNote(String(text).slice(0, 1500));
+  } catch (e) {}
+}
+
+window.onTtsAudio = async (b64, why) => {
+  try {
+    if (!b64) {
+      if (why) toast("صوت الجهاز مش متاح: " + why + " — الرد مكتوب تحت");
+      return;
+    }
+    const id = lastAiId;
+    if (!id) return;
+    const m = S.msgs.find((x) => x.id === id);
+    if (!m) return;
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const blob = new Blob([arr], { type: "audio/wav" });
+    m.media = { kind: "audio", name: "reply.wav", mime: "audio/wav", size: blob.size };
+    try { await idb.put(id, blob); } catch (e) {}
+    render();
+    try { await setDoc(doc(S.db, ...msgPath(), "messages", id), m); } catch (e) {}
+  } catch (e) {}
+};
 /* ---------- language: عربي / English ----------
    The choice lives in the person's own settings, so it survives every launch and follows him to
    any device he signs in on. Arabic is the default. English flips the layout to LTR and swaps the
