@@ -2003,9 +2003,12 @@ openNetwork = async function () {
 openNetChat = async function (id, name) {
   netStop();
   let msgs = [];
+  const mine = [];
   const paint = () => {
+    const all = msgs.concat(mine).sort((a, b) => (a.at || 0) - (b.at || 0));
+    msgs = all;
     const rows = msgs.length
-      ? msgs.map((m) => '<div class="row ' + (m.from === id ? "ai" : "me") + '"><div class="bub">' + esc(m.text) +
+      ? all.map((m) => '<div class="row ' + (m.from === id ? "ai" : "me") + '"><div class="bub">' + esc(m.text) +
           '<div class="ps">' + new Date(m.at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }) + "</div></div></div>").join("")
       : '<div class="row ai"><div class="bub">مفيش رسايل لسه. اكتب أول واحدة.</div></div>';
     $("sheet").innerHTML =
@@ -2023,7 +2026,8 @@ openNetChat = async function (id, name) {
   const load = async () => {
     try {
       const r = await peerCall("inbox", { since: 0 });
-      msgs = (r.msgs || []).filter((m) => m.from === id);
+      const incoming = (r.msgs || []).filter((m) => m.from === id);
+      msgs = incoming;
       paint();
     } catch (e) {
       sheetPage(name, grp("", row2({ icon: "⚠️", label: "مش قادر أجيب الرسايل", sub: e.message })));
@@ -2032,7 +2036,13 @@ openNetChat = async function (id, name) {
   const send = async () => {
     const v = ($("peerIn") && $("peerIn").value || "").trim();
     if (!v) return;
-    try { await peerCall("send", { to: id, text: v }); await load(); }
+    try {
+      const sent = await peerCall("send", { to: id, text: v });
+      mine.push({ from: "me", text: v, at: (sent && sent.at) || Date.now() });
+      const box = document.getElementById("peerIn");
+      if (box) box.value = "";
+      paint();
+    }
     catch (e) { toast(errAr(e)); }
   };
   await load();
