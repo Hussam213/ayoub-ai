@@ -9,7 +9,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentSingleTabManager, doc, getDoc, setDoc,
-  updateDoc, collection, onSnapshot, query, orderBy, limit, deleteDoc, getDocs, writeBatch, deleteField, FieldPath
+  updateDoc, collection, onSnapshot, query, orderBy, limit, deleteDoc, getDocs, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const CFG = {
@@ -170,9 +170,11 @@ onAuthStateChanged(S.auth, async (u) => {
 async function sweepStrayFields(data) {
   const stray = Object.keys(data || {}).filter((k) => k.includes("."));
   if (!stray.length) return;
+  // setDoc treats a dotted key as a literal field name (updateDoc would read it as a path),
+  // which is exactly the shape the old bug wrote, so the same shape removes it.
   const patch = {};
-  for (const k of stray) patch[new FieldPath(k)] = deleteField();
-  try { await updateDoc(doc(S.db, ...msgPath()), patch); } catch (e) { console.warn("sweep", e.message); }
+  for (const k of stray) patch[k] = deleteField();
+  try { await setDoc(doc(S.db, ...msgPath()), patch, { merge: true }); } catch (e) { console.warn("sweep", e.message); }
 }
 
 async function startChat() {
