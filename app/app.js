@@ -3877,7 +3877,7 @@ try {
    out loud by the phone's own Arabic voice. Screen vision goes through Android's own capture
    permission, one frame per ask, and nothing is kept on the server. */
 
-let vmRec = null, vmChunks = [], vmStream = null, vmBusy = false;
+let vmRec = null, vmChunks = [], vmStream = null, vmBusy = false, vmNative = false;
 
 function vmSay(line) { const el = $("vmState"); if (el) el.textContent = line; }
 function vmFace(txt) { const el = $("vmFace"); if (el) el.textContent = txt; }
@@ -3966,6 +3966,18 @@ function openVoice() {
 async function vmStart() {
   if (vmBusy) return;
   vmChunks = [];
+  const N = window.Native;
+  // Inside the Android app the phone records, not the WebView: the WebView recorder is not
+  // dependable on Android Go, and the native one asks for the mic permission properly.
+  if (N && N.startMic) {
+    vmNative = true;
+    vmFace("👂");
+    vmSay("بسمعك… دوس تاني لما تخلص.");
+    const mic0 = $("vmMic");
+    if (mic0) mic0.classList.add("rec");
+    try { N.startMic(); } catch (e) { vmNative = false; vmSay("مش قادر أفتح المايك."); }
+    return;
+  }
   try {
     vmStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   } catch (e) {
@@ -3976,10 +3988,14 @@ async function vmStart() {
   try {
     const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
     vmRec = mime ? new MediaRecorder(vmStream, { mimeType: mime }) : new MediaRecorder(vmStream);
-  } catch (e) { vmSay("التسجيل مش شغال على الجهاز ده."); return; }
-  vmRec.ondataavailable = (ev) => { if (ev.data && ev.data.size) vmChunks.push(ev.data); };
-  vmRec.onstop = () => vmSend();
-  vmRec.start();
+    vmRec.ondataavailable = (ev) => { if (ev.data && ev.data.size) vmChunks.push(ev.data); };
+    vmRec.onstop = () => vmSend();
+    vmRec.start();
+  } catch (e) {
+    try { if (vmStream) vmStream.getTracks().forEach((t) => t.stop()); } catch (x) {}
+    vmSay("التسجيل مش شغال على الجهاز ده.");
+    return;
+  }
   vmFace("👂");
   vmSay("بسمعك… دوس تاني لما تخلص.");
   const mic = $("vmMic");
@@ -3987,12 +4003,36 @@ async function vmStart() {
 }
 
 function vmStop() {
-  try { if (vmRec && vmRec.state === "recording") vmRec.stop(); } catch (e) {}
   const mic = $("vmMic");
   if (mic) mic.classList.remove("rec");
   vmFace("🤔");
   vmSay("بفكر…");
+  if (vmNative) {
+    vmNative = false;
+    try { if (window.Native && window.Native.stopMic) window.Native.stopMic(); } catch (e) { vmFace("🎙️"); vmSay("مش قادر أقفل التسجيل."); }
+    return;
+  }
+  try { if (vmRec && vmRec.state === "recording") vmRec.stop(); } catch (e) {}
 }
+
+// The phone hands back a finished WAV recording.
+window.onNativeVoice = async (b64, why) => {
+  if (!b64) { vmFace("🎙️"); vmSay(why || "التسجيل ماجاش. جرّب تاني."); return; }
+  vmBusy = true;
+  try {
+    const res = await vmAsk({
+      client: "app",
+      messages: [{ role: "user", text: "رسالة صوتية" }],
+      audio: b64,
+      audioMime: "audio/wav"
+    });
+    if (res.err) { vmFace("😕"); vmSay(res.err); return; }
+    await vmSayReply(res.text);
+  } catch (e) {
+    vmFace("😕");
+    vmSay("الاتصال قطع. جرّب تاني.");
+  } finally { vmBusy = false; }
+};
 
 async function vmSend() {
   const type = (vmRec && vmRec.mimeType) || "audio/webm";
