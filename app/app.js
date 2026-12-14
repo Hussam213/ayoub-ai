@@ -215,7 +215,7 @@ function bubbleBody(m) {
   }
   if (d) {
     html += '<div class="draftcard"><div>' + md(d) + '</div><div class="dbtns">' +
-      '<button data-act="copydraft" data-i="' + m.id + '">Copy draft</button>' +
+      '<button data-act="copydraft" data-i="' + m.id + '">انسخ المسودة</button>' +
       '<button class="gh" data-act="editdraft" data-i="' + m.id + '">تعديل</button></div></div>';
   }
   return html;
