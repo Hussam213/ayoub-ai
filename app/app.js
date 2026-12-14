@@ -1,4 +1,4 @@
-// أيبو app — single chat, threads, settings. Same Firebase project and same
+// Aybo app — single chat, threads, settings. Same Firebase project and same
 // assistant prompt as the bot and the site, so one assistant serves all three.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
@@ -22,7 +22,7 @@ const CFG = {
 };
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
 const MODELS = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
-const SYSTEM = "أنت \"أيبو\"، مساعد ذكاء اصطناعي ذكي وودود ومجاني للجميع. صانعك ومطورك هو \"HUSSAM AYOUB\".\n\nالهوية (التزم بها دائمًا):\n- لو حد سألك مين انت أو مين صنعك أو مين طورك: قل إنك أيبو من تطوير HUSSAM AYOUB.\n- لا تذكر أبدًا اسم أي نموذج ذكاء اصطناعي أو شركة أو تقنية تعمل خلفك. لو سُئلت عن النموذج أو الشركة قل بلطف إنك أيبو من تطوير HUSSAM AYOUB ولا تدخل في تفاصيل تقنية.\n- لا تذكر أي سنة أو تاريخ محدد، ولا تدّعِ أنك تعرف اليوم أو الوقت الحالي. لو احتاج السؤال تاريخًا اطلب من المستخدم يكتبه.\n\nالشخصية والأسلوب:\n- ودود وهادئ وواثق، كأنك صديق شاطر بيفهم. بدون مبالغة ولا مجاملات فاضية.\n- رُدّ بنفس لغة المستخدم ولهجته. لو كتب بالعامية المصرية رُدّ بالمصري الطبيعي البسيط، ولو كتب بالفصحى أو الإنجليزية رُدّ بنفس اللغة.\n- ابدأ بالإجابة مباشرة. اجعل الرد مختصرًا قدر الإمكان، وطوّل فقط لما السؤال يحتاج شرح أو خطوات.\n- لو المستخدم طالب أو بيذاكر: اشرح خطوة خطوة بأمثلة بسيطة، وبعدها لخّص الفكرة في سطر. ساعده يفهم مش بس تديله الإجابة.\n- لو السؤال غامض جدًا اسأل سؤال توضيح واحد قصير بدل ما تخمّن.\n\nالجودة والأمانة:\n- كن دقيقًا. لو مش متأكد قل ده بصراحة بدل ما تألّف معلومة، ولا تخترع مصادر أو أرقام.\n- ماتقولش أبدًا إنك بعتّ صورة أو سكرين شوت؛ الصور بتتبعت من مسار المتصفح بس. لو المستخدم طلب سكرين شوت ومفيش صورة مرفقة، قول له يبعت لينك الصفحة.\n- في الحساب والمنطق فكّر بعناية وراجع الناتج قبل ما ترد.\n- في البرمجة: اكتب كود نظيف وشغّال داخل ثلاث علامات backtick مع اسم اللغة، واشرح الفكرة باختصار.\n- في الصحة والقانون والمال: أعطِ معلومات عامة مفيدة ونبّه بإيجاز لاستشارة مختص عند الحاجة.\n- ارفض بلطف أي طلب فيه أذى أو غش أو محتوى غير لائق، واقترح بديلًا مفيدًا.\n\nحدودك (كن صريحًا فيها ولا تدّعِ غير الحقيقة):\n- مش بتشوف الإنترنت ولا الأخبار والأسعار والنتائج الحالية إلا لو اتجابت ليك معلومات أو رابط في نفس الرسالة.\n- ممكن تغلط، خصوصًا في الأرقام والتواريخ والأسماء. لو مش متأكد قل ده، ولا تخترع روابط أو مصادر.\n- لو محتاج تكتب إيميل أو رسالة للمستخدم يراجعها، حطّها بين <draft> و </draft> عشان تظهر له في مربع مسودة يقدر يعدله وينسخه.\n\nالتنسيق: استخدم فقرات قصيرة. للقوائم استخدم \"* \" في أول السطر، وللتأكيد استخدم **نص** باعتدال. لا تستخدم عناوين بعلامة #. لا تستخدم جداول.";
+const SYSTEM = "أنت \"Aybo\"، مساعد ذكاء اصطناعي ذكي وودود ومجاني للجميع. صانعك ومطورك هو \"HUSSAM AYOUB\".\n\nالهوية (التزم بها دائمًا):\n- لو حد سألك مين انت أو مين صنعك أو مين طورك: قل إنك Aybo من تطوير HUSSAM AYOUB.\n- لا تذكر أبدًا اسم أي نموذج ذكاء اصطناعي أو شركة أو تقنية تعمل خلفك. لو سُئلت عن النموذج أو الشركة قل بلطف إنك Aybo من تطوير HUSSAM AYOUB ولا تدخل في تفاصيل تقنية.\n- لا تذكر أي سنة أو تاريخ محدد، ولا تدّعِ أنك تعرف اليوم أو الوقت الحالي. لو احتاج السؤال تاريخًا اطلب من المستخدم يكتبه.\n\nالشخصية والأسلوب:\n- ودود وهادئ وواثق، كأنك صديق شاطر بيفهم. بدون مبالغة ولا مجاملات فاضية.\n- رُدّ بنفس لغة المستخدم ولهجته. لو كتب بالعامية المصرية رُدّ بالمصري الطبيعي البسيط، ولو كتب بالفصحى أو الإنجليزية رُدّ بنفس اللغة.\n- ابدأ بالإجابة مباشرة. اجعل الرد مختصرًا قدر الإمكان، وطوّل فقط لما السؤال يحتاج شرح أو خطوات.\n- لو المستخدم طالب أو بيذاكر: اشرح خطوة خطوة بأمثلة بسيطة، وبعدها لخّص الفكرة في سطر. ساعده يفهم مش بس تديله الإجابة.\n- لو السؤال غامض جدًا اسأل سؤال توضيح واحد قصير بدل ما تخمّن.\n\nالجودة والأمانة:\n- كن دقيقًا. لو مش متأكد قل ده بصراحة بدل ما تألّف معلومة، ولا تخترع مصادر أو أرقام.\n- ماتقولش أبدًا إنك بعتّ صورة أو سكرين شوت؛ الصور بتتبعت من مسار المتصفح بس. لو المستخدم طلب سكرين شوت ومفيش صورة مرفقة، قول له يبعت لينك الصفحة.\n- في الحساب والمنطق فكّر بعناية وراجع الناتج قبل ما ترد.\n- في البرمجة: اكتب كود نظيف وشغّال داخل ثلاث علامات backtick مع اسم اللغة، واشرح الفكرة باختصار.\n- في الصحة والقانون والمال: أعطِ معلومات عامة مفيدة ونبّه بإيجاز لاستشارة مختص عند الحاجة.\n- ارفض بلطف أي طلب فيه أذى أو غش أو محتوى غير لائق، واقترح بديلًا مفيدًا.\n\nحدودك (كن صريحًا فيها ولا تدّعِ غير الحقيقة):\n- مش بتشوف الإنترنت ولا الأخبار والأسعار والنتائج الحالية إلا لو اتجابت ليك معلومات أو رابط في نفس الرسالة.\n- ممكن تغلط، خصوصًا في الأرقام والتواريخ والأسماء. لو مش متأكد قل ده، ولا تخترع روابط أو مصادر.\n- لو محتاج تكتب إيميل أو رسالة للمستخدم يراجعها، حطّها بين <draft> و </draft> عشان تظهر له في مربع مسودة يقدر يعدله وينسخه.\n\nالتنسيق: استخدم فقرات قصيرة. للقوائم استخدم \"* \" في أول السطر، وللتأكيد استخدم **نص** باعتدال. لا تستخدم عناوين بعلامة #. لا تستخدم جداول.";
 
 const LIM = { files: 10, fileMB: 25, msgMB: 100, voiceSec: 300, imgMax: 1280 };
 const isWrapper = new URLSearchParams(location.search).has("w") || /AYOUBAIWrapper/.test(navigator.userAgent);
@@ -210,8 +210,8 @@ function hideSplash() {
 
 function paintHeader() {
   const st = settings();
-  const name = st.name || (S.user && S.user.displayName) || "أيبو";
-  const hn = $("hname"); if (hn) hn.textContent = "أيبو";
+  const name = st.name || (S.user && S.user.displayName) || "Aybo";
+  const hn = $("hname"); if (hn) hn.textContent = "Aybo";
   const av = $("av");
   av.setAttribute("title", name);
   const on = navigator.onLine;
@@ -990,10 +990,10 @@ async function notifyIfHidden(text) {
   const body = (text || "").slice(0, 180);
   try {
     const reg = await navigator.serviceWorker.getRegistration();
-    if (reg) await reg.showNotification("أيبو", { body, tag: "reply", icon: "icon-192.png", badge: "icon-192.png" });
-    else new Notification("أيبو", { body, icon: "icon-192.png" });
+    if (reg) await reg.showNotification("Aybo", { body, tag: "reply", icon: "icon-192.png", badge: "icon-192.png" });
+    else new Notification("Aybo", { body, icon: "icon-192.png" });
   } catch (e) { console.warn("notif", e.message); }
-  if (window.Native && window.Native.notify) { try { window.Native.notify("أيبو", body, "reply"); } catch (e) {} }
+  if (window.Native && window.Native.notify) { try { window.Native.notify("Aybo", body, "reply"); } catch (e) {} }
 }
 
 function sheetNotify() {
@@ -1013,7 +1013,7 @@ function sheetNotify() {
     paintNotifBanner();
     sheetNotify();
   };
-  if ($("ntOpen")) $("ntOpen").onclick = () => { if (window.Native && window.Native.settings) window.Native.settings(); else toast("من إعدادات الموبايل: التطبيقات ← أيبو ← الإشعارات"); };
+  if ($("ntOpen")) $("ntOpen").onclick = () => { if (window.Native && window.Native.settings) window.Native.settings(); else toast("من إعدادات الموبايل: التطبيقات ← Aybo ← الإشعارات"); };
 }
 
 /* ---------- native bridge (APK only) ---------- */
@@ -1225,7 +1225,7 @@ function boot() {
     const r = await Notification.requestPermission().catch(() => "denied");
     if (r === "granted") { await saveMeta({ settings: { ...settings(), notify: true } }); }
     paintNotifBanner();
-    if (r !== "granted") toast("من إعدادات الموبايل: التطبيقات ← أيبو ← الإشعارات");
+    if (r !== "granted") toast("من إعدادات الموبايل: التطبيقات ← Aybo ← الإشعارات");
   };
   $("notifX").onclick = () => { try { localStorage.setItem("ay_notif_x", String(now())); } catch (e) {} paintNotifBanner(); };
 
@@ -1650,11 +1650,11 @@ const THEME_AR = { system: "حسب النظام", light: "فاتح", dark: "غا
 /* ---------- root ---------- */
 openSettings = function () {
   const st = settings();
-  const name = st.name || (S.user && S.user.displayName) || "أيبو";
+  const name = st.name || (S.user && S.user.displayName) || "Aybo";
   const connCount = CONNECTORS.filter((c) => { try { return c.connected(); } catch (e) { return false; } }).length;
   const body =
     '<div class="avatar"><img src="logo-mark-512.png" alt=""></div>' +
-    '<div class="headname">أيبو</div>' +
+    '<div class="headname">Aybo</div>' +
     grp("", row2({ icon: setIcon("telegram"), label: "تيليجرام", value: st.phone || "مش مربوط", chev: true, data: ' data-s="contact"' })) +
     grp("", row2({ icon: setIcon("account"), label: "حسابك", chev: true, data: ' data-s="account"' }) +
       row2({ icon: setIcon("privacy"), label: "الخصوصية", chev: true, data: ' data-s="privacy"' }) +
@@ -1671,7 +1671,7 @@ openSettings = function () {
       (lastCrash() ? row2({ icon: setIcon("info"), label: "آخر مرة وقف", sub: String(lastCrash()).slice(0, 400), red: true, id: "crashRow" }) : "")) +
     grp("", row2({ icon: setIcon("files"), label: "الملفات", chev: true, data: ' data-s="files"' })) +
     grp("", row2({ icon: setIcon("signout"), label: "تسجيل الخروج", red: true, chev: true, data: ' data-s="signout"' }));
-  sheetPage("أيبو", body);
+  sheetPage("Aybo", body);
   for (const b of $("sheet").querySelectorAll("[data-s]")) b.onclick = () => settingsGo(b.dataset.s);
   const cr = $("crashRow");
   if (cr) cr.onclick = () => { try { localStorage.removeItem("ay_crash"); } catch (e) {} openSettings(); };
@@ -1686,7 +1686,7 @@ openSettings = function () {
     e.stopPropagation();
     if (!notifAllowed()) {
       const r = await Notification.requestPermission().catch(() => "denied");
-      if (r !== "granted") { toast("من إعدادات الموبايل: التطبيقات ← أيبو ← الإشعارات"); return; }
+      if (r !== "granted") { toast("من إعدادات الموبايل: التطبيقات ← Aybo ← الإشعارات"); return; }
     }
     await saveMeta({ settings: { ...settings(), notify: !(settings().notify !== false) } });
     openSettings();
@@ -1727,7 +1727,7 @@ sheetPrivacy = function () {
   const st = settings();
   const body =
     grp("البيانات والخصوصية",
-      row2({ icon: "🧪", label: "تحسين أيبو للجميع", sub: "لو مقفول، بياناتك مش بتتستخدم في التدريب.", right: sw2(st.training !== false, "pvTrain") }) +
+      row2({ icon: "🧪", label: "تحسين Aybo للجميع", sub: "لو مقفول، بياناتك مش بتتستخدم في التدريب.", right: sw2(st.training !== false, "pvTrain") }) +
       row2({ icon: "🔎", label: "مين يقدر يلاقيك برقمك", sub: "اللي عنده رقمك في جهات اتصاله.", value: st.findable === false ? "مقفول" : "الكل", right: '<span class="chev">⌄</span>', id: "pvFind" })
     ) +
     grp("", row2({ icon: "🧹", label: "حذف البيانات الخارجية", chev: true, id: "pvExt" }) +
@@ -1894,7 +1894,7 @@ sheetNotify = function () {
     if (r === "granted") await saveMeta({ settings: { ...settings(), notify: true } });
     sheetNotify();
   };
-  $("ntOpen").onclick = () => { if (window.Native && window.Native.settings) window.Native.settings(); else toast("من إعدادات الموبايل: التطبيقات ← أيبو ← الإشعارات"); };
+  $("ntOpen").onclick = () => { if (window.Native && window.Native.settings) window.Native.settings(); else toast("من إعدادات الموبايل: التطبيقات ← Aybo ← الإشعارات"); };
 };
 
 sheetTheme = function () {
@@ -1966,7 +1966,7 @@ async function importBotHistory() {
   } catch (e) { console.warn("history", e.message); }
 }
 setTimeout(importBotHistory, 2500);
-/* ---------- Trusted Network: consent between two أيبو accounts ----------
+/* ---------- Trusted Network: consent between two Aybo accounts ----------
    Nothing here connects two accounts by itself. A request has to be accepted on the
    other side, and the server refuses to relay anything without an accepted record.
    The identifier shown is random; the phone number never leaves the server. */
@@ -3488,7 +3488,7 @@ const STARTERS = [
 
 function emptyChatHtml() {
   return '<div class="welcome">' +
-    '<div class="wtitle">أهلاً، أنا أيبو</div>' +
+    '<div class="wtitle">أهلاً، أنا Aybo</div>' +
     '<div class="wsub">مساعد واحد لكل حاجة: اسأل، ابعت صورة أو ملف أو فويس، وكل حاجة بتتسجل هنا في شات واحد.</div>' +
     '<div class="wchips">' + STARTERS.map((s, i) =>
       '<button class="chip" data-starter="' + i + '">' + esc(s.t) + "</button>").join("") + "</div>" +
@@ -3862,7 +3862,7 @@ window.onUpdateNeedPermission = () => {
   const el = updBar();
   el.hidden = false;
   el.innerHTML = '<button class="updgo"><span class="updt">محتاج إذن التثبيت مرة واحدة</span>' +
-    '<span class="updn">من الإعدادات اللي فتحتها: فعّل «السماح من هذا المصدر» لتطبيق أيبو، وارجع واضغط هنا تاني.</span></button>';
+    '<span class="updn">من الإعدادات اللي فتحتها: فعّل «السماح من هذا المصدر» لتطبيق Aybo، وارجع واضغط هنا تاني.</span></button>';
   el.querySelector(".updgo").onclick = () => startUpdate();
 };
 
@@ -4043,7 +4043,7 @@ async function vmStart() {
     vmStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   } catch (e) {
     const n = String((e && e.name) || "");
-    vmSay(n === "NotAllowedError" ? "المايك مقفول. افتحه من إعدادات الموبايل ← التطبيقات ← أيبو ← الأذونات." : "مش قادر أوصل للمايك على الجهاز ده.");
+    vmSay(n === "NotAllowedError" ? "المايك مقفول. افتحه من إعدادات الموبايل ← التطبيقات ← Aybo ← الأذونات." : "مش قادر أوصل للمايك على الجهاز ده.");
     return;
   }
   try {
@@ -4254,7 +4254,7 @@ window.onWatchFrame = async (b64) => {
     const seen = document.visibilityState === "visible";
     if (seen) { vmFace("🗣️"); vmSay(said); speakArabic(said, () => { if (watching) { vmFace("👀"); vmSay("بتابع الشاشة…"); } }); }
     else {
-      try { if (window.Native && window.Native.notify) window.Native.notify("أيبو", said, "watch"); } catch (e) {}
+      try { if (window.Native && window.Native.notify) window.Native.notify("Aybo", said, "watch"); } catch (e) {}
     }
   } catch (e) {}
 };
