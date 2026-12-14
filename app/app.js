@@ -2358,7 +2358,7 @@ openTelegramBind = async function () {
         tries += 1;
         if (tries > 120) { clearInterval(bindTimer); bindTimer = 0; return; }
         try {
-          const r = await bindCall("poll", { token: j.token });
+          const r = await bindCall("poll", { bind: j.token });
           if (r.bound) {
             clearInterval(bindTimer); bindTimer = 0;
             toast("اتربط");
