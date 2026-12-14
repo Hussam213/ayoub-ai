@@ -80,6 +80,24 @@ const idb = (() => {
 })();
 
 /* ---------- state ---------- */
+
+/* One place that turns a failure into something a person can read. Raw exception text
+   never reaches the screen; the original goes to the console for us. */
+function errAr(e) {
+  try { console.warn("err:", (e && (e.code || e.name)) || "", (e && e.message) || e); } catch (x) {}
+  const m = String((e && (e.message || e.code)) || e || "");
+  if (/[\u0600-\u06FF]/.test(m)) return m;                       // already Arabic
+  if (/device not found|NotAllowedError|NotReadableError|no.*(mic|camera)|Permission/i.test(m)) return "مفيش ميكروفون أو كاميرا متاحة للجهاز ده";
+  if (/invalid-verification-code|INVALID_CODE/i.test(m)) return "الكود غلط، جرّب تاني";
+  if (/too-many-requests|TOO_MANY_ATTEMPTS/i.test(m)) return "محاولات كتير، استنى شوية وجرّب تاني";
+  if (/network-request-failed|Failed to fetch|NetworkError|network/i.test(m)) return "النت واقع، جرّب تاني";
+  if (/QuotaExceeded|quota/i.test(m)) return "مساحة الجهاز مليانة";
+  if (/invalid-phone|INVALID_PHONE/i.test(m)) return "الرقم مش صح";
+  if (/user-disabled|USER_DISABLED/i.test(m)) return "الحساب ده مقفول";
+  if (/wrong-password|invalid-credential|INVALID_PASSWORD/i.test(m)) return "بيانات الدخول مش صح";
+  return "حصلت مشكلة، جرّب تاني";
+}
+
 const S = {
   uid: null, user: null, db: null, auth: null, key: "",
   msgs: [], meta: { threads: {}, settings: {}, draft: null },
@@ -145,7 +163,7 @@ async function startChat() {
     render();
     maybeNameThreads();
     if (S.pending.length && navigator.onLine) drainPending();
-  }, (err) => { console.warn("msgs", err.message); toast("مش قادر أقرا الشات: " + err.message); });
+  }, (err) => { console.warn("msgs", err.message); toast(errAr(err)); });
   if (!S.key) loadKey();
   if (S.pending.length && navigator.onLine) drainPending();
   hideSplash();
@@ -406,7 +424,7 @@ async function drainPending() {
     if (!S.msgs.some((m) => m.role === "ai" && (m.ts || 0) > (job.ts || 0))) {
       aiSay("الرد ماجاش (" + String(e.message || "خطأ").slice(0, 120) + "). جرّب «Try again» تحت الرسالة.");
     }
-    toast("الرد ماجاش: " + (e.message || "خطأ"));
+    toast(errAr(e));
   } finally {
     S.busy = false; render();
     if (S.pending.length) setTimeout(drainPending, 400);
@@ -793,7 +811,7 @@ function sheetPrivacy() {
         S.msgs = []; S.meta = { threads: {}, settings: {}, draft: null };
         localStorage.clear();
         render(); closeSheet(); toast("اتمسح");
-      } catch (e) { toast("مش قادر: " + e.message); }
+      } catch (e) { toast(errAr(e)); }
     };
   };
 }
@@ -1115,7 +1133,7 @@ async function recordVoice() {
     }, 500);
     $("recStop").onclick = () => stopRec(true);
     $("recCancel").onclick = () => stopRec(false);
-  } catch (e) { toast("مش قادر أسجل: " + (e.message || "")); }
+  } catch (e) { toast(errAr(e)); }
 }
 function stopRec(keep) {
   clearInterval(recTimer);
@@ -1256,7 +1274,7 @@ function bindGate() {
       $("gateMsg").textContent = "بعتنالك كود 6 أرقام على تيليجرام. اكتبه هنا.";
       codeEl.focus();
     } catch (e) {
-      gateErr(e.message);
+      gateErr(errAr(e));
     } finally {
       $("gateTg").disabled = false;
       $("gateTg").textContent = "ابعت الكود على تيليجرام";
@@ -1284,7 +1302,7 @@ function bindGate() {
       await saveMeta({ settings: { ...settings(), phone } });
       $("gate").hidden = true;
     } catch (e) {
-      gateErr(e.message || "الدخول فشل. جرّب تاني.");
+      gateErr(errAr(e));
     } finally {
       $("gateVerify").disabled = false;
       $("gateVerify").textContent = "دخول";
@@ -1294,7 +1312,7 @@ function bindGate() {
   $("gateGoogle").onclick = async () => {
     gateErr("");
     try { await setPersistence(S.auth, browserLocalPersistence); await signInWithPopup(S.auth, new GoogleAuthProvider()); $("gate").hidden = true; }
-    catch (e) { gateErr("دخول جوجل فشل: " + (e.code || e.message)); }
+    catch (e) { gateErr(errAr(e)); }
   };
   if ($("gateAnon")) $("gateAnon").hidden = true;
   // Google blocks sign-in inside a WebView, so the wrapper offers the phone code only.
@@ -1522,7 +1540,7 @@ function openConnectors() {
       if (b.dataset.on === "1") await c.disconnect(); else await c.connect();
       toast("تم");
     } catch (e) {
-      toast(String(e.code || e.message || "فشل"));
+      toast(errAr(e));
     }
     openConnectors();
   };
@@ -1642,7 +1660,7 @@ sheetPrivacy = function () {
         await b.commit();
         S.msgs = []; S.meta = { threads: {}, settings: {}, draft: null };
         localStorage.clear(); render(); closeSheet(); toast("اتمسح");
-      } catch (e) { toast("مش قادر: " + e.message); }
+      } catch (e) { toast(errAr(e)); }
     };
   };
 };
@@ -1667,7 +1685,7 @@ openConnectors = function () {
     if (c.nativeOnly) { closeSheet(); if (isWrapper) sheetConnectors(); else toast("دي في نسخة الأندرويد"); return; }
     b.disabled = true;
     try { if (b.dataset.on === "1") await c.disconnect(); else await c.connect(); toast("تم"); }
-    catch (e) { toast(String(e.code || e.message || "فشل")); }
+    catch (e) { toast(errAr(e)); }
     openConnectors();
   };
 };
@@ -1930,7 +1948,7 @@ openNetwork = async function () {
       '<button class="srow2" id="nnSave"><span class="ic2">✓</span><span class="lb">حفظ</span></button>');
     $("nnSave").onclick = async () => {
       try { await peerCall("rename", { name: $("nnVal").value.trim() }); toast("اتحفظ"); openNetwork(); }
-      catch (e) { toast(e.message); }
+      catch (e) { toast(errAr(e)); }
     };
   };
   $("netNew").onclick = async () => {
@@ -1941,7 +1959,7 @@ openNetwork = async function () {
       $("nnewCopy").onclick = () => copyText(r.code);
       $("nnewCode").onclick = () => copyText(r.code);
       $("nnewBack").onclick = () => openNetwork();
-    } catch (e) { toast(e.message); }
+    } catch (e) { toast(errAr(e)); }
   };
   $("netHow").onclick = () => sheetPage("إزاي بيتخزن", grp("الخصوصية",
     row2({ icon: "🆔", label: "معرّف عشوائي", sub: "مش مبني على رقمك ولا إيميلك" }) +
@@ -1954,8 +1972,8 @@ openNetwork = async function () {
     el.onclick = () => {
       sheetPage("طلب اتصال", grp(r.name, row2({ icon: "👤", label: "عايز يتصل بحسابك", sub: "مش هيوصل حاجة قبل ما تقبل" })) +
         grp("", row2({ icon: "✅", label: "أقبل", id: "nAcc" }) + row2({ icon: "✖️", label: "أرفض", red: true, id: "nDec" })));
-      $("nAcc").onclick = async () => { try { await peerCall("accept", { id: r.id }); toast("اتقبل"); openNetwork(); } catch (e) { toast(e.message); } };
-      $("nDec").onclick = async () => { try { await peerCall("decline", { id: r.id }); toast("اترفض"); openNetwork(); } catch (e) { toast(e.message); } };
+      $("nAcc").onclick = async () => { try { await peerCall("accept", { id: r.id }); toast("اتقبل"); openNetwork(); } catch (e) { toast(errAr(e)); } };
+      $("nDec").onclick = async () => { try { await peerCall("decline", { id: r.id }); toast("اترفض"); openNetwork(); } catch (e) { toast(errAr(e)); } };
     };
   }
   for (const c of conns.list) {
@@ -1967,7 +1985,7 @@ openNetwork = async function () {
     el.onclick = async (ev) => {
       ev.stopPropagation();
       try { await peerCall("revoke", { code: i.code }); toast("اتلغت"); openNetwork(); }
-      catch (e) { toast(e.message); }
+      catch (e) { toast(errAr(e)); }
     };
   }
 };
@@ -2005,7 +2023,7 @@ openNetChat = async function (id, name) {
     const v = ($("peerIn") && $("peerIn").value || "").trim();
     if (!v) return;
     try { await peerCall("send", { to: id, text: v }); await load(); }
-    catch (e) { toast(e.message); }
+    catch (e) { toast(errAr(e)); }
   };
   await load();
   netTimer = setInterval(load, 8000);
