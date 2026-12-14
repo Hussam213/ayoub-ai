@@ -281,7 +281,9 @@ function render() {
       '<div class="row ' + (me ? "me" : "ai") + '" data-i="' + m.id + '">' +
         '<span class="time">' + fmtT(m.ts || now()) + "</span>" +
         '<div class="bub">' + bubbleBody(m, thumbs) + reacts +
-          (me ? '<div class="meta">' + stateLine(m) + "</div>" : "") + tl +
+          '<div class="meta">' + (me ? stateLine(m) : "") +
+            '<button class="msgmenu" data-act="msgmenu" data-i="' + m.id + '" aria-label="خيارات الرسالة">⋯</button>' +
+          "</div>" + tl +
         "</div>" +
       "</div>"
     );
@@ -3015,7 +3017,7 @@ function cn3Rows() {
   const off = items.filter((r) => !r.on);
   const secs = [];
   if (on.length) secs.push({ title: "متصل", items: on });
-  if (off.length) secs.push({ title: "اربط", items: off });
+  if (off.length) secs.push({ title: on.length ? "موصلات للربط" : "موصلات", items: off });
   return secs;
 }
 
@@ -3090,10 +3092,10 @@ async function ghReposSheet() {
     return cn3Explain("GitHub", "مش قادر أجيب الريبوهات: " + String(e.message || e));
   }
   if (!Array.isArray(list) || !list.length) return cn3Explain("GitHub", "الحساب ده مفيهوش ريبوهات ظاهرة للتوكن.");
-  const rows = list.slice(0, 30).map((r) =>
-    '<div class="trow"><span class="tico">' + (r.private ? "🔒" : "📦") + '</span><span class="tt">' +
+  const rows = list.slice(0, 30).map((r, i) =>
+    '<button class="trow" data-repo="' + i + '"><span class="tico">' + (r.private ? "🔒" : "📦") + '</span><span class="tt">' +
     '<span class="tn">' + esc(r.name || "") + '</span>' +
-    '<span class="td">' + esc((r.language || "—") + " · " + (r.private ? "خاص" : "عام") + " · " + fmtD(Date.parse(r.updated_at || "") || now())) + "</span></span></div>").join("");
+    '<span class="td">' + esc((r.language || "—") + " · " + (r.private ? "خاص" : "عام") + " · " + fmtD(Date.parse(r.updated_at || "") || now())) + "</span></span></button>").join("");
   const body = '<div class="tlist">' + rows + "</div>" +
     grp("", row2({ icon: "📤", label: "ابعت القائمة للمساعد", id: "ghSend" }) + row2({ icon: "↩️", label: "رجوع", id: "cnBack" }));
   sheetPage("ريبوهات جيت هاب (" + list.length + ")", body);
@@ -3102,6 +3104,17 @@ async function ghReposSheet() {
     closeSheet();
     send(txt);
   };
+  for (const b of document.querySelectorAll("[data-repo]")) {
+    b.onclick = () => {
+      const r = list[Number(b.dataset.repo)];
+      if (!r) return;
+      const line = "خلّينا نتكلم عن ريبو " + r.name + " على جيت هاب (" + (r.language || "من غير لغة محددة") +
+        "، " + (r.private ? "خاص" : "عام") + "، آخر تحديث " + fmtD(Date.parse(r.updated_at || "") || now()) + ")" +
+        (r.description ? ": " + r.description : "") + ". ";
+      closeSheet();
+      send(line);
+    };
+  }
   document.getElementById("cnBack").onclick = () => openConnectors();
 }
 
@@ -3212,3 +3225,54 @@ try {
   const avb = document.getElementById("av");
   if (avb) avb.onclick = openSettings;
 } catch (e) {}
+/* ---------- one message, its own menu ----------
+   Tapping the three dots on any message opens what can really be done with it: copy the text,
+   or delete that one message for good. Before this the chat had no way to remove a single
+   message, which is the gap he would hit the first time he sent something by mistake. */
+
+async function deleteOneMsg(id) {
+  const m = S.msgs.find((x) => x.id === id);
+  if (!m) return;
+  try {
+    await deleteDoc(doc(S.db, ...msgPath(), "messages", id));
+  } catch (e) {
+    toast(errAr(e));
+    return;
+  }
+  try { await idb.del(id); } catch (e) {}
+  S.msgs = S.msgs.filter((x) => x.id !== id);
+  try { delete S.states[id]; saveStates(); } catch (e) {}
+  closeSheet();
+  render();
+  toast("اتمسحت");
+}
+
+function openMsgMenu(id) {
+  const m = S.msgs.find((x) => x.id === id);
+  if (!m) return;
+  const mine = m.role === "user";
+  const lines = [
+    mine ? "رسالتك" : "رد المساعد",
+    (m.text || "").trim() ? (m.text || "").trim().slice(0, 120) : (m.media ? "مرفق" : ""),
+  ].filter(Boolean);
+  const body = lines.map((l) => '<div class="cnnote">' + esc(l) + "</div>").join("") +
+    grp("", ((m.text || "").trim() ? row2({ icon: "📋", label: "انسخ النص", id: "mmCopy" }) : "") +
+      row2({ icon: "🗑️", label: "امسح الرسالة", id: "mmDel", red: true }) +
+      row2({ icon: "↩️", label: "رجوع", id: "mmBack" })));
+  sheet("الرسالة", body);
+  const cp = document.getElementById("mmCopy");
+  if (cp) cp.onclick = async () => {
+    try { await navigator.clipboard.writeText(m.text || ""); toast("اتنسخ"); } catch (e) { toast("مش قادر أنسخ هنا"); }
+    closeSheet();
+  };
+  document.getElementById("mmDel").onclick = () => deleteOneMsg(id);
+  document.getElementById("mmBack").onclick = () => closeSheet();
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target && e.target.closest ? e.target.closest('[data-act="msgmenu"]') : null;
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  openMsgMenu(b.dataset.i);
+}, true);
