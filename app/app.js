@@ -1518,8 +1518,8 @@ function vaultListSheet() {
   $("vLock").onclick = () => { lockVault("manual"); closeSheet(); };
 }
 
-function vaultAddSheet() {
-  sheet("حساب جديد", '<label class="field"><span>الموقع</span><input id="vSite" placeholder="github.com" autocapitalize="none"></label>' +
+function vaultAddSheet(prefill) {
+  sheet("حساب جديد", '<label class="field"><span>الموقع</span><input id="vSite" placeholder="github.com" autocapitalize="none" value="' + esc(prefill || "") + '"></label>' +
     '<label class="field"><span>اسم المستخدم</span><input id="vUser" autocapitalize="none"></label>' +
     '<label class="field"><span>كلمة السر</span><input id="vPass" type="password" autocomplete="new-password"></label>' +
     '<button class="srow" id="vSave"><span class="ic">💾</span><span>احفظ مشفّر</span></button>');
@@ -1567,13 +1567,39 @@ function signInIntent(text) {
   return /(ادخل|دخول|سجّل|سجل\s*دخول|sign\s*in|log\s*in|login)/i.test(String(text || ""));
 }
 
+function siteFromText(text) {
+  const t = String(text || "");
+  const u = /(https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(\/[^\s]*)?/i.exec(t);
+  if (u && !/gmail\.com|google\.com\/search/i.test(u[2])) return u[2].toLowerCase();
+  return "";
+}
+
 function maybeSiteSignIn(askedText) {
   try {
     if (!signInIntent(askedText)) return;
-    if (!V.key) return; // the vault has to be open first: no key, no password, no prompt
     const e = savedLoginFor(askedText);
-    if (!e) return;
-    askSiteSignIn(e);
+    if (!V.key) {
+      // A login is saved on this phone but the vault is locked. Offer to open it; the password
+      // itself is never shown and never leaves the device.
+      const rec = vaultRec();
+      if (e && rec && (rec.entries || []).length) {
+        sheet("الخزنة مقفولة",
+          '<div class="empty">حساب <b>' + esc(e.site) + '</b> محفوظ على الموبايل، بس الخزنة مقفولة. افتحها بالـPIN وأنا أكمّل الدخول.</div>' +
+          grp("", row2({ icon: "🔒", label: "افتح الخزنة", id: "siUnlock" })));
+        document.getElementById("siUnlock").onclick = () => { closeSheet(); openVault(); };
+      }
+      return;
+    }
+    if (e) { askSiteSignIn(e); return; }
+    // Nothing saved for that site: say so and offer to save it now, instead of refusing.
+    const site = siteFromText(askedText);
+    if (!site) return;
+    sheet("مفيش حساب محفوظ",
+      '<div class="empty">مفيش حساب محفوظ لـ <b>' + esc(site) + '</b> على الموبايل ده. تحب تحفظه مرة واحدة وأنا أسجّل دخولك بعد كده على طول؟</div>' +
+      grp("", row2({ icon: "➕", label: "احفظ حساب لـ " + site, id: "siSave" }) +
+        row2({ icon: "↩️", label: "مش دلوقتي", id: "siLater" })));
+    document.getElementById("siLater").onclick = () => closeSheet();
+    document.getElementById("siSave").onclick = () => { closeSheet(); vaultAddSheet(site); };
   } catch (err) {}
 }
 
