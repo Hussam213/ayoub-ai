@@ -196,6 +196,16 @@ footer{background:var(--bg);border-top:0;padding:8px 12px calc(10px + env(safe-a
 .peerfoot .cap{width:100%}
 
 
+/* ---------- voice mode ---------- */
+.vmwrap{display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 18px 26px;text-align:center}
+.vmface{width:96px;height:96px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;font-size:40px}
+.vmstate{font-size:15.5px;line-height:1.7;color:var(--txt);min-height:44px}
+.vmlast{font-size:14px;line-height:1.8;color:var(--dim);max-height:150px;overflow:auto;padding:0 4px}
+.vmic{width:88px;height:88px;border-radius:50%;border:0;background:var(--me);color:#fff;font-size:32px;display:grid;place-items:center;box-shadow:0 6px 18px #6b4a3540}
+.vmic.rec{background:#c0452f;animation:vmpulse 1.2s ease-in-out infinite}
+@keyframes vmpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.vmnote{font-size:12.5px;color:var(--dim);line-height:1.7;padding:0 6px}
+
 .row.hit{outline:2px solid var(--me);outline-offset:3px;border-radius:22px;transition:outline .2s}
 .orsep{text-align:center;font-size:12.5px;opacity:.6;margin:14px 0 6px}
 #gateEmailBox .field{margin-bottom:8px}

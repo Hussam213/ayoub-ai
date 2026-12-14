@@ -590,9 +590,13 @@ async function aiReply(job) {
         if (d) { payload.image = d.b64; payload.imageMime = "image/jpeg"; }
       }
     }
+    if (job.audioId) {
+      const ab = await idb.get(job.audioId);
+      if (ab) { payload.audio = await blobToB64(ab); payload.audioMime = (ab.type || "audio/webm").split(";")[0]; }
+    }
     const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload), signal: AbortSignal.timeout(30000)
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(45000)
     });
     if (r.ok && r.body) {
       const reader = r.body.getReader();
@@ -1120,6 +1124,7 @@ function openPlus() {
     '<button data-p="pho"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 17l4.5-4.5 3.5 3.5 3-3 4 4"/></svg>صور</button>' +
     '<button data-p="fil"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2.4h7.4a2 2 0 0 1 2 2v7.6a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z"/></svg>ملفات</button>' +
     '<button data-p="voice"><svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg>تسجيل صوتي</button>' +
+    '<button data-p="talk"><svg viewBox="0 0 24 24"><path d="M4.5 9.5a7.5 7.5 0 0 1 15 0v5a3 3 0 0 1-3 3h-1.5"/><path d="M9 20.5h4"/><path d="M12 7.5v6"/></svg>وضع الكلام</button>' +
     "</div>" +
     '<div class="empty">لحد ' + LIM.files + ' عناصر في الرسالة · الملف لحد ' + LIM.fileMB + ' ميجا · الرسالة لحد ' + LIM.msgMB + ' ميجا · الفويس لحد 5 دقايق.</div>';
   sheet("إرفاق", body);
@@ -1130,6 +1135,7 @@ function openPlus() {
     if (k === "pho") $("phoIn").click();
     if (k === "fil") $("filIn").click();
     if (k === "voice") recordVoice();
+    if (k === "talk") openVoice();
   };
 }
 
@@ -3866,3 +3872,137 @@ try {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(true); });
   window.checkUpdate = checkUpdate;
 } catch (e) {}
+/* ---------- voice mode: talk to it, hear it answer ----------
+   The key stays on the server: the phone records, the backend hears it, and the reply is read
+   out loud by the phone's own Arabic voice. Screen sharing comes after this: the WebView cannot
+   ask Android for the screen, so it needs a native capture step. */
+
+let vmRec = null, vmChunks = [], vmStream = null, vmBusy = false;
+
+function vmSay(line) { const el = $("vmState"); if (el) el.textContent = line; }
+function vmFace(txt) { const el = $("vmFace"); if (el) el.textContent = txt; }
+
+function arVoice() {
+  try {
+    const vs = speechSynthesis.getVoices() || [];
+    return vs.find((v) => /^ar(-|_)?/i.test(v.lang || "")) || vs.find((v) => /arab/i.test(v.name || "")) || null;
+  } catch (e) { return null; }
+}
+
+function speakArabic(text, onDone) {
+  try {
+    if (!("speechSynthesis" in window)) { vmSay("الموبايل ده مش فيه صوت ناطق. الرد مكتوب تحت."); if (onDone) onDone(); return; }
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text || "").slice(0, 900));
+    const v = arVoice();
+    u.lang = (v && v.lang) || "ar-EG";
+    if (v) u.voice = v;
+    u.rate = 1.02;
+    u.onend = () => { if (onDone) onDone(); };
+    u.onerror = () => { if (onDone) onDone(); };
+    speechSynthesis.speak(u);
+  } catch (e) { if (onDone) onDone(); }
+}
+
+function openVoice() {
+  sheetPage("وضع الكلام",
+    '<div class="vmwrap">' +
+      '<div class="vmface" id="vmFace">🎙️</div>' +
+      '<div class="vmstate" id="vmState">دوس على الزرار واتكلم، وأنا هرد عليك بصوت.</div>' +
+      '<div class="vmlast" id="vmLast"></div>' +
+      '<button class="vmic" id="vmMic" aria-label="ابدأ الكلام">🎤</button>' +
+      '<div class="vmnote">الصوت بيتسجل من المايك، والرد بيتقري عليك بصوت الموبايل. مفيش تسجيل بيتحفظ على السيرفر.</div>' +
+    '</div>');
+  const mic = $("vmMic");
+  if (mic) mic.onclick = () => { if (vmBusy) return; if (vmRec && vmRec.state === "recording") vmStop(); else vmStart(); };
+  try { speechSynthesis.onvoiceschanged = () => {}; } catch (e) {}
+}
+
+async function vmStart() {
+  if (vmBusy) return;
+  vmChunks = [];
+  try {
+    vmStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (e) {
+    const n = String((e && e.name) || "");
+    vmSay(n === "NotAllowedError" ? "المايك مقفول. افتحه من إعدادات الموبايل ← التطبيقات ← AYOUB Ai ← الأذونات." : "مش قادر أوصل للمايك على الجهاز ده.");
+    return;
+  }
+  try {
+    const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
+    vmRec = mime ? new MediaRecorder(vmStream, { mimeType: mime }) : new MediaRecorder(vmStream);
+  } catch (e) { vmSay("التسجيل مش شغال على الجهاز ده."); return; }
+  vmRec.ondataavailable = (ev) => { if (ev.data && ev.data.size) vmChunks.push(ev.data); };
+  vmRec.onstop = () => vmSend();
+  vmRec.start();
+  vmFace("👂");
+  vmSay("بسمعك… دوس تاني لما تخلص.");
+  const mic = $("vmMic");
+  if (mic) mic.classList.add("rec");
+}
+
+function vmStop() {
+  try { if (vmRec && vmRec.state === "recording") vmRec.stop(); } catch (e) {}
+  const mic = $("vmMic");
+  if (mic) mic.classList.remove("rec");
+  vmFace("🤔");
+  vmSay("بفكر…");
+}
+
+async function vmSend() {
+  const type = (vmRec && vmRec.mimeType) || "audio/webm";
+  try { if (vmStream) vmStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+  const blob = new Blob(vmChunks, { type });
+  if (blob.size < 1200) { vmFace("🎙️"); vmSay("الصوت قصير أوي. دوس واتكلم شوية أطول."); return; }
+  vmBusy = true;
+  let reply = "";
+  try {
+    const b64 = await blobToB64(blob);
+    const payload = {
+      client: "app",
+      messages: [{ role: "user", text: "رسالة صوتية" }],
+      audio: b64,
+      audioMime: type.split(";")[0] || "audio/webm"
+    };
+    try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
+    const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(45000)
+    });
+    if (!r.ok || !r.body) {
+      let j = null;
+      try { j = await r.json(); } catch (e) {}
+      vmFace("😕");
+      vmSay((j && (j.msg || j.error)) || "مش قادر أسمعك دلوقتي. جرّب تاني.");
+      return;
+    }
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop() || "";
+      for (const l of lines) {
+        if (!l.startsWith("data:")) continue;
+        try { const j = JSON.parse(l.slice(5)); if (j.t) { reply += j.t; const el = $("vmLast"); if (el) el.textContent = reply; } } catch (e) {}
+      }
+    }
+  } catch (e) {
+    vmFace("😕");
+    vmSay("الاتصال قطع. جرّب تاني.");
+    return;
+  } finally { vmBusy = false; }
+
+  if (!reply.trim()) { vmFace("😕"); vmSay("مافيش رد. جرّب تاني."); return; }
+  vmFace("🗣️");
+  vmSay("بتكلم…");
+  // The exchange lands in the chat too, so it is not lost when the sheet closes.
+  try {
+    const uid = nid();
+    await setDoc(doc(S.db, ...msgPath(), "messages", uid), { id: uid, role: "ai", ts: now(), text: reply, voice: true, threadId: null });
+  } catch (e) {}
+  speakArabic(reply, () => { vmFace("🎙️"); vmSay("دوس واتكلم تاني."); });
+}
