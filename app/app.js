@@ -1001,13 +1001,8 @@ function nativeTry(kind) {
 
 function parseJ(raw) { try { return JSON.parse(raw || "[]"); } catch (e) { return []; } }
 
-window.onNativeContacts = (raw) => {
-  const list = parseJ(raw);
-  if (list.error) return nativeErr(list.error);
-  sheet("جهات الاتصال", '<div class="empty">' + list.length + " جهة اتصال متاحة.</div>" +
-    '<button class="srow" id="cnSend"><span class="ic">📤</span><span>ابعت للمساعد إن الموصل شغال</span></button>');
-  $("cnSend").onclick = () => { closeSheet(); send("الموصل شغال: " + list.length + " جهة اتصال على الموبايل. لو قلتلك «ابعت لفلان» هستخدمهم."); };
-};
+// replaced in part23: the list is remembered quietly and the app never sends words as him
+window.onNativeContacts = (raw) => { const l = parseJ(raw); if (l && l.length) window.__contacts = l; };
 
 window.onNativeCalendar = (raw) => {
   const list = parseJ(raw);
@@ -3027,7 +3022,9 @@ function cn3Rows() {
   const items = [];
   // Google only exists where Google actually allows it: a real browser tab, never the WebView.
   if (!isWrapper) items.push({ id: "google", name: "Google Workspace", on: st.googleOn, sub: st.googleOn ? st.email : "" });
-  items.push({ id: "telegram", name: "Telegram", on: !!st.phone, sub: st.phone || "" });
+  // The row must show what the server says, not a local setting the bind flow never writes.
+  const tgOn = typeof S.tgBound === "boolean" ? S.tgBound : !!st.phone;
+  items.push({ id: "telegram", name: "Telegram", on: tgOn, sub: tgOn ? (st.phone || "مربوط بالحساب") : "" });
   if (isWrapper) {
     items.push({ id: "contacts", name: "Contacts", on: true, sub: "جهات اتصال الموبايل" });
     items.push({ id: "calendar", name: "Calendar", on: true, sub: "تقويم الموبايل" });
@@ -3449,3 +3446,132 @@ const cancelPress = () => { clearTimeout(lpTimer2); lpRow2 = null; };
 document.addEventListener("touchend", cancelPress, { passive: true });
 document.addEventListener("touchmove", cancelPress, { passive: true });
 document.addEventListener("touchcancel", cancelPress, { passive: true });
+/* ---------- sending to a person, for real ----------
+   The app used to announce "الموصل شغال: 500 جهة اتصال" as if he had said it, and then the
+   assistant admitted it could not send anything. Both are fixed here: the contact list is read
+   and kept quietly, nothing is put in his mouth, and "ابعت لفلان: ..." finds the contact,
+   shows the exact number and words, and opens the phone's messaging app or WhatsApp with
+   everything filled in. The last tap is his, which is why no SMS permission is needed. */
+
+const CN_NORM = (s) => String(s || "").toLowerCase()
+  .replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+  .replace(/^ال/, "").replace(/\s+/g, " ").trim();
+
+function rememberContacts(raw) {
+  const list = parseJ(raw);
+  if (!Array.isArray(list) || !list.length) return 0;
+  S.contacts = list.filter((c) => c && c.name).slice(0, 3000);
+  return S.contacts.length;
+}
+
+function findContact(q) {
+  const list = S.contacts || [];
+  if (!list.length) return null;
+  const n = CN_NORM(q);
+  if (!n) return null;
+  let exact = null, part = null;
+  for (const c of list) {
+    const cn = CN_NORM(c.name);
+    if (cn === n) { exact = c; break; }
+    if (!part && cn.indexOf(n) === 0) part = c;
+  }
+  return exact || part;
+}
+
+// "ابعت لفلان: الكلام" / "ابعت ل فلان الكلام" / "ابعت رسالة لفلان ..."
+function parseSendIntent(text) {
+  const t = String(text || "").trim();
+  const m = /^(?:ابعت|ابعث|رساله|رسالة)\s+(?:ل|الى|إلى)\s*(.+)$/.exec(t);
+  if (!m) return null;
+  let rest = m[1].trim();
+  let body = "";
+  const sep = rest.search(/[:：]|\s+يقول\s+|\s+وقول\s+|\s+بتقول\s+/);
+  if (sep >= 0) {
+    body = rest.slice(sep).replace(/^[:：]\s*/, "").replace(/^(يقول|وقول|بتقول)\s*/, "").trim();
+    rest = rest.slice(0, sep).trim();
+  }
+  return { who: rest, body };
+}
+
+function openSendSheet(c, body) {
+  const num = String(c.number || "").replace(/\s+/g, "");
+  const bodyHtml = '<div class="cnnote">الرقم: ' + esc(num || "—") + "</div>" +
+    '<div class="cnsearchbox"><textarea id="cBody" rows="3" placeholder="اكتب الرسالة">' + esc(body || "") + "</textarea></div>" +
+    grp("", row2({ icon: "🟢", label: "افتح واتساب بالرسالة", id: "cWa" }) +
+      row2({ icon: "✉️", label: "افتح الرسايل بالرسالة", id: "cSms" }) +
+      row2({ icon: "↩️", label: "إلغاء", id: "cNo" }));
+  sheetPage(c.name || "ابعت", bodyHtml);
+  const val = () => (document.getElementById("cBody").value || "").trim();
+  const N = window.Native;
+  document.getElementById("cNo").onclick = () => closeSheet();
+  document.getElementById("cWa").onclick = () => {
+    const txt = val();
+    if (!N || !N.whatsapp) { toast("الإرسال من الموبايل بيشتغل في تطبيق الأندرويد بس"); return; }
+    closeSheet();
+    N.whatsapp(num, txt);
+    aiSay("فتحت واتساب ومعاه الرسالة لـ " + (c.name || num) + ". دوس إرسال هناك.");
+  };
+  document.getElementById("cSms").onclick = () => {
+    const txt = val();
+    if (!N || !N.sms) { toast("الإرسال من الموبايل بيشتغل في تطبيق الأندرويد بس"); return; }
+    closeSheet();
+    N.sms(num, txt);
+    aiSay("فتحت تطبيق الرسايل ومعاه الرسالة لـ " + (c.name || num) + ". دوس إرسال هناك.");
+  };
+}
+
+// returns true when the message was handled here and must not go to the model
+function maybeSendToContact(text) {
+  const it = parseSendIntent(text);
+  if (!it) return false;
+  if (!isWrapper || !window.Native) {
+    aiSay("الإرسال لحد من جهات الاتصال بيشتغل في تطبيق الأندرويد بس، لأن الرسالة بتطلع من موبايلك.");
+    return true;
+  }
+  if (!(S.contacts || []).length) {
+    aiSay("لسه مقريتش جهات الاتصال. افتح الإعدادات ← الموصلات ← Contacts واقرأها مرة، وبعدها أقدر أجهزلك رسالة لأي حد.");
+    return true;
+  }
+  const c = findContact(it.who);
+  if (!c) {
+    aiSay("مفيش جهة اتصال اسمها «" + it.who + "» في اللي قريته من موبايلك. جرّب الاسم زي ما هو محفوظ، أو افتح الموصلات واقرأها تاني.");
+    return true;
+  }
+  openSendSheet(c, it.body);
+  return true;
+}
+
+// The contact list is remembered silently. The app never speaks as him again.
+window.onNativeContacts = (raw) => {
+  const n = rememberContacts(raw);
+  if (!n) { toast("مفيش جهات اتصال متاحة، أو الإذن مرفوض"); return; }
+  toast("قريت " + n + " جهة اتصال. قولّي «ابعت لفلان: ...» وأنا أجهز الرسالة.");
+};
+
+window.onNativeSay = (t) => { if (t) aiSay(String(t)); };
+
+try {
+  const _send0 = send;
+  send = function (t, o) {
+    try { if (maybeSendToContact(t)) return; } catch (e) {}
+    return _send0(t, o);
+  };
+} catch (e) {}
+/* ---------- the Telegram row asks the server, every time the sheet opens ----------
+   The bot and the bind screen both read the server's binding, but the connectors row read a
+   local setting that only the app's own bind flow ever wrote. So a bind done from the bot showed
+   "linked" in the bot and "not linked" in the app. Now the row asks the same server answer. */
+
+try {
+  const _openConnectorsTg = openConnectors;
+  openConnectors = function () {
+    _openConnectorsTg();
+    (async () => {
+      try {
+        const st = await bindCall("status");
+        const b = !!(st && st.bound);
+        if (S.tgBound !== b) { S.tgBound = b; if (typeof openConnectors === "function") openConnectors(); }
+      } catch (e) {}
+    })();
+  };
+} catch (e) {}
