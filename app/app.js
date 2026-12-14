@@ -4,7 +4,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import {
   getAuth, signInAnonymously, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
   signOut, updateProfile, setPersistence, browserLocalPersistence,
-  signInWithEmailAndPassword, createUserWithEmailAndPassword
+  signInWithEmailAndPassword, createUserWithEmailAndPassword, linkWithPopup, unlink
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentSingleTabManager, doc, getDoc, setDoc,
@@ -487,11 +487,30 @@ async function aiReply(job) {
     }
     const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload), signal: AbortSignal.timeout(60000)
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(70000)
     });
-    const j = await r.json().catch(() => ({}));
-    if (r.ok && j.text) { acc = j.text; rec.text = acc; render(); ok = true; }
-    else err = j.msg || ("HTTP " + r.status);
+    if (r.ok && r.body) {
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() || "";
+        for (const l of lines) {
+          if (!l.startsWith("data:")) continue;
+          try {
+            const j = JSON.parse(l.slice(5));
+            if (j.t) { acc += j.t; rec.text = acc; render(); flush(false); }
+            if (j.done) ok = true;
+            if (j.error) err = j.msg || "خطأ";
+          } catch (e) {}
+        }
+      }
+      if (!acc.trim()) ok = false;
+    } else err = "HTTP " + r.status;
   } catch (e) { err = e.message || String(e); }
 
   for (const model of ok ? [] : MODELS) {
@@ -752,28 +771,9 @@ async function clearLocal() {
   try { if ("caches" in window) { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } } catch (e) {}
 }
 
-function sheetConnectors() {
-  if (!isWrapper) {
-    sheet("الموصلات", '<div class="empty">جهات الاتصال والتقويم والموقع محتاجين صلاحيات أندرويد، فشغالين في تطبيق الأندرويد بس مش في المتصفح.<br><br>لو عايزهم هنا، ثبّت نسخة الـAPK.</div>');
-    return;
-  }
-  const body =
-    '<button class="srow" id="cnC"><span class="ic">📇</span><span>جهات الاتصال<span class="sub">عشان أقدر أبعت لحد باسمه</span></span><span class="chev">›</span></button>' +
-    '<button class="srow" id="cnCal"><span class="ic">📅</span><span>التقويم<span class="sub">كل التقاويم اللي على الموبايل</span></span><span class="chev">›</span></button>' +
-    '<button class="srow" id="cnLoc"><span class="ic">📍</span><span>الموقع<span class="sub">مكانك الحالي</span></span><span class="chev">›</span></button>' +
-    '<div class="empty">الموصل بيسأل إذن أندرويد أول مرة. الفصل من نفس المكان.</div>';
-  sheet("الموصلات", body);
-  $("cnC").onclick = () => nativeTry("contacts");
-  $("cnCal").onclick = () => nativeTry("calendar");
-  $("cnLoc").onclick = () => nativeTry("location");
-}
+function sheetConnectors() { openConnectors(); }
 
-function sheetVault() {
-  const body = isWrapper
-    ? '<div class="empty">الخزنة بتتفتح من بوت تيليجرام (اربط / حساباتي / امسح). التطبيق مش بيقرا كلمات السر المحفوظة.</div>'
-    : '<div class="empty">الخزنة بتتفتح من بوت تيليجرام: اكتب «اربط github.com» وتجيلك لينك تحفظ منه الدخول، و«حساباتي» تشوف المحفوظ.<br><br>المتصفح مش بيوصل للخزنة.</div>';
-  sheet("الخزنة", body);
-}
+function sheetVault() { openVault(); }
 
 function sheetFiles() {
   const items = S.msgs.filter((m) => m.media).slice().reverse();
@@ -1247,3 +1247,221 @@ function bindGate() {
 }
 
 bindGate();
+/* ---------- vault: PIN-derived AES-GCM, ciphertext only in Firestore ---------- */
+const V = {
+  key: null, salt: null, iter: 310000, entries: [], timer: 0, idleMs: 120000
+};
+
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+async function deriveKey(pin, salt, iter) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: iter || V.iter, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+  );
+}
+
+async function encText(key, text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(text));
+  return { iv: b64(iv), ct: b64(ct) };
+}
+
+async function decText(key, blob) {
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(blob.iv) }, key, unb64(blob.ct));
+  return new TextDecoder().decode(pt);
+}
+
+const vaultRec = () => (S.meta.vault || null);
+
+async function saveVault(next) {
+  S.meta = { ...S.meta, vault: next };
+  await setDoc(doc(S.db, ...msgPath()), { vault: next }, { merge: true });
+}
+
+function lockVault(reason) {
+  V.key = null;
+  V.entries = [];
+  clearTimeout(V.timer);
+  if (reason === "idle") toast("الخزنة اتقفلت لوحدها");
+}
+
+function vaultTouch() {
+  clearTimeout(V.timer);
+  if (!V.key) return;
+  V.timer = setTimeout(() => { lockVault("idle"); if ($("ov").classList.contains("on")) sheetVault(); }, V.idleMs);
+}
+
+document.addEventListener("visibilitychange", () => { if (document.hidden) lockVault("bg"); });
+
+async function openVault() {
+  const rec = vaultRec();
+  if (!rec) return vaultSetupSheet();
+  if (!V.key) return vaultUnlockSheet();
+  return vaultListSheet();
+}
+
+function vaultSetupSheet() {
+  sheet("الخزنة", '<div class="empty">اختار PIN للخزنة. المفتاح بيتولد من الـPIN على الجهاز، والباقي في السيرفر مشفّر. لو نسيت الـPIN مفيش استرجاع.</div>' +
+    '<label class="field"><span>PIN (٤ أرقام على الأقل)</span><input id="vPin" type="password" inputmode="numeric" autocomplete="new-password"></label>' +
+    '<label class="field"><span>تأكيد الـPIN</span><input id="vPin2" type="password" inputmode="numeric" autocomplete="new-password"></label>' +
+    '<button class="srow" id="vCreate"><span class="ic">🔐</span><span>إنشاء الخزنة</span></button>');
+  $("vCreate").onclick = async () => {
+    const p1 = $("vPin").value.trim(), p2 = $("vPin2").value.trim();
+    if (p1.length < 4) return toast("الـPIN قصير");
+    if (p1 !== p2) return toast("الـPIN مش متطابق");
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const key = await deriveKey(p1, salt, V.iter);
+    const check = await encText(key, "ayoub-ai-vault-v1");
+    await saveVault({ salt: b64(salt), iter: V.iter, check, entries: [] });
+    V.key = key; V.salt = salt; V.entries = [];
+    vaultTouch();
+    toast("الخزنة جاهزة");
+    vaultListSheet();
+  };
+}
+
+function vaultUnlockSheet() {
+  sheet("الخزنة مقفولة", '<div class="empty">اكتب الـPIN عشان تفتح الخزنة.</div>' +
+    '<label class="field"><span>PIN</span><input id="vPin" type="password" inputmode="numeric" autocomplete="current-password"></label>' +
+    '<button class="srow" id="vOpen"><span class="ic">🔓</span><span>افتح</span></button>' +
+    (isWrapper ? "" : '<div class="empty">البصمة محتاجة نسخة الأندرويد.</div>'));
+  $("vOpen").onclick = async () => {
+    const rec = vaultRec();
+    const pin = $("vPin").value.trim();
+    if (!pin) return;
+    try {
+      const key = await deriveKey(pin, unb64(rec.salt), rec.iter);
+      const ok = await decText(key, rec.check);
+      if (ok !== "ayoub-ai-vault-v1") throw new Error("bad");
+      V.key = key;
+      V.entries = await Promise.all((rec.entries || []).map(async (e) => ({
+        id: e.id, site: e.site, user: await decText(key, e.user), pass: await decText(key, e.pass)
+      })));
+      vaultTouch();
+      vaultListSheet();
+    } catch (e) {
+      toast("الـPIN غلط");
+    }
+  };
+}
+
+function vaultListSheet() {
+  const rows = V.entries.length
+    ? V.entries.map((e) => '<div class="trow" style="display:flex;gap:10px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)">' +
+        '<span class="tico" style="width:34px;height:34px;border-radius:10px;background:var(--card2);display:grid;place-items:center">🔑</span>' +
+        '<span class="tt" style="flex:1;min-width:0"><span class="tn" style="display:block;font-size:15px">' + esc(e.site) + '</span>' +
+        '<span class="td" style="font-size:11.5px;color:var(--dim)">' + esc(e.user) + "</span></span>" +
+        '<button data-vopen="' + e.id + '" style="padding:6px 10px;border-radius:999px;background:var(--me);color:#fff;font-size:12.5px">افتح وسجّل</button>' +
+        '<button data-vdel="' + e.id + '" style="padding:6px 8px;color:var(--bad)">✕</button></div>').join("")
+    : '<div class="empty">مفيش حسابات محفوظة.</div>';
+  sheet("الخزنة", rows +
+    '<div class="empty">كلمة السر بتتفك في الذاكرة وقت الفتح بس. الملء التلقائي جوه صفحات المواقع مش مسموح من المتصفح، فالتطبيق بيفتح الموقع وينسخ لك الدخول ويمسحه من الكليبورد بعد ٢٥ ثانية.</div>' +
+    '<button class="srow" id="vAdd"><span class="ic">➕</span><span>ضيف حساب</span></button>' +
+    '<button class="srow" id="vLock"><span class="ic">🔒</span><span>اقفل الخزنة</span></button>');
+  for (const b of $("sheet").querySelectorAll("[data-vopen]")) b.onclick = () => vaultUse(b.dataset.vopen);
+  for (const b of $("sheet").querySelectorAll("[data-vdel]")) b.onclick = () => vaultDelete(b.dataset.vdel);
+  $("vAdd").onclick = vaultAddSheet;
+  $("vLock").onclick = () => { lockVault("manual"); closeSheet(); };
+}
+
+function vaultAddSheet() {
+  sheet("حساب جديد", '<label class="field"><span>الموقع</span><input id="vSite" placeholder="github.com" autocapitalize="none"></label>' +
+    '<label class="field"><span>اسم المستخدم</span><input id="vUser" autocapitalize="none"></label>' +
+    '<label class="field"><span>كلمة السر</span><input id="vPass" type="password" autocomplete="new-password"></label>' +
+    '<button class="srow" id="vSave"><span class="ic">💾</span><span>احفظ مشفّر</span></button>');
+  $("vSave").onclick = async () => {
+    if (!V.key) return openVault();
+    const site = $("vSite").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    const user = $("vUser").value.trim();
+    const pass = $("vPass").value;
+    if (!site || !pass) return toast("لازم الموقع وكلمة السر");
+    const entry = { id: nid(), site, user: await encText(V.key, user), pass: await encText(V.key, pass), ts: now() };
+    const rec = vaultRec();
+    const next = { ...rec, entries: [...(rec.entries || []), entry] };
+    await saveVault(next);
+    V.entries.push({ id: entry.id, site, user, pass });
+    vaultTouch();
+    toast("اتحفظ مشفّر");
+    vaultListSheet();
+  };
+}
+
+async function vaultDelete(id) {
+  const rec = vaultRec();
+  const next = { ...rec, entries: (rec.entries || []).filter((e) => e.id !== id) };
+  await saveVault(next);
+  V.entries = V.entries.filter((e) => e.id !== id);
+  vaultListSheet();
+}
+
+async function vaultUse(id) {
+  const e = V.entries.find((x) => x.id === id);
+  if (!e) return;
+  vaultTouch();
+  const url = /^https?:\/\//.test(e.site) ? e.site : "https://" + e.site;
+  try {
+    await navigator.clipboard.writeText(e.pass);
+    setTimeout(() => { navigator.clipboard.writeText("").catch(() => {}); }, 25000);
+  } catch (err) {}
+  window.open(url, "_blank", "noopener");
+  sheet("الدخول", '<div class="empty">فتحت ' + esc(e.site) + ' في تاب جديد، وكلمة السر اتنسخت وبتتمسح من الكليبورد بعد ٢٥ ثانية.</div>' +
+    '<button class="srow" id="vCopyU"><span class="ic">👤</span><span>انسخ اسم المستخدم</span></button>' +
+    '<button class="srow" id="vCopyP"><span class="ic">🔑</span><span>انسخ كلمة السر</span></button>');
+  $("vCopyU").onclick = () => { navigator.clipboard.writeText(e.user).then(() => toast("اتنسخ")); };
+  $("vCopyP").onclick = () => {
+    navigator.clipboard.writeText(e.pass).then(() => toast("اتنسخت، هتتمسح بعد ٢٥ ثانية"));
+    setTimeout(() => { navigator.clipboard.writeText("").catch(() => {}); }, 25000);
+  };
+}
+
+/* ---------- connectors: a config list, with real connect/disconnect ---------- */
+const CONNECTORS = [
+  {
+    id: "google", name: "Google", icon: "🔵", what: "جوجل كالندر ودرايف وGmail",
+    connected: () => !!(S.user && (S.user.providerData || []).some((p) => p.providerId === "google.com")),
+    connect: async () => { await linkWithPopup(S.user, new GoogleAuthProvider()); },
+    disconnect: async () => { await unlink(S.user, "google.com"); }
+  },
+  {
+    id: "telegram", name: "تيليجرام", icon: "✈️", what: "كود الدخول ورسايل البوت",
+    connected: () => !!(settings().phone),
+    connect: async () => { closeSheet(); $("gate").hidden = false; toast("ادخل برقمك ووصلك الكود على تيليجرام"); },
+    disconnect: async () => { await saveMeta({ settings: { ...settings(), phone: "" } }); }
+  },
+  {
+    id: "contacts", name: "جهات الاتصال", icon: "📇", what: "في نسخة الأندرويد",
+    connected: () => false, nativeOnly: true
+  },
+  {
+    id: "calendar", name: "تقويم الموبايل", icon: "📅", what: "في نسخة الأندرويد",
+    connected: () => false, nativeOnly: true
+  }
+];
+
+function openConnectors() {
+  const body = CONNECTORS.map((c) => {
+    const on = c.connected();
+    const right = c.nativeOnly
+      ? '<span class="chev" style="font-size:12px;color:var(--dim)">' + (isWrapper ? "من الموصلات" : "APK") + "</span>"
+      : '<button data-conn="' + c.id + '" data-on="' + (on ? "1" : "0") + '" style="padding:7px 14px;border-radius:999px;font-size:12.5px;' +
+        (on ? "background:var(--card);border:1px solid var(--line);color:var(--txt)" : "background:var(--me);color:#fff") + '">' + (on ? "افصل" : "اربط") + "</button>";
+    return '<div class="srow"><span class="ic">' + c.icon + '</span><span>' + c.name +
+      '<span class="sub">' + c.what + (on ? " · متصل" : "") + "</span></span>" + right + "</div>";
+  }).join("");
+  sheet("الموصلات", body + '<div class="empty">القائمة من ملف إعداد واحد، فأي خدمة جديدة تتضاف بسطر. الفصل بيمسح الوصول من التطبيق على طول.</div>');
+  for (const b of $("sheet").querySelectorAll("[data-conn]")) b.onclick = async () => {
+    const c = CONNECTORS.find((x) => x.id === b.dataset.conn);
+    if (!c || c.nativeOnly) return;
+    b.disabled = true;
+    try {
+      if (b.dataset.on === "1") await c.disconnect(); else await c.connect();
+      toast("تم");
+    } catch (e) {
+      toast(String(e.code || e.message || "فشل"));
+    }
+    openConnectors();
+  };
+}
