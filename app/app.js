@@ -174,8 +174,7 @@ function paintHeader() {
   av.setAttribute("title", name);
   const on = navigator.onLine;
   const hs = $("hstat");
-  hs.textContent = on ? "متصل" : "Offline";
-  hs.classList.toggle("off", !on);
+  if (hs) { hs.textContent = on ? "متصل" : "Offline"; hs.classList.toggle("off", !on); }
   $("bannerOff").hidden = on;
 }
 setTimeout(hideSplash, 2500);
@@ -209,8 +208,10 @@ function bubbleBody(m) {
   if (md0) {
     if (md0.kind === "image") html += '<img class="ph" data-mid="' + m.id + '" alt="صورة" src="' + (md0.thumb || "") + '">';
     else if (md0.kind === "audio") html += '<audio controls data-mid="' + m.id + '"></audio>';
-    else if (md0.kind === "video") html += '<div class="fname">🎬 ' + esc(md0.name || "فيديو") + " · " + bytes(md0.size || 0) + "</div>";
-    else html += '<div class="fname">📎 ' + esc(md0.name || "ملف") + " · " + bytes(md0.size || 0) + "</div>";
+    else {
+      const kind = md0.kind === "video" ? "فيديو" : (md0.mime || "").includes("pdf") ? "PDF" : "ملف";
+      html += '<div class="filecard"><span class="fic">' + (md0.kind === "video" ? "🎬" : "📄") + '</span><span><b>' + esc(md0.name || "ملف") + "</b><i>" + kind + " · " + bytes(md0.size || 0) + "</i></span></div>";
+    }
   }
   if (d) {
     html += '<div class="draftcard"><div>' + md(d) + '</div><div class="dbtns">' +
@@ -1155,7 +1156,14 @@ function boot() {
   };
   $("notifX").onclick = () => { try { localStorage.setItem("ay_notif_x", String(now())); } catch (e) {} paintNotifBanner(); };
 
-  $("inp").addEventListener("input", autoGrow);
+  $("inp").addEventListener("input", () => {
+    autoGrow();
+    const has = $("inp").value.trim().length > 0 || S.attached.length > 0;
+    $("send").hidden = !has;
+    $("mic").hidden = has;
+  });
+  $("mic").onclick = recordVoice;
+  $("searchBtn").onclick = () => toast("البحث في الرسايل لسه مش موجود — قلّي وأنا أدور لك");
   $("inp").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !/Android|iPhone/i.test(navigator.userAgent)) { e.preventDefault(); send($("inp").value); }
   });

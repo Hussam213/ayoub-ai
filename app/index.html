@@ -165,15 +165,34 @@ footer .rnd{width:42px;height:42px;border-radius:50%;display:grid;place-items:ce
 .sw2 i{position:absolute;top:3px;inset-inline-start:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #00000026;transition:.15s}
 .sw2.on i{inset-inline-start:22px}
 .note{font-size:12.5px;color:var(--dim);line-height:1.6;padding:0 6px 6px}
+
+header{background:var(--bg);border-bottom:0;padding:10px 14px 6px;gap:8px}
+.circ{width:44px;height:44px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;font-size:18px;color:var(--txt);flex:0 0 auto;box-shadow:0 1px 2px #8a5a3410}
+.brand{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:none;border:0;color:var(--txt);font-size:15px;font-weight:700}
+.brand img{width:30px;height:30px;object-fit:contain}
+footer{background:var(--bg);border-top:0;padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
+.cap{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:5px 6px;box-shadow:0 2px 8px #8a5a3412;width:100%}
+.inbtn{width:38px;height:38px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-size:19px;color:var(--txt);flex:0 0 auto;border:0}
+.sndbtn{width:38px;height:38px;border-radius:50%;background:var(--me);color:#fff;display:grid;place-items:center;font-size:16px;flex:0 0 auto}
+#inp{border:0;background:none;flex:1;text-align:center;padding:6px 4px}
+.bub{border:0;box-shadow:0 1px 3px #8a5a341a;border-radius:22px}
+.row.ai .bub{background:var(--card)}
+.filecard{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:10px 12px;margin-top:4px;border:1px solid var(--line)}
+.row.me .filecard{background:#ffffff1f;border-color:#ffffff33}
+.filecard .fic{width:38px;height:38px;border-radius:11px;background:var(--card2);display:grid;place-items:center;font-size:18px;flex:0 0 auto}
+.row.me .filecard .fic{background:#ffffff2b}
+.filecard b{display:block;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.filecard i{display:block;font-size:12px;font-style:normal;color:var(--dim);margin-top:2px}
+.row.me .filecard i{color:#f0e0cd}
 </style>
 </head>
 <body>
 <div id="splash"><img src="logo-mark-512.png" alt="AYOUB Ai"></div>
 <div id="app">
   <header>
-    <button id="av" class="av" aria-label="حسابك والإعدادات"><img src="logo-mark-128.png" alt=""></button>
-    <div class="hinfo"><div class="hname" id="hname">AYOUB Ai</div><div class="hstat" id="hstat">بيتصل…</div></div>
-    <button id="topicsBtn" class="icon" aria-label="المواضيع">☰</button>
+    <button id="topicsBtn" class="circ" aria-label="المواضيع">👥</button>
+    <button id="av" class="brand" aria-label="حسابك والإعدادات"><img src="logo-mark-128.png" alt=""><span>AYOUB Ai</span></button>
+    <button id="searchBtn" class="circ" aria-label="بحث">⌕</button>
   </header>
   <div class="banner" id="bannerOff" hidden>مفيش نت. رسايلك محفوظة وهتتبعت لوحدها لما يرجع.</div>
   <div class="banner" id="bannerNotif" hidden>الإشعارات مقفولة. <button id="notifOn">Get notified</button><button class="x" id="notifX" aria-label="إخفاء">✕</button></div>
@@ -182,10 +201,11 @@ footer .rnd{width:42px;height:42px;border-radius:50%;display:grid;place-items:ce
   <div id="draftBar" hidden><span>مسودة</span><span class="dtxt" id="draftTxt"></span><button id="draftCopy">Copy draft</button><button id="draftEdit">تعديل</button><button id="draftX">✕</button></div>
   <div id="prev" hidden></div>
   <footer>
-    <button id="plus" class="rnd" aria-label="إرفاق">+</button>
     <div class="cap">
-      <textarea id="inp" rows="1" placeholder="اكتب رسالة…" enterkeyhint="send"></textarea>
-      <button id="send" aria-label="إرسال">➤</button>
+      <button id="plus" class="inbtn" aria-label="إرفاق">+</button>
+      <textarea id="inp" rows="1" placeholder="رسالة" enterkeyhint="send"></textarea>
+      <button id="mic" class="inbtn" aria-label="تسجيل صوتي">🎤</button>
+      <button id="send" class="sndbtn" aria-label="إرسال" hidden>➤</button>
     </div>
   </footer>
 </div>
