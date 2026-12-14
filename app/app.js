@@ -2159,3 +2159,77 @@ try {
   const sb = document.getElementById("searchBtn");
   if (sb) sb.onclick = () => openSearch();
 } catch (e) {}
+/* ---------- sign-in by deep link: the code goes to the chat that opened the link ----------
+   Anyone can sign in with a number they control in Telegram. The app asks the server for a
+   one-time token, opens the bot with it, and the bot binds that chat. Only that chat can
+   receive the code for that sign-in, and the token dies in ten minutes or after one use. */
+
+let linkTimer = 0;
+
+function gateLinkStop() { if (linkTimer) { clearInterval(linkTimer); linkTimer = 0; } }
+
+function ensureLinkButton() {
+  const step1 = document.getElementById("gateStep1");
+  const tg = document.getElementById("gateTg");
+  if (!step1 || !tg) return;
+  if (!document.getElementById("gateLink")) {
+    const b = document.createElement("button");
+    b.id = "gateLink";
+    b.className = tg.className;
+    b.textContent = "الدخول من تيليجرام";
+    b.style.marginTop = "8px";
+    tg.parentNode.insertBefore(b, tg);
+    tg.textContent = "صاحب الحساب: ابعت الكود على طول";
+    tg.style.opacity = ".75";
+    tg.style.fontSize = "13px";
+  }
+  const b = document.getElementById("gateLink");
+  b.onclick = startLink;
+}
+
+async function startLink() {
+  gateErr("");
+  gateLinkStop();
+  const phoneEl = document.getElementById("gatePhone");
+  const phone = (phoneEl.value || "").trim();
+  if (phone.replace(/\D/g, "").length < 8) { gateErr("اكتب رقمك كامل الأول"); phoneEl.focus(); return; }
+  const b = document.getElementById("gateLink");
+  const label = b.textContent;
+  b.disabled = true;
+  b.textContent = "بجهز اللينك…";
+  try {
+    const j = await authPost({ action: "linkstart", phone });
+    b.textContent = "افتح تيليجرام واضغط Start…";
+    try { window.open(j.url, "_blank"); } catch (e) {}
+    gateErr("لو تيليجرام مفتحش لوحده، افتح اللينك ده: " + j.url);
+    let tries = 0;
+    linkTimer = setInterval(async () => {
+      tries += 1;
+      if (tries > 240) { gateLinkStop(); b.disabled = false; b.textContent = label; gateErr("اللينك انتهى. جرّب تاني."); return; }
+      try {
+        const r = await authPost({ action: "linkpoll", token: j.token });
+        if (r && r.bound) {
+          gateLinkStop();
+          document.getElementById("gateStep1").hidden = true;
+          document.getElementById("gateStep2").hidden = false;
+          const msg = document.getElementById("gateMsg");
+          if (msg) msg.textContent = "بعتنا كود 6 أرقام في تيليجرام. اكتبه هنا.";
+          const code = document.getElementById("gateCode");
+          if (code) code.focus();
+          gateErr("");
+        }
+      } catch (e) {
+        gateLinkStop();
+        b.disabled = false;
+        b.textContent = label;
+        gateErr(errAr(e));
+      }
+    }, 2500);
+  } catch (e) {
+    gateErr(errAr(e));
+    b.disabled = false;
+    b.textContent = label;
+  }
+}
+
+try { ensureLinkButton(); } catch (e) {}
