@@ -2078,3 +2078,84 @@ try {
   if (avBtn) avBtn.onclick = openSettings;
 } catch (e) {}
 
+/* ---------- message search: on the device, over his own messages ----------
+   Nothing leaves the phone and there is no server index. It searches the messages already
+   loaded here, says how many it looked at, and marks old matches instead of hiding them. */
+
+let openSearch = null;
+
+const arNorm = (s) => String(s || "")
+  .replace(/[\u0610-\u061A\u064B-\u065F\u0670]/g, "")   // diacritics
+  .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ـ/g, "")
+  .replace(/[^\p{L}\p{N} ]/gu, " ")
+  .replace(/\s+/g, " ")
+  .trim()
+  .toLowerCase();
+
+function searchMsgs(q) {
+  const all = (S.msgs || []).filter((m) => (m.text || "").trim());
+  const needle = arNorm(q);
+  if (!needle) return { hits: [], scanned: all.length };
+  const words = needle.split(" ").filter(Boolean);
+  const hits = [];
+  for (const m of all) {
+    const hay = arNorm(m.text);
+    if (!words.every((w) => hay.indexOf(w) >= 0)) continue;
+    const at = hay.indexOf(words[0]);
+    const src = String(m.text);
+    const start = Math.max(0, Math.min(src.length - 1, at - 40));
+    hits.push({ m, snip: (start > 0 ? "…" : "") + src.slice(start, start + 120) + (start + 120 < src.length ? "…" : "") });
+  }
+  hits.sort((a, b) => (b.m.ts || 0) - (a.m.ts || 0));
+  return { hits, scanned: all.length };
+}
+
+const whenAr = (ts) => {
+  if (!ts) return "";
+  const d = new Date(ts);
+  const days = Math.floor((Date.now() - ts) / 86400000);
+  if (days <= 0) return d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+  if (days === 1) return "امبارح";
+  if (days < 30) return "من " + days + " يوم";
+  return d.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" });
+};
+
+openSearch = function () {
+  sheetPage("بحث في الرسايل",
+    '<label class="field"><span>الكلمة أو الجملة</span><input id="sq" placeholder="اكتب اللي بتدور عليه" autocomplete="off"></label>' +
+    '<div id="sres"></div>');
+  const q = $("sq");
+  const paint = () => {
+    const v = q.value.trim();
+    const { hits, scanned } = searchMsgs(v);
+    const box = $("sres");
+    if (!v) {
+      box.innerHTML = '<div class="note">بدور في ' + scanned + ' رسالة محفوظة على الجهاز. مفيش أي حاجة بتتبعت للسيرفر.</div>';
+      return;
+    }
+    if (!hits.length) {
+      box.innerHTML = '<div class="note">مفيش رسالة فيها «' + esc(v) + '» بين الـ' + scanned + ' رسالة المحفوظة على الجهاز. لو فاكر إنها قديمة قوي، يمكن تكون اتمسحت من الجهاز.</div>';
+      return;
+    }
+    const rows = hits.slice(0, 40).map((h) =>
+      '<button class="trow" data-jump="' + h.m.id + '"><span class="tico">' + (h.m.role === "ai" ? "🤖" : "👤") + '</span>' +
+      '<span class="tt"><span class="tn">' + esc(h.snip) + '</span><span class="td">' + whenAr(h.m.ts) + (Date.now() - (h.m.ts || 0) > 30 * 86400000 ? " · قديمة" : "") + '</span></span></button>').join("");
+    box.innerHTML = rows +
+      '<div class="note">' + hits.length + ' نتيجة من ' + scanned + ' رسالة على الجهاز' + (hits.length > 40 ? '، بأول 40' : '') + '.</div>';
+    for (const b of box.querySelectorAll("[data-jump]")) b.onclick = () => {
+      const id = b.dataset.jump;
+      closeSheet();
+      const row = document.querySelector('#list .row[data-i="' + id + '"]');
+      if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("hit"); setTimeout(() => row.classList.remove("hit"), 1600); }
+      else toast("الرسالة دي مش ظاهرة في الشات دلوقتي، يمكن تكون في ثريد.");
+    };
+  };
+  q.oninput = paint;
+  paint();
+  q.focus();
+};
+
+try {
+  const sb = document.getElementById("searchBtn");
+  if (sb) sb.onclick = () => openSearch();
+} catch (e) {}
