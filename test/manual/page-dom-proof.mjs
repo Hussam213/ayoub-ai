@@ -10,6 +10,8 @@ const HTML = `<!doctype html><html><body>
 <form id="f"><label for="em">البريد الإلكتروني</label><input id="em" type="email" name="email">
 <label for="pw">كلمة المرور</label><input id="pw" type="password" name="pass">
 <button type="submit" id="go">تسجيل الدخول</button></form>
+<select id="lang"><option value="a">اختر</option><option value="ar">العربية</option></select>
+<input id="when" type="date">
 <div id="out">—</div>
 <script>
 window.clicked = [];
@@ -73,6 +75,15 @@ function click(w, target) {
   const r = click(w, 'تسجيل الدخول');
   check('the login button is clicked by name', r.startsWith('ok') && w.clicked.indexOf('go') >= 0, r + ' clicked=' + w.clicked);
   check('the password reached its field', w.document.getElementById('pw').value === 'secret', w.document.getElementById('pw').value);
+}
+
+// 6. A dropdown is chosen by its option text, and a date field takes the date.
+{
+  const w = page();
+  const r1 = w.eval(TYPE.replace('__FIELD__', JSON.stringify('اللغة')).replace('__VALUE__', JSON.stringify('العربية')));
+  check('a dropdown is set by its option text', r1 === 'ok' && w.document.getElementById('lang').value === 'ar', r1 + ' value=' + w.document.getElementById('lang').value);
+  const r2 = w.eval(TYPE.replace('__FIELD__', JSON.stringify('التاريخ')).replace('__VALUE__', JSON.stringify('2026-12-15')));
+  check('a date field takes the date as it is', r2 === 'ok' && w.document.getElementById('when').value === '2026-12-15', r2 + ' value=' + w.document.getElementById('when').value);
 }
 
 let failed = 0;

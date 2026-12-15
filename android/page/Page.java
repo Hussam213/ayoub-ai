@@ -39,6 +39,7 @@ import java.io.ByteArrayOutputStream;
    A page that never settles, or a name that is not on the page, is one short sentence, never
    silence. */
 public class Page {
+    private static final int CAP_PX = 4200;   // a page taller than this is captured down to here
     private static WebView view;
     private static Activity act;
     private static final Handler h = new Handler(Looper.getMainLooper());
@@ -50,23 +51,26 @@ public class Page {
         + "return (document.readyState||'?')+'\\u0001'+t.length+'\\u0001'+(location.href||'');}catch(e){return 'e\\u00010\\u0001';}})()";
 
     private static final String TEXT_JS =
-        "(function(){try{return (document.body?document.body.innerText:'').slice(0,4000)}catch(e){return ''}})()";
+        "(function(){try{return (document.body?document.body.innerText:'').slice(0,24000)}catch(e){return ''}})()";
 
     /* The interactive surface, compact: kind and label, deduplicated, in page order. The model
        gets this with every answer, so it can name a button instead of describing one. */
     private static final String ELEMENTS_JS =
         "(function(){try{var sel='a,button,input,select,textarea,summary,label,[role=button],[role=link],[role=tab],[onclick]';"
-        + "var els=document.querySelectorAll(sel),out=[],seen={};"
-        + "for(var i=0;i<els.length&&out.length<40;i++){var e=els[i];"
+        + "var CAP=" + CAP_PX + ";var els=document.querySelectorAll(sel),out=[],seen={};"
+        + "for(var i=0;i<els.length&&out.length<120;i++){var e=els[i];"
         + "var r=e.getBoundingClientRect?e.getBoundingClientRect():{width:0,height:0};"
         + "if(r.width<4||r.height<4)continue;"
+        // Where it is on the page: below the fold is a fact the loop can act on.
+        + "var off=(r.top>=(window.innerHeight||800))?' [تحت الشاشة]':'';"
         + "var st=null;try{st=window.getComputedStyle(e);}catch(x){}"
         + "if(st&&(st.display==='none'||st.visibility==='hidden'||st.opacity==='0'))continue;"
         + "var t=(e.innerText||e.value||e.getAttribute('aria-label')||e.getAttribute('placeholder')||e.title||'').replace(/\\s+/g,' ').trim();"
         + "if(!t)t=e.tagName.toLowerCase();t=t.slice(0,60);"
         + "var kind=e.tagName==='INPUT'?(e.type||'field'):(e.tagName==='A'?'link':(e.tagName==='BUTTON'?'button':'button'));"
-        + "var k=kind+'|'+t;if(seen[k])continue;seen[k]=1;out.push(kind+': '+t);}"
-        + "return out.join('\\n');}catch(e){return ''}})()";
+        + "var k=kind+'|'+t;if(seen[k])continue;seen[k]=1;out.push(kind+': '+t+off);}"
+        + "var dh=Math.round((document.body?document.body.scrollHeight:0)||0);var sc='scroll='+(Math.round(window.scrollY||0))+'/'+dh+' view='+(window.innerHeight||0)+' full='+(dh>CAP?1:0);"
+        + "return sc+'\\n'+out.join('\\n');}catch(e){return ''}})()";
 
     public static void cmd(final Context ctx, final String cmd, final String arg) {
         h.post(new Runnable() {
@@ -104,21 +108,35 @@ public class Page {
         if (view == null) { out(cmd, false, "مفيش صفحة مفتوحة", "", "", "", "", ""); return; }
         if (cmd.equals("click")) {
             eval("(function(want){try{"
-                + "function norm(s){return String(s||'').toLowerCase()"
-                + ".replace(/[\\u0623\\u0625\\u0622]/g,'\\u0627').replace(/\\u0629/g,'\\u0647').replace(/[\\u0649\\u064a]/g,'\\u064a')"
-                + ".replace(/[\\u064b-\\u0652\\u0640\\u0621]/g,'').replace(/[^0-9a-z\\u0600-\\u06ff]+/g,'');}"
-                + "var want=norm(want);if(!want)return 'none';"
+                // His words and the page's words are compared as words, not as one string:
+                // «تسجيل دخول للتعلم» has to find «انتقل إلى تسجيل الدخول للتعلم». Spelling is
+                // folded the same way as before (أإآ to ا, ة to ه, ى to ي, ء dropped) and the
+                // definite article is dropped from every word.
+                + "function fold(s){return String(s||'').toLowerCase()"
+                + ".replace(/[\\u064b-\\u0652\\u0640]/g,'')"
+                + ".replace(/[\\u0623\\u0625\\u0622]/g,'\\u0627')"
+                + ".replace(/\\u0629/g,'\\u0647').replace(/[\\u0649\\u064a]/g,'\\u064a')"
+                + ".replace(/\\u0621/g,'')"
+                + ".replace(/[^0-9a-z\\u0600-\\u06ff]+/g,' ').trim();}"
+                + "function toks(s){var f=fold(s);if(!f)return [];return f.split(' ').map(function(t){return t.replace(/^(وال|بال|كال|فال|ال|لل)/,'');}).filter(function(t){return t.length>0;});}"
+                + "var want=toks(want);if(!want.length)return 'none';"
                 + "var sel='a,button,input,select,textarea,summary,label,[role=button],[role=link],[role=tab],[onclick],[tabindex]';"
-                + "var cand=[];var i,e;var all=document.querySelectorAll(sel);"
+                + "var cand=[],i,e,all=document.querySelectorAll(sel);"
                 + "for(i=0;i<all.length;i++){e=all[i];var r=e.getBoundingClientRect?e.getBoundingClientRect():{width:1,height:1};"
                 + "if(r.width<2||r.height<2)continue;cand.push(e);}"
-                + "var best=null,bs=0;"
+                + "var best=null,bs=0,bl=1e9;"
                 + "for(i=0;i<cand.length;i++){e=cand[i];"
-                + "var s=norm(e.innerText||e.value||e.getAttribute('aria-label')||e.getAttribute('placeholder')||e.title||'');"
-                + "if(!s)continue;var sc=0;if(s===want)sc=4;else if(s.indexOf(want)===0)sc=3;else if(s.indexOf(want)>=0)sc=2;"
-                + "else if(want.indexOf(s)===0&&s.length>2)sc=1;if(sc>bs){bs=sc;best=e;}}"
+                + "var label=(e.innerText||e.value||e.getAttribute('aria-label')||e.getAttribute('title')||e.getAttribute('alt')||e.getAttribute('placeholder')||'');"
+                + "var have=toks(label);if(!have.length)continue;"
+                + "var hit=0;for(var w=0;w<want.length;w++){var t=want[w];for(var h=0;h<have.length;h++){var u=have[h];"
+                + "if(u===t||(t.length>2&&u.indexOf(t)>=0)||(u.length>2&&t.indexOf(u)>=0)){hit++;break;}}}"
+                + "var score=hit/want.length;if(score<0.6)continue;"
+                + "var ln=String(label).length;"
+                + "if(score>bs||(score===bs&&ln<bl)){bs=score;bl=ln;best=e;}}"
                 + "if(!best)return 'none';"
-                + "var node=best;for(i=0;i<5&&node;i++){var tg=node.tagName;if(tg==='A'||tg==='BUTTON'||tg==='INPUT'||tg==='LABEL'||tg==='SELECT'||node.onclick||node.getAttribute('role')==='button'||node.getAttribute('tabindex')!==null)break;node=node.parentElement;}"
+                + "var node=best;for(i=0;i<5&&node;i++){var tg=node.tagName;"
+                + "if(tg==='A'||tg==='BUTTON'||tg==='INPUT'||tg==='LABEL'||tg==='SELECT'||node.onclick||node.getAttribute('role')==='button'||node.getAttribute('tabindex')!==null)break;"
+                + "node=node.parentElement;}"
                 + "var el=node||best;"
                 + "try{el.scrollIntoView({block:'center'});}catch(x){}"
                 + "var tg2=el.tagName;"
@@ -130,7 +148,14 @@ public class Page {
                     public void onReceiveValue(String v) {
                         String s = unq(v);
                         if (s.startsWith("ok")) { h.postDelayed(new Runnable() { public void run() { if (id == seq) settled(id, "click", s.substring(2)); } }, 900); }
-                        else out("click", false, "مفيش حاجة على الصفحة بالاسم ده", url(), title(), "", "", "");
+                        else {
+                            // A miss has to be evidence, not a guess: send back what the page did have.
+                            eval(ELEMENTS_JS, new ValueCallback<String>() {
+                                public void onReceiveValue(String e) {
+                                    out("click", false, "مفيش حاجة على الصفحة بالاسم ده", url(), title(), "", unq(e), "");
+                                }
+                            });
+                        }
                     }
                 });
             return;
@@ -145,14 +170,22 @@ public class Page {
                 // whose name or placeholder is email, and the other way round.
                 + "var alias={email:['email','mail','بريد','ايميل'],password:['password','pass','باسورد','مرور','كلمه السر'],user:['user','username','اسم','مستخدم','يوزر'],phone:['phone','tel','mobile','موبايل','تليفون','هاتف']};"
                 + "var terms=[f];if(f){for(var k in alias){var g=alias[k].map(norm);var hit=false;for(var z=0;z<g.length;z++){if(g[z]&&(f.indexOf(g[z])>=0||g[z].indexOf(f)>=0)){hit=true;break;}}if(hit){terms=g;break;}}}"
-                + "var els=document.querySelectorAll('input,textarea,[contenteditable=true]');"
+                + "var els=document.querySelectorAll('input,textarea,select,[contenteditable=true]');"
                 + "var best=null,bs=0;"
                 + "for(var i=0;i<els.length;i++){var e=els[i];var r=e.getBoundingClientRect?e.getBoundingClientRect():{width:1,height:1};"
                 + "if(r.width<2||r.height<2)continue;if((e.type||'')==='hidden')continue;"
                 + "var s=norm((e.getAttribute('aria-label')||'')+' '+(e.getAttribute('placeholder')||'')+' '+(e.name||'')+' '+(e.id||'')+' '+(e.labels&&e.labels[0]?e.labels[0].innerText:''));"
                 + "var sc=0;if(!f)sc=1;else{for(var z=0;z<terms.length;z++){var t=terms[z];if(!t)continue;if(s.indexOf(t)>=0){sc=3;break;}if(t.indexOf(s)>=0&&s.length>1){sc=2;}}}"
                 + "if(sc>bs){bs=sc;best=e;}}"
+                // Nothing matched by name: a dropdown that offers the value, or an empty date field,
+                // is what he means. Otherwise it really is not there.
+                + "if(!best){for(var i2=0;i2<els.length;i2++){var e2=els[i2];var r2=e2.getBoundingClientRect?e2.getBoundingClientRect():{width:1,height:1};if(r2.width<2||r2.height<2)continue;"
+                + "if(e2.tagName==='SELECT'){var nv=norm(val);for(var oi2=0;oi2<e2.options.length;oi2++){var tx2=norm(e2.options[oi2].textContent||e2.options[oi2].value);if(tx2&&(tx2===nv||tx2.indexOf(nv)>=0)){best=e2;break;}}}"
+                + "if(!best&&(e2.type||'')==='date'&&!e2.value){best=e2;}if(best)break;}}"
                 + "if(!best)return 'none';"
+                // A dropdown is chosen by its option text; a date field takes the date as it is.
+                + "if(best.tagName==='SELECT'){var opt=null,ot='';for(var oi=0;oi<best.options.length;oi++){var o=best.options[oi];var tx=norm(o.textContent||o.value);if(tx===norm(val)||tx.indexOf(norm(val))>=0){opt=o;ot=o.value;break;}}if(!opt)return 'none';best.value=ot;try{best.dispatchEvent(new Event('input',{bubbles:true}));}catch(x){}try{best.dispatchEvent(new Event('change',{bubbles:true}));}catch(x){}return 'ok';}"
+                + "if((best.type||'')==='date'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(String(val))){try{var ds=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value');if(ds&&ds.set)ds.set.call(best,val);else best.value=val;}catch(x){best.value=val;}try{best.dispatchEvent(new Event('input',{bubbles:true}));}catch(x){}try{best.dispatchEvent(new Event('change',{bubbles:true}));}catch(x){}return 'ok';}"
                 + "try{best.focus();}catch(x){}"
                 + "try{var d=Object.getOwnPropertyDescriptor(best.tagName==='TEXTAREA'?window.HTMLTextAreaElement.prototype:window.HTMLInputElement.prototype,'value');"
                 + "if(d&&d.set){d.set.call(best,val);}else{best.value=val;}}catch(x){try{best.value=val;}catch(y){return 'none';}}"
@@ -205,7 +238,7 @@ public class Page {
         }
         if (cmd.equals("shot")) {
             String b64 = null;
-            try { b64 = snap(); } catch (Throwable t) { b64 = null; }
+            try { b64 = snapFull(); } catch (Throwable t) { b64 = null; }
             if (b64 == null) { out("shot", false, "معرفت أصوّر الصفحة", url(), title(), "", "", ""); return; }
             final String s = b64;
             eval(TEXT_JS, new ValueCallback<String>() {
@@ -279,7 +312,10 @@ public class Page {
                 final String text = unq(v);
                 eval(ELEMENTS_JS, new ValueCallback<String>() {
                     public void onReceiveValue(String v2) {
-                        out(cmd, true, note, url(), title(), text, unq(v2), "");
+                        // The picture rides with every step, not on request only.
+                        String pic = null;
+                        try { pic = snapFull(); } catch (Throwable t) { pic = null; }
+                        out(cmd, true, note, url(), title(), text, unq(v2), pic == null ? "" : pic);
                     }
                 });
             }
@@ -332,6 +368,74 @@ public class Page {
             view.setWebViewClient(new WebViewClient());
             return true;
         } catch (Throwable t) { view = null; return false; }
+    }
+
+    /* The picture covers the page, not the first screen: the hidden view is grown to the
+       document height (capped), drawn, and put back. A page taller than the cap says so through
+       full=1 in the element header, so a cropped picture is never passed off as the whole page. */
+    private static String snapFull() {
+        if (view == null) return null;
+        final int[] h = {hei};
+        final String[] out = {null};
+        try {
+            view.evaluateJavascript("(function(){try{return String(Math.round((document.body?document.body.scrollHeight:0)||0));}catch(e){return '0';}})()",
+                new ValueCallback<String>() {
+                    public void onReceiveValue(String v) {
+                        int doc = 0;
+                        try { doc = Integer.parseInt(unq(v).trim()); } catch (Throwable t) {}
+                        int want = Math.max(hei, Math.min(CAP_PX, doc > 0 ? doc : hei));
+                        try {
+                            ViewGroup.LayoutParams lp = view.getLayoutParams();
+                            lp.height = want;
+                            view.setLayoutParams(lp);
+                            view.measure(View.MeasureSpec.makeMeasureSpec(wid, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(want, View.MeasureSpec.EXACTLY));
+                            view.layout(0, 0, wid, want);
+                            h[0] = want;
+                        } catch (Throwable t) {}
+                        try { out[0] = snap(h[0]); } catch (Throwable t) { out[0] = null; }
+                        try {
+                            ViewGroup.LayoutParams lp2 = view.getLayoutParams();
+                            lp2.height = hei;
+                            view.setLayoutParams(lp2);
+                            view.measure(View.MeasureSpec.makeMeasureSpec(wid, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(hei, View.MeasureSpec.EXACTLY));
+                            view.layout(0, 0, wid, hei);
+                        } catch (Throwable t) {}
+                    }
+                });
+        } catch (Throwable t) { return null; }
+        return out[0];
+    }
+
+    private static String snap(int height) {
+        if (view == null) return null;
+        String cur = url();
+        if (cur.isEmpty() || cur.startsWith("about:")) return null;
+        int useH = Math.max(240, height);
+        Bitmap full = Bitmap.createBitmap(wid, useH, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(full);
+        view.draw(c);
+        int total = 0, diff = 0;
+        int base = full.getPixel(3, 3);
+        for (int y = 6; y < useH - 6; y += 23) {
+            for (int x = 6; x < wid - 6; x += 23) {
+                total++;
+                if (full.getPixel(x, y) != base) diff++;
+            }
+        }
+        boolean real = total > 0 && diff > 0 && (diff * 100 / total) >= 3;
+        if (!real) { full.recycle(); return null; }
+        Bitmap outBmp = full;
+        if (wid > 720) {
+            int h2 = Math.max(1, Math.round(useH * (720 / (float) wid)));
+            outBmp = Bitmap.createScaledBitmap(full, 720, h2, true);
+            full.recycle();
+        }
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        outBmp.compress(Bitmap.CompressFormat.JPEG, 62, o);
+        outBmp.recycle();
+        byte[] bytes = o.toByteArray();
+        if (bytes.length < 2500) return null;
+        return Base64.encodeToString(bytes, Base64.NO_WRAP);
     }
 
     private static String snap() {
