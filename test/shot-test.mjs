@@ -164,5 +164,30 @@ for (const t of no) check("not a screenshot request: " + t, api.shotIntent(t) ==
   check("explain intent needs a page word", a.pageExplainIntent("اشرح الدرس") === true && a.pageExplainIntent("اشرح الجاذبية") === false);
 }
 
+
+// 6e) one sentence that opens a page and asks for a picture of it
+{
+  const combos = [
+    "افتح https://me-portal.qureo.education/course/javascript_ar/ وابعت صورة",
+    "افتح الموقع ده وصوّره",
+    "روح للينك ده وهات سكرين",
+    "افتح صفحة الكورس وابعتلي صورة منها",
+  ];
+  for (const c of combos) {
+    const { env, api: a } = makeEnv({ native: true });
+    a.rememberSite("me-portal.qureo.education");
+    const took = a.maybeSiteShotNow(c);
+    check("combined open+capture: " + c, took === true && env.log.shots.length === 1, JSON.stringify({ took, shots: env.log.shots }));
+    check("  never asks which site when he named it", !/أي موقع/.test((env.log.said || []).join(" ")), JSON.stringify(env.log.said));
+  }
+}
+
+// 6f) the path he named is the page photographed
+{
+  const { env, api: a } = makeEnv({ native: true });
+  a.maybeSiteShotNow("افتح https://me-portal.qureo.education/login وابعت صورة");
+  check("the link keeps its path", env.log.shots[0] && env.log.shots[0][0] === "https://me-portal.qureo.education/login", JSON.stringify(env.log.shots));
+}
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

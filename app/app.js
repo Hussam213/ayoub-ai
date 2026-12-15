@@ -6973,7 +6973,10 @@ function shotIntent(text) {
   // "ابعت صورة من الموقع" is the same request in different words: a picture word plus something
   // that names what to photograph (a site word, a link, or the site the app already has open).
   if (!hasAnyOf(t, V_PIC)) return false;
-  return hasAnyOf(t, ["الموقع", "الصفحه", "موقع", "الكورس", "الدرس", "صفحه"]) || /https?:\/\//.test(t) || !!(LAST_SITE || (S.meta && S.meta.lastSite));
+  // normIntent strips punctuation, so a link has to be looked for in the raw text.
+  return hasAnyOf(t, ["الموقع", "الصفحه", "موقع", "الكورس", "الدرس", "صفحه"]) ||
+    /https?:\/\//i.test(String(text || "")) || /[a-z0-9-]+\.(com|net|org|edu|io|app|dev|me|co)\b/i.test(String(text || "")) ||
+    !!(LAST_SITE || (S.meta && S.meta.lastSite));
 }
 
 window.onSiteShot = async (b64, url, label, why, text) => {
@@ -7049,6 +7052,11 @@ let SHOT_ANSWERED = false;
 let SHOT_WAIT = 0;   // when the app asked "which site?", the next message may be the answer
 let SHOT_SEQ = 0;    // a capture that never reports back must not leave him waiting in silence
 
+function urlFromText(text) {
+  const m = /https?:\/\/[^\s"'<>]+/i.exec(String(text || ""));
+  return m ? m[0].replace(/[.,;:!?]+$/, "") : "";
+}
+
 function doShot(site, askText) {
   const host = String(site).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   const url = /^https?:\/\//.test(site) ? site : "https://" + site;
@@ -7073,7 +7081,8 @@ function doShot(site, askText) {
 function maybeSiteShotNow(text) {
   try {
     if (!shotIntent(text)) return false;
-    const named = (typeof siteFromText === "function" ? siteFromText(text) : "") || "";
+    // A full link keeps its path: "افتح .../login وابعت صورة" photographs that page, not the root.
+    const named = urlFromText(text) || (typeof siteFromText === "function" ? siteFromText(text) : "") || "";
     const site = named || LAST_SITE || (S.meta && S.meta.lastSite) || "";
     if (typeof recordUserMessage === "function") recordUserMessage(text);
     try { const box = $("inp"); if (box) { box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true })); } } catch (e) {}
@@ -7125,3 +7134,169 @@ Object.assign(EN, {
   "أنا مش شايف شاشتك": "I cannot see your screen",
   "أي موقع أصوّره؟": "Which site should I photograph?"
 });
+
+/* ---------- part36: an image, full screen ----------
+   Any picture in the chat — one he sent, one the app took — opens on its own, can be pinched and
+   panned, and closing it puts the conversation back exactly where it was. The chrome is the same
+   brown and off-white as the rest of the app. */
+
+const IV = { on: false, scale: 1, tx: 0, ty: 0, scroll: 0 };
+
+/* Panning must never leave him staring at an empty screen: when zoomed in, the picture always
+   covers the viewport, so the translation is clamped to its own edges. */
+function ivClamp() {
+  const w = (window.innerWidth || 1), h = (window.innerHeight || 1);
+  if (IV.scale <= 1) { IV.scale = 1; IV.tx = 0; IV.ty = 0; return; }
+  // The picture is letterboxed inside the viewport (object-fit: contain), so the edges that must
+  // stay outside the screen are the picture's, not the viewport's.
+  const img = document.getElementById("ivImg");
+  const nw = (img && img.naturalWidth) || w, nh = (img && img.naturalHeight) || h;
+  const fit = Math.min(w / nw, h / nh);
+  const dw = nw * fit, dh = nh * fit;
+  const ox = (w - dw) / 2, oy = (h - dh) / 2;
+  const s = IV.scale;
+  const maxX = -s * ox, minX = w - s * (ox + dw);
+  const maxY = -s * oy, minY = h - s * (oy + dh);
+  IV.tx = Math.min(maxX, Math.max(minX, IV.tx));
+  IV.ty = Math.min(maxY, Math.max(minY, IV.ty));
+}
+
+function ivApply() {
+  ivClamp();
+  const img = document.getElementById("ivImg");
+  if (img) img.style.transform = "translate(" + IV.tx + "px," + IV.ty + "px) scale(" + IV.scale + ")";
+}
+
+function ivStyle() {
+  if (document.getElementById("ivStyle")) return;
+  const st = document.createElement("style");
+  st.id = "ivStyle";
+  st.textContent = [
+    "#imgView{position:fixed;inset:0;z-index:9998;background:#1a1310;display:none;overflow:hidden;touch-action:none;overscroll-behavior:contain}",
+    "#imgView.on{display:block}",
+    "#imgView #ivImg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;transform-origin:0 0;will-change:transform}",
+    "#imgView .ivx{position:absolute;top:12px;inset-inline-end:12px;width:44px;height:44px;border-radius:50%;background:#ffffff26;color:#fff;border:0;font-size:18px;display:grid;place-items:center;z-index:2}",
+    "#imgView .ivh{position:absolute;bottom:12px;inset-inline:0;text-align:center;color:#ffffff8c;font-size:12px;z-index:2}"
+  ].join("");
+  document.head.appendChild(st);
+}
+
+function ivBox() {
+  let el = document.getElementById("imgView");
+  if (el) return el;
+  ivStyle();
+  el = document.createElement("div");
+  el.id = "imgView";
+  el.innerHTML = '<img id="ivImg" alt=""><button class="ivx" id="ivClose" aria-label="إغلاق">✕</button>';
+  document.body.appendChild(el);
+  el.querySelector("#ivClose").onclick = () => closeImage();
+  el.addEventListener("click", (e) => { if (e.target === el) closeImage(); });
+  let pinch0 = 0, scale0 = 1, mid0 = { x: 0, y: 0 }, pan0 = null, downY = 0, downT = 0, lastTap = 0;
+  el.addEventListener("touchstart", (e) => {
+    if (e.touches.length === 2) {
+      const a = e.touches[0], b = e.touches[1];
+      pinch0 = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
+      scale0 = IV.scale;
+      mid0 = { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+    } else if (e.touches.length === 1) {
+      pan0 = { x: e.touches[0].clientX - IV.tx, y: e.touches[0].clientY - IV.ty };
+      downY = e.touches[0].clientY; downT = Date.now();
+    }
+  }, { passive: true });
+  el.addEventListener("touchmove", (e) => {
+    if (e.touches.length === 2 && pinch0) {
+      const a = e.touches[0], b = e.touches[1];
+      const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
+      const s = Math.min(6, Math.max(1, scale0 * (d / pinch0)));
+      const k = s / IV.scale;
+      IV.tx = mid0.x - k * (mid0.x - IV.tx);
+      IV.ty = mid0.y - k * (mid0.y - IV.ty);
+      IV.scale = s;
+      ivApply();
+      e.preventDefault();
+    } else if (e.touches.length === 1 && pan0 && IV.scale > 1) {
+      IV.tx = e.touches[0].clientX - pan0.x;
+      IV.ty = e.touches[0].clientY - pan0.y;
+      ivApply();
+      e.preventDefault();
+    }
+  }, { passive: false });
+  el.addEventListener("touchend", (e) => {
+    const one = e.changedTouches && e.changedTouches[0];
+    const wasPinch = pinch0 > 0;
+    if (e.touches.length === 0) {
+      pinch0 = 0;
+      if (IV.scale <= 1.02) { IV.scale = 1; IV.tx = 0; IV.ty = 0; ivApply(); }
+      if (!wasPinch && one && IV.scale === 1) {
+        const dy = one.clientY - downY;
+        const dt = Date.now() - downT;
+        if (dy > 110 && dt < 600) { closeImage(); return; }
+        if (dt < 260 && Math.abs(dy) < 12) {
+          const t = Date.now();
+          if (t - lastTap < 300) {
+            const k = IV.scale === 1 ? 2.5 : 1;
+            IV.tx = k === 1 ? 0 : one.clientX - k * one.clientX;
+            IV.ty = k === 1 ? 0 : one.clientY - k * one.clientY;
+            IV.scale = k;
+            ivApply();
+          }
+          lastTap = t;
+        }
+      }
+      pan0 = null;
+    }
+  }, { passive: true });
+  el.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const k = Math.min(6, Math.max(1, IV.scale * (e.deltaY < 0 ? 1.15 : 0.87)));
+    const r = k / IV.scale;
+    IV.tx = e.clientX - r * (e.clientX - IV.tx);
+    IV.ty = e.clientY - r * (e.clientY - IV.ty);
+    IV.scale = k;
+    if (IV.scale === 1) { IV.tx = 0; IV.ty = 0; }
+    ivApply();
+  }, { passive: false });
+  return el;
+}
+
+async function openImage(mid) {
+  const el = ivBox();
+  const list = document.getElementById("list");
+  IV.scroll = list ? list.scrollTop : 0;
+  IV.on = true; IV.scale = 1; IV.tx = 0; IV.ty = 0;
+  const m = (S.msgs || []).find((x) => x.id === mid) || null;
+  const img = document.getElementById("ivImg");
+  if (img) { img.src = (m && m.media && m.media.thumb) || ""; ivApply(); }
+  el.classList.add("on");
+  // The thumbnail opens instantly; the full picture replaces it as soon as it is read.
+  try {
+    const blob = await idb.get(mid);
+    if (blob && IV.on && img) {
+      const url = URL.createObjectURL(blob);
+      img.onload = () => { try { URL.revokeObjectURL(url); } catch (e) {} };
+      img.src = url;
+    }
+  } catch (e) {}
+}
+
+function closeImage() {
+  const el = document.getElementById("imgView");
+  if (el) el.classList.remove("on");
+  IV.on = false; IV.scale = 1; IV.tx = 0; IV.ty = 0;
+  const list = document.getElementById("list");
+  if (list) list.scrollTop = IV.scroll;
+}
+
+/* Any picture bubble, old or new, not just the last one. */
+document.addEventListener("click", (ev) => {
+  const t = ev.target;
+  const im = t && t.closest ? t.closest("img.ph[data-mid], .thumbs img[data-mid]") : null;
+  if (!im) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  openImage(im.getAttribute("data-mid"));
+}, true);
+
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && IV.on) closeImage(); });
+
+Object.assign(EN, { "إغلاق": "Close" });

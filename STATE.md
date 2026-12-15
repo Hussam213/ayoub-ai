@@ -3,7 +3,7 @@
 ## Live right now
 
 - Site: https://hussam213.github.io/ayoub-ai/ → forwards to `/app/`.
-- Published build: **1.67, code 68**, sha256 `bf3e78bd19e243b6d5e1fe4ed666d19861a11311800f0c0cdcc7abf6c9bb592d`,
+- Published build: **1.68, code 69**, sha256 `1dabb0fa03831c80088d1da6eda77965fdd6033a6749d263f14d3b967678afb5`,
   338,360 bytes, signed with the project's original certificate (73:F9:ED:…:5F:C7), so it installs
   straight over the 1.60 build on his phone with no uninstall.
 - Chat data lives in Firestore (`ayoub-ai-chat`), so history survives an app reinstall.
@@ -11,7 +11,7 @@
   change reaches his phone without a new APK**. The site and the APK must always carry the same
   `app.js` and `index.html`; BUILD-NOTES.md says how to check.
 
-## What 1.61 to 1.67 contain
+## What 1.61 to 1.68 contain
 
 - **1.61, code 62**, sha256 `ad93aefdc0726f6e35de2795e28fe0e2755d313833f2f484f56ac5218a6f9a37`,
   330,168 bytes, built and signed here; this section is the record of what it contains.
@@ -27,6 +27,11 @@
   portal, student, profile, learn, lesson, class, subject, exam, result or certificate with no
   password field means signed in, and the line says which token decided it. A login token always
   wins, and an unknown route says so in one clause.
+- 1.68 adds the full-screen image viewer (part36): any image bubble, old or new, opens over the
+  chat; pinch, drag when zoomed, double-tap to zoom, swipe down or ✕ to close, and the conversation
+  returns to the same scroll position. Panning is clamped to the picture's own box so the screen can
+  never be left blank. Also: one sentence that names a page and asks for a picture captures that
+  page (path kept) without asking which site and without a sign-in check.
 - 1.67 fixes the capture itself: it no longer shoots on a timer. After onPageFinished it waits 3.5s
   then polls the page (readyState, text length, placeholder marker) until the text stops growing,
   up to ~25s; the hidden WebView is now fully opaque and parked offscreen instead of alpha 0 (a
