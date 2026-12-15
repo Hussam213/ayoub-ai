@@ -33,7 +33,7 @@ function harness(opts) {
   const said = [];
   const cmds = [];
   const asked = [];
-  let page = PAGE0;
+  let page = o.page || PAGE0;
   const win = {
     Native: {
       pageCmd(cmd, arg) {
@@ -123,6 +123,21 @@ const check = (n, p, x) => cases.push([n, p, x]);
   const scrolls = h.cmds.filter((c) => c[0] === 'scroll').length;
   check('the loop stops at the budget', scrolls === 12, 'scrolls=' + scrolls);
   check('and says where it stopped', h.said.length === 1 && /وقفت/.test(h.said[0]), JSON.stringify(h.said));
+}
+
+// 3b. The whole page, grouped, with an honest line about what did not fit.
+{
+  const longText = 'سطر في الصفحة. '.repeat(900);
+  const manyEls = 'scroll=0/3200 view=800\n' + Array.from({ length: 100 }, (_, i) => 'link: رابط رقم ' + i).join('\n') + '\nbutton: ابدأ [تحت الشاشة]';
+  const h = harness({ script: [{ act: 'finish', say: 'خلصت.' }], page: { href: 'https://x.example/', title: 'X', text: longText, els: manyEls } });
+  h.api.agentStart('روح على الموقع ده وشوف الصفحه كامله');
+  await wait(40);
+  const st = String((h.asked[0] || {}).state || '');
+  check('the whole page is sent, not a head', st.indexOf('حرف كمان مش مبعوتين') >= 0, st.slice(0, 120));
+  check('the elements are grouped', /button:/.test(st) && /link:/.test(st), st.slice(0, 160));
+  check('offscreen elements are marked', /تحت الشاشة/.test(st), '');
+  check('the scroll position is a fact it gets', /التمرير: 0\/3200/.test(st), '');
+  check('and what was left out is stated', /وفيه \d+ كمان مش مبعوتين/.test(st), '');
 }
 
 // 4. A message with no site in it is not a browser job.

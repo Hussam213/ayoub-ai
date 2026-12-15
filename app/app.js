@@ -7945,21 +7945,43 @@ function agHost(u) {
   return String(u || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase();
 }
 
-/* The state the model gets: where it is, what the page says, and what can be pressed. */
+/* The state the model gets: the whole page, grouped so it can be read, and an honest line about
+   anything that did not fit instead of a silent trim. */
 function agState(href, title, text, els) {
-  const rows = String(els || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  const raw = String(els || "");
+  const scroll = (/^scroll=([^\n]*)$/m.exec(raw) || [])[1] || "";
+  const rows = raw.split("\n").map((x) => x.trim()).filter((x) => x && !/^scroll=/.test(x));
+  const groups = { button: [], link: [], field: [], other: [] };
   const seen = {};
-  const keep = [];
   for (const r of rows) {
     const k = r.toLowerCase();
     if (seen[k]) continue;
     seen[k] = 1;
-    keep.push(r.slice(0, 60));
-    if (keep.length >= 30) break;
+    const kind = (/^([a-z]+):/.exec(r) || [])[1] || "other";
+    const bucket = kind === "link" ? "link" : (kind === "field" || kind === "input" || kind === "password") ? "field" : (kind === "button" ? "button" : "other");
+    groups[bucket].push(r.slice(0, 70));
   }
+  const lines = [];
+  const LIMIT = 80;
+  let shown = 0, left = 0;
+  for (const bucket of ["button", "link", "field", "other"]) {
+    const list = groups[bucket];
+    if (!list.length) continue;
+    const room = Math.max(0, LIMIT - shown);
+    const take = list.slice(0, room);
+    shown += take.length;
+    left += list.length - take.length;
+    lines.push(bucket + ":\n" + take.join("\n"));
+  }
+  const body = String(text || "");
+  const CAP = 9000;
+  const cut = body.length > CAP;
   return "الرابط: " + (href || "") + "\nالعنوان: " + (title || "") +
-    "\nنص الصفحة: «" + String(text || "").slice(0, 1800) + "»" +
-    "\nالعناصر: " + (keep.length ? "\n" + keep.join("\n") : "(مفيش عناصر ظاهرة)");
+    (scroll ? "\nالتمرير: " + scroll : "") +
+    "\nنص الصفحة (" + body.length + " حرف)" + (cut ? " — أول " + CAP + " حرف، وفيه " + (body.length - CAP) + " حرف كمان مش مبعوتين" : "") +
+    ":\n«" + body.slice(0, CAP) + "»" +
+    "\nالعناصر (" + (shown + left) + ")" + (left ? " — أول " + shown + "، وفيه " + left + " كمان مش مبعوتين" : "") +
+    ":\n" + (lines.length ? lines.join("\n") : "(مفيش عناصر ظاهرة)");
 }
 
 function agSay(line) {
