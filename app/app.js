@@ -7908,7 +7908,7 @@ maybePageActNow = function (text) {
 
 const AG = { on: false, seq: 0, goal: "", url: "", label: "", trace: [], i: 0, budget: 12, timer: 0, state: null, said: null };
 
-const AG_ACTS = ["click", "type", "press", "scroll", "open", "back", "wait", "finish"];
+const AG_ACTS = ["click", "type", "press", "scroll", "open", "back", "wait", "find", "finish"];
 
 function agSignature(st) {
   return String((st && st.href) || "") + "|" + String((st && st.title) || "") + "|" + String((st && st.text) || "").slice(0, 80);
@@ -8030,6 +8030,7 @@ function agRun(act) {
   if (a === "open") return agCmd(seq, "open", String(act.url || ""));
   if (a === "back") return agCmd(seq, "back", "");
   if (a === "wait") return agCmd(seq, "wait", String(act.word || ""));
+  if (a === "find") return agCmd(seq, "find", String(act.word || act.label || ""));
   agStop("");
 }
 

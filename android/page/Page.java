@@ -232,6 +232,12 @@ public class Page {
             h.postDelayed(new Runnable() { public void run() { if (id == seq) settled(id, "back", ""); } }, 1800);
             return;
         }
+        if (cmd.equals("find")) {
+            // Scroll until the word is on screen, or say it is not there. His "below the fold" is
+            // something the app can go and check instead of guessing.
+            findWord(id, arg, System.currentTimeMillis(), 0);
+            return;
+        }
         if (cmd.equals("wait")) {
             waitFor(id, arg, System.currentTimeMillis());
             return;
@@ -263,6 +269,30 @@ public class Page {
 
     /* Wait for a word to appear on the page. Polls the page's own text, so a form that answers
        slowly still gets its chance, and gives up with a sentence instead of hanging. */
+    private static void findWord(final long id, final String needle, final long started, final int screen) {
+        eval("(function(w){try{var t=(document.body?document.body.innerText:'');"
+            + "if(!w)return 'none';if(t.toLowerCase().indexOf(w.toLowerCase())>=0){"
+            + "var els=document.querySelectorAll('a,button,input,select,textarea,summary,label,[role=button]');"
+            + "for(var i=0;i<els.length;i++){var e=els[i];var s=(e.innerText||e.value||e.getAttribute('aria-label')||'');"
+            + "if(s&&s.toLowerCase().indexOf(w.toLowerCase())>=0){try{e.scrollIntoView({block:'center'});}catch(x){}return 'ok';}}}"
+            + "return 'down';}catch(e){return 'none';}})(" + q(needle) + ")",
+            new ValueCallback<String>() {
+                public void onReceiveValue(String v) {
+                    String s = unq(v);
+                    if (s.startsWith("ok")) { h.postDelayed(new Runnable() { public void run() { if (id == seq) settled(id, "find", needle); } }, 400); return; }
+                    if (s.startsWith("down") && screen < 8 && System.currentTimeMillis() - started < 20000) {
+                        eval("(function(){try{window.scrollBy(0,(window.innerHeight||600)*0.85);return 'ok';}catch(e){return 'no';}})()", new ValueCallback<String>() {
+                            public void onReceiveValue(String x) {
+                                h.postDelayed(new Runnable() { public void run() { if (id == seq) findWord(id, needle, started, screen + 1); } }, 700);
+                            }
+                        });
+                        return;
+                    }
+                    out("find", false, "مش لاقي الكلمة دي في الصفحة", url(), title(), "", "", "");
+                }
+            });
+    }
+
     private static void waitFor(final long id, final String needle, final long started) {
         eval(TEXT_JS, new ValueCallback<String>() {
             public void onReceiveValue(String v) {

@@ -142,6 +142,14 @@ const check = (n, p, x) => cases.push([n, p, x]);
   check('a cropped picture says it is cropped', /الصورة مقطوعة/.test(st), '');
 }
 
+// 3c. "Find this on the page" is an action the loop can take.
+{
+  const h = harness({ script: [{ act: 'find', word: 'الكورسات', why: 'تحت الشاشة' }, { act: 'finish', say: 'لقيتها.' }] });
+  h.api.agentStart('روح على الموقع ودور على الكورسات');
+  await wait(60);
+  check('find scrolls to the word', h.cmds.some((c) => c[0] === 'find' && c[1] === 'الكورسات'), JSON.stringify(h.cmds));
+}
+
 // 4. A message with no site in it is not a browser job.
 {
   const h = harness({ script: [] });
