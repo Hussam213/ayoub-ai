@@ -66,7 +66,7 @@ function harness(opts) {
   const S = { meta: { lastSite: o.lastSite || '' }, msgs: [], thread: null };
   const factory = new Function(
     'window', 'S', 'LAST_SITE', 'sysSay', '$', 'recordUserMessage', 'rememberSite', 'aiReply', 'nid', 'now', 'setDoc', 'signInIntent', 'maybeSiteSignInNow',
-    SRC + '\nreturn { maybePageActNow, pgClauses, pgStepOf, pgTarget };'
+    SRC + '\nreturn { maybePageActNow, pgClauses, pgStepOf, pgTarget, PG };'
   );
   const api = factory(
     win, S, o.lastSite || '', (t) => said.push(t), () => null, () => {}, () => {},
@@ -119,6 +119,7 @@ function check(name, pass, extra) { cases.push([name, pass, extra]); }
   await wait(30);
   check('a missing element is one short sentence', h.said.length === 1 && /مفيش حاجة/.test(h.said[0]), JSON.stringify(h.said));
   check('nothing is invented when the element is missing', h.reply === null, JSON.stringify(h.reply));
+  check('the failed turn is remembered so the model cannot answer it', !!h.api.PG.dead && h.api.PG.dead.text === 'دوس على الزرار اللي مش موجود', JSON.stringify(h.api.PG.dead));
 }
 
 // 5. An action with no page open asks which site, instead of guessing.

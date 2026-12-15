@@ -684,7 +684,7 @@ function aiFailLine(err) {
   if (/403|forbidden/i.test(m)) return "الحساب ده مش مسموح له يستخدم المساعد. لو ده حسابك، كلّم صاحب التطبيق.";
   if (/Failed to fetch|NetworkError|network|offline/i.test(m)) return "النت واقع عندي دلوقتي. الرسالة محفوظة، ابعت تاني لما النت يرجع.";
   if (/401|429|quota/i.test(m)) return "المساعد مشغول شوية. جرّب تبعت تاني بعد دقيقة.";
-  return "مش قادر أرد دلوقتي. جرّب تبعت تاني، ولو الطلب فيه موقع قولي «افتح <اللينك>» وأنا أحاول أفتحه.";
+  return "مش قادر أرد دلوقتي. جرّب تبعتها تاني.";
 }
 
 /* A feed URL is not a source he can open: it is an endpoint. Google News RSS links are dropped,
@@ -730,6 +730,13 @@ function cleanSources(text) {
 }
 
 async function aiReply(job) {
+  // The page action for this very message failed: the app already said so in one line, and the
+  // model has nothing to add. Letting it answer is how it came to describe a click that never
+  // happened.
+  try {
+    const said = String(job && job.text || "").trim();
+    if (PG.dead && said && said === PG.dead.text && now() - PG.dead.ts < 60000) return;
+  } catch (e) {}
   const idx = S.msgs.findIndex((m) => m.id === job.msgId);
   const upto = idx >= 0 ? S.msgs.slice(0, idx + 1) : S.msgs.slice();
   const hist = upto.filter((m) => (m.text && m.text.trim()) || (m.media && m.media.kind === "image")).slice(-24);
@@ -7401,7 +7408,7 @@ Object.assign(EN, { "إغلاق": "Close" });
    order, and every step reports what actually happened. A missing element is one sentence, never
    silence, and an instruction with four steps is one turn, not four. */
 
-const PG = { on: false, seq: 0, steps: [], i: 0, shot: false, ask: "", url: "", label: "", text: "", els: "", timer: 0 };
+const PG = { on: false, seq: 0, steps: [], i: 0, shot: false, ask: "", url: "", label: "", text: "", els: "", timer: 0, src: "", log: [], dead: null };
 
 const PG_V = {
   open: ["افتح", "روح", "ادخل", "open", "visit", "go to"],
@@ -7489,7 +7496,9 @@ function pgContext() {
   if (PG.els) bits.push("العناصر اللي تقدر تدوس عليها: " + PG.els.replace(/\n/g, " | ").slice(0, 1200) + ".");
   if (PG.text) bits.push("ونص الصفحة: «" + PG.text.slice(0, 2500) + "».");
   if (PG.ask) bits.push("سؤالي: " + PG.ask + ".");
-  bits.push("قول لي في سطر أو سطرين اللي حصل والنتيجة، من غير ما تحكي خطوات.");
+  if (PG.log.length) bits.push("الخطوات اللي التطبيق نفّذها فعلًا على الصفحة: " + PG.log.join("، ") + ".");
+  bits.push("ماتقولش إنك عملت أي خطوة مش في اللستة دي، وماتقولش إن حاجة ظهرت إلا لو الصفحة نفسها فيها.");
+  bits.push("قول لي في سطر أو سطرين النتيجة، من غير ما تحكي خطوات.");
   return bits.join(" ");
 }
 
@@ -7520,14 +7529,22 @@ window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
       else { PG.on = false; clearTimeout(PG.timer); sysSay("معرفت أصوّر الصفحة."); }
       return;
     }
-    if (!ok) { PG.on = false; clearTimeout(PG.timer); sysSay(why || "الخطوة مكمّلتش."); return; }
+    if (!ok) {
+      PG.on = false; clearTimeout(PG.timer);
+      // Nothing was done, so nothing may be reported as done: the model is not asked this turn.
+      PG.dead = { text: PG.src, why: String(why || ""), ts: now() };
+      sysSay(why || "الخطوة مكمّلتش.");
+      return;
+    }
+    PG.log.push(cmd + (cmd === "click" ? " «" + String(why || "") + "»" : ""));
     pgStep(PG.seq);
   } catch (e) { PG.on = false; }
 };
 
-function pgRun(steps, shot, ask, url, label) {
+function pgRun(steps, shot, ask, url, label, src) {
   PG.on = true; PG.seq++; PG.steps = steps; PG.i = 0; PG.shot = !!shot;
   PG.ask = ask || ""; PG.url = url || ""; PG.label = label || ""; PG.text = ""; PG.els = "";
+  PG.src = String(src || "").trim(); PG.log = []; PG.dead = null;
   const seq = PG.seq;
   clearTimeout(PG.timer);
   PG.timer = setTimeout(function () {
@@ -7574,7 +7591,7 @@ function maybePageActNow(text) {
     try { const box = $("inp"); if (box) { box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true })); } } catch (e) {}
     const host = String(target || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
     rememberSite(host);
-    pgRun(steps, shot, ask, target, host);
+    pgRun(steps, shot, ask, target, host, text);
     return true;
   } catch (e) { return false; }
 }
