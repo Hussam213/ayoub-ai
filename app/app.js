@@ -4761,6 +4761,10 @@ const EN = {
   "شوف ريبوهاتك": "See your repositories",
   "افصل جيت هاب": "Unlink GitHub",
   "الموصل ده مش في التطبيق.": "That connector is not in the app.",
+  "اربط": "Link",
+  "موصلات": "Connectors",
+  "موصلات تانية": "Other connectors",
+  "مقترح": "Suggested",
   "الموصل ده لسه مش متاح في التطبيق. لما يبقى فيه ربط حقيقي هيظهر هنا، ومش هدّعي إنه شغال قبل كده.": "This connector is not available in the app yet. When there is a real link it will appear here, and I will not pretend it works before that.",
   "جيت هاب مش محتاج تطبيق مسجل: اعمل توكن شخصي وحدده هنا، وبكده التطبيق يقدر يقرا ريبوهاتك ويساعدك فيها.": "GitHub needs no registered app: make a personal token and paste it here, and the app can read your repositories and help with them.",
   // vault and files
@@ -5107,3 +5111,23 @@ async function catchUpNotes() {
   } catch (e) {}
 }
 setTimeout(catchUpNotes, 7000);
+
+
+/* Every sheet gets the same treatment, whichever function drew it: the words it shows are swapped
+   for English in place, so a screen nobody remembered to translate is not left half-Arabic. */
+try {
+  const _sheetPageL = sheetPage;
+  sheetPage = function () {
+    const r = _sheetPageL.apply(this, arguments);
+    try { trNode($("sheet")); } catch (e) {}
+    return r;
+  };
+} catch (e) {}
+try {
+  const _sheetL = sheet;
+  sheet = function () {
+    const r = _sheetL.apply(this, arguments);
+    try { trNode($("sheet")); } catch (e) {}
+    return r;
+  };
+} catch (e) {}
