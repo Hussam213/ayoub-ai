@@ -7891,3 +7891,176 @@ maybePageActNow = function (text) {
   } catch (e) {}
   return _maybePageActNow40(text);
 };
+
+/* ---------- part41: the model drives the browser ----------
+   He asked for the assistant itself to go into the site and do the work, deciding each step. This
+   is that loop: the app sends the page's state, the model answers with one action from a fixed
+   vocabulary, the app performs it, waits for the page to settle, and feeds the new state back —
+   until the model says it is finished or the step budget runs out.
+
+   The rules that keep it honest:
+   - the model never sees a claim of its own: each step's result is the page's actual state;
+   - a failed step goes back into the loop as an observation, never to him as a reply;
+   - he hears one short line when it finishes and one when it stops early;
+   - the whole trace goes to the diagnostic log, so a bad run can be read afterwards;
+   - the simple, unambiguous commands still take the fast path in part37: one click does not need
+     a model round trip. */
+
+const AG = { on: false, seq: 0, goal: "", url: "", label: "", trace: [], i: 0, budget: 12, timer: 0, state: null, said: null };
+
+const AG_ACTS = ["click", "type", "press", "scroll", "open", "back", "wait", "finish"];
+
+function agHost(u) {
+  return String(u || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase();
+}
+
+/* The state the model gets: where it is, what the page says, and what can be pressed. */
+function agState(href, title, text, els) {
+  const rows = String(els || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  const seen = {};
+  const keep = [];
+  for (const r of rows) {
+    const k = r.toLowerCase();
+    if (seen[k]) continue;
+    seen[k] = 1;
+    keep.push(r.slice(0, 60));
+    if (keep.length >= 30) break;
+  }
+  return "الرابط: " + (href || "") + "\nالعنوان: " + (title || "") +
+    "\nنص الصفحة: «" + String(text || "").slice(0, 1800) + "»" +
+    "\nالعناصر: " + (keep.length ? "\n" + keep.join("\n") : "(مفيش عناصر ظاهرة)");
+}
+
+function agSay(line) {
+  AG.on = false; clearTimeout(AG.timer);
+  AG.said = { text: AG.goal, at: now() };
+  try { sysSay(String(line || "").trim().slice(0, 200) || "خلصت اللي قدرت عليه."); } catch (e) {}
+  try { diagAdd("agent", agHost(AG.url), AG.trace.join(" | ").slice(0, 600), String(line || "")); } catch (e) {}
+}
+
+function agStop(why) {
+  const last = AG.trace.length ? AG.trace[AG.trace.length - 1] : "";
+  agSay(why || ("وقفت عند: " + (last || "أول خطوة")));
+}
+
+/* One action, one call. The backend answers a single JSON object and nothing else. */
+async function agAsk() {
+  const payload = { action: "act", goal: AG.goal, state: agState(AG.state.href, AG.state.title, AG.state.text, AG.state.els), trace: AG.trace.slice(-8) };
+  try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
+  const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload), signal: AbortSignal.timeout(30000)
+  });
+  if (!r.ok) return null;
+  const j = await r.json().catch(() => null);
+  const a = j && j.act;
+  if (!a || typeof a !== "object" || AG_ACTS.indexOf(String(a.act)) < 0) return null;
+  return a;
+}
+
+function agRun(act) {
+  const seq = AG.seq;
+  if (seq !== AG.seq || !AG.on) return;
+  const a = String(act.act);
+  if (a === "finish") { agSay(act.say || "خلصت."); return; }
+  if (a === "click") return agCmd(seq, "click", String(act.label || ""));
+  if (a === "type") return agCmd(seq, "type", JSON.stringify({ field: String(act.field || act.label || ""), value: String(act.value || "") }));
+  if (a === "press") return agCmd(seq, "press", "");
+  if (a === "scroll") return agCmd(seq, "scroll", String(act.dir || "down"));
+  if (a === "open") return agCmd(seq, "open", String(act.url || ""));
+  if (a === "back") return agCmd(seq, "back", "");
+  if (a === "wait") return agCmd(seq, "wait", String(act.word || ""));
+  agStop("");
+}
+
+function agCmd(seq, cmd, arg) {
+  if (seq !== AG.seq || !AG.on) return;
+  AG.i++;
+  if (AG.i > AG.budget) { agStop("وقفت بعد " + AG.budget + " خطوة. " + (AG.trace[AG.trace.length - 1] || "")); return; }
+  try { window.Native.pageCmd(cmd, arg); }
+  catch (e) { agStop("المتصفح مش جاهز."); }
+}
+
+async function agNext(seq) {
+  if (seq !== AG.seq || !AG.on) return;
+  const act = await agAsk();
+  if (seq !== AG.seq || !AG.on) return;
+  if (!act) { agStop("مش قادر أكمّل دلوقتي."); return; }
+  if (act.why) AG.trace.push("[" + AG.i + "] " + String(act.act) + ": " + String(act.why).slice(0, 120));
+  agRun(act);
+}
+
+function agentStart(text) {
+  const N = window.Native;
+  if (!N || !N.pageCmd) return false;
+  const last = LAST_SITE || (S.meta && S.meta.lastSite) || "";
+  const site = urlFromText(text) || (typeof siteFromText === "function" ? siteFromText(text) : "");
+  const url = site ? (/^https?:\/\//.test(site) ? site : "https://" + site) : last;
+  if (!url) { sysSay("أي موقع أشتغل عليه؟"); return true; }
+  AG.on = true; AG.seq++; AG.goal = String(text || "").trim(); AG.url = url;
+  AG.label = agHost(url); AG.trace = []; AG.i = 0; AG.state = null; AG.said = null;
+  clearTimeout(AG.timer);
+  const seq = AG.seq;
+  AG.timer = setTimeout(function () { if (seq === AG.seq && AG.on) agStop("الوقت طال."); }, 180000);
+  if (typeof recordUserMessage === "function") recordUserMessage(text);
+  try { const box = $("inp"); if (box) { box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true })); } } catch (e) {}
+  try { rememberSite(AG.label); } catch (e) {}
+  try { N.pageCmd("open", url); } catch (e) { agStop("معرفت أفتح الصفحة."); }
+  return true;
+}
+
+/* Does this message want work done on a site? The fast path takes the simple ones first. */
+function agentIntent(text) {
+  const t = normIntent(text);
+  if (!t) return false;
+  const work = ["دوس", "اضغط", "دخل", "اكتب", "سجل", "روح", "افتح", "اختار", "اختر", "كمّل", "كمل", "ابعت", "قدم", "apply", "click", "type", "submit", "open", "fill", "go to", "login", "sign in"];
+  const siteish = !!urlFromText(text) || !!(typeof siteFromText === "function" && siteFromText(text)) ||
+    hasAnyOf(t, ["الموقع", "موقع", "الصفحه", "الصفحة", "اللينك", "لينك", "المنصه", "بورتال"]);
+  return hasAnyOf(t, work) && siteish;
+}
+
+/* The loop's own results: routed before anyone else looks at them. */
+const _onPageResult41 = window.onPageResult;
+window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
+  try {
+    if (AG.on && !PG.on && !PGE.on && !PGV.on) {
+      if (title) AG.state && (AG.state.title = title);
+      if (cmd === "open" || cmd === "click" || cmd === "press" || cmd === "back" || cmd === "scroll" || cmd === "wait" || cmd === "type") {
+        AG.state = { href: href || AG.url, title: title || "", text: text || "", els: els || "" };
+        const rows = String(els || "").split("\n").filter((x) => x.trim()).length;
+        AG.trace.push("[" + AG.i + "] " + cmd + (ok ? " ✔" : " ✘ " + String(why || "")) + " — " + String(title || "").slice(0, 40) + " (" + rows + " عنصر)");
+        if (!ok) {
+          // A failed step is an observation for the loop, not a reply to him.
+          AG.trace.push("الخطوة دي ماحصلتش، جرّب طريقة تانية.");
+          if (cmd === "click" && !rows) { agStop("الصفحة مفتحتش فيها عناصر. ابعت تصدير المحادثة من الإعدادات وأنا أشوف السبب."); return; }
+        }
+        const seq = AG.seq;
+        setTimeout(function () { agNext(seq); }, 0);
+        return;
+      }
+    }
+  } catch (e) {}
+  return _onPageResult41.apply(this, arguments);
+};
+
+/* Started from the same place every other site action starts. */
+const _maybePageActNow41 = maybePageActNow;
+maybePageActNow = function (text) {
+  try {
+    const t = normIntent(text);
+    // "سجل دخول على الموقع" with nothing named is the vault's job, not the browser's.
+    if (typeof signInIntent === "function" && signInIntent(text) && !hasAnyOf(t, PG_V.click) && !hasAnyOf(t, PG_V.type)) {
+      return _maybePageActNow41(text);
+    }
+    if (agentIntent(text)) {
+      // Every clause already maps to a step? Then the fast path does it without a model round trip.
+      // A clause that names no element, or a job that needs judgment (finish a sign-in, apply,
+      // pick a course), goes to the loop.
+      const clauses = pgClauses(text);
+      const unresolved = clauses.some(function (c) { return !pgStepOf(c) && !hasAnyOf(normIntent(c), PG_V.shot); });
+      const judgment = hasAnyOf(t, ["كمّل", "كمل", "قدم", "apply", "اختار الكورس", "اختار الدرس"]);
+      if (unresolved || judgment) return agentStart(text);
+    }
+  } catch (e) {}
+  return _maybePageActNow41(text);
+};
