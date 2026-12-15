@@ -263,10 +263,22 @@ function draftOf(m) {
   return r ? r[1].trim() : null;
 }
 
+// The model sometimes invents its own tag around a message (one answer came back as
+// "<Rossal>…"), which then shows as raw text in the bubble. Any tag that is not one we use is
+// removed outside code blocks, so the words stay and the markup never leaks.
+function stripStrayTags(text) {
+  const parts = String(text || "").split("```");
+  for (let i = 0; i < parts.length; i += 2) {
+    parts[i] = parts[i].replace(/<\/?[A-Za-z][A-Za-z0-9_-]{0,20}\s*\/?>/g, "");
+  }
+  return parts.join("```");
+}
+
 function bubbleBody(m, thumbs) {
   let text = m.text || "";
   const d = draftOf(m);
   if (d) text = text.replace(/<draft>[\s\S]*?<\/draft>/i, "").trim();
+  text = stripStrayTags(text);
   let html = text ? md(text) : "";
   const md0 = m.media;
   if (thumbs && thumbs.length > 1) {
