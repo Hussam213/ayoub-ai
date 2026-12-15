@@ -398,7 +398,14 @@ function render() {
   list.innerHTML = frag.join("");
   list.classList.toggle("showtimes", S.showTimes);
   hydrateMedia(list);
-  if (!S.thread) list.scrollTop = list.scrollHeight;
+  if (!S.thread) {
+    // Only follow the conversation when he is already at the bottom: reading up is not a fight.
+    const gap = list.scrollHeight - list.scrollTop - list.clientHeight;
+    const fresh = !list.dataset.painted;
+    if (fresh || gap < 140) list.scrollTop = list.scrollHeight;
+    list.dataset.painted = "1";
+    try { paintJump(); } catch (e) {}
+  }
   paintThreadBar();
   paintDraftBar();
 }
@@ -513,6 +520,11 @@ async function send(text, opts) {
     group[0].text = outText;
   }
   if (!group[0].id) group[0].id = mainId;
+
+  // A reply keeps a short copy of the message it answers: the bubble shows it as a strip, and the
+  // assistant gets it as context, so "رد على دي" works even for a message far up the chat.
+  const qq = S.quote ? { id: S.quote.id, role: S.quote.role, text: String(S.quote.text || "").slice(0, 300) } : null;
+  if (qq) { for (const r of group) r.q = qq; S.quote = null; try { paintQuoteBar(); } catch (e) {} }
 
   for (const rec of group) {
     const b64 = rec._b64; delete rec._b64;
@@ -682,7 +694,10 @@ async function aiReply(job) {
     try {
       const payload = {
         client: "app",
-        messages: hist.map((m) => ({ role: m.role === "user" ? "user" : "ai", text: m.text || "" }))
+        messages: hist.map((m) => ({
+          role: m.role === "user" ? "user" : "ai",
+          text: m.q && m.q.text ? '[الرسالة اللي برد عليها: "' + m.q.text + '"]\n' + (m.text || "") : (m.text || "")
+        }))
       };
       try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
       if (job.imgId) {
@@ -3654,6 +3669,8 @@ function openMsgMenu(id) {
   if ((m.text || "").trim()) acts.push(row2({ icon: "📋", label: "انسخ النص", id: "mmCopy" }));
   acts.push(row2({ icon: "🙂", label: "أي إيموجي", id: "mmEmoji" }));
   if ((m.text || "").trim()) acts.push(row2({ icon: "↗️", label: "شارك", id: "mmShare" }));
+  acts.push(row2({ icon: "↪️", label: "رد على الرسالة", id: "mmQuote" }));
+  if (m.role === "ai" && (m.text || "").trim()) acts.push(row2({ icon: "🔊", label: "اسمعها", id: "mmSpeak" }));
   acts.push(row2({ icon: "🔖", label: isSaved(m.id) ? "شيلها من المحفوظات" : "احفظ الرسالة", id: "mmSave" }));
   const firstLink = (String(m.text || "").match(/https?:\/\/[^\s<>"'«»)]+/) || [""])[0];
   if (firstLink) acts.push(row2({ icon: "🔗", label: "انسخ اللينك", id: "mmLink" }));
@@ -3678,6 +3695,10 @@ function openMsgMenu(id) {
   if (lk) lk.onclick = () => { closeSheet(); navigator.clipboard.writeText(firstLink).then(() => toast("اتنسخ اللينك")).catch(() => toast("مش قادر أنسخ هنا")); };
   const sh = document.getElementById("mmShare");
   if (sh) sh.onclick = () => { closeSheet(); shareMsg(m); };
+  const qb = document.getElementById("mmQuote");
+  if (qb) qb.onclick = () => { closeSheet(); setQuote(m); };
+  const spk = document.getElementById("mmSpeak");
+  if (spk) spk.onclick = () => { closeSheet(); speakReply(m); };
   const dr = document.getElementById("mmDraft");
   if (dr) dr.onclick = () => { closeSheet(); useAsDraft(id); };
   const rt = document.getElementById("mmRetry");
@@ -5608,3 +5629,273 @@ try {
     return r;
   };
 } catch (e) {}
+/* ---------- part28: رد على رسالة، حجم الخط، تصدير المحادثة، آخر الرسايل، اسمع الرد ----------
+   Five things the chat was missing, all of them on the device: nothing here costs money, needs a
+   new account or touches the server. */
+
+/* ---------- 1) reply to one message ----------
+   Tapping "رد على الرسالة" puts a short copy of that message above the composer. The copy travels
+   with the new message, so the bubble shows what it answers and the assistant gets it as context
+   even when the original is far back in the conversation. */
+
+function qStrip(q) {
+  const who = q.role === "user" ? (lang() === "en" ? "You" : "أنا") : (lang() === "en" ? "Aybo" : "المساعد");
+  const tx = String(q.text || "").replace(/\s+/g, " ").slice(0, 140);
+  return '<div class="qstrip" data-qjump="' + esc(q.id || "") + '"><b>' + esc(who) + "</b><span>" + esc(tx) + "</span></div>";
+}
+
+const _bubbleBodyQ = bubbleBody;
+bubbleBody = function (m, thumbs) {
+  let h = _bubbleBodyQ.apply(this, arguments);
+  try { if (m && m.q && m.q.text) h = qStrip(m.q) + h; } catch (e) {}
+  return h;
+};
+
+function setQuote(m) {
+  if (!m) return;
+  const plain = stripStrayTags(String(m.text || "").replace(/<draft>[\s\S]*?<\/draft>/i, (x) => x.replace(/<\/?draft>/gi, ""))).replace(/\s+/g, " ").trim();
+  S.quote = { id: m.id, role: m.role === "user" ? "user" : "ai", text: plain.slice(0, 300) };
+  paintQuoteBar();
+  try { $("inp").focus(); } catch (e) {}
+}
+
+function paintQuoteBar() {
+  let bar = document.getElementById("quoteBar");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "quoteBar";
+    bar.hidden = true;
+    bar.innerHTML = '<span id="quoteWho">رد على</span><span class="qtx" id="quoteTxt"></span><button id="quoteX" aria-label="إلغاء">✕</button>';
+    const prev = document.getElementById("prev");
+    const host = (prev && prev.parentNode) || document.querySelector("footer").parentNode;
+    host.insertBefore(bar, prev || document.querySelector("footer"));
+    bar.querySelector("#quoteX").onclick = () => { S.quote = null; paintQuoteBar(); };
+  }
+  const q = S.quote;
+  bar.hidden = !q;
+  const who = bar.querySelector("#quoteWho");
+  const tx = bar.querySelector("#quoteTxt");
+  if (who) who.textContent = lang() === "en" ? "Replying to" : "رد على";
+  if (tx) {
+    tx.textContent = q
+      ? ((q.role === "user" ? (lang() === "en" ? "you: " : "رسالتك: ") : (lang() === "en" ? "Aybo: " : "المساعد: ")) + String(q.text || "").slice(0, 90))
+      : "";
+  }
+}
+
+/* tapping the strip jumps back to the message it quotes */
+document.addEventListener("click", (e) => {
+  const t = e.target && e.target.closest ? e.target.closest("[data-qjump]") : null;
+  if (!t) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const id = t.dataset.qjump || "";
+  if (!id) return;
+  const row = document.querySelector('.row[data-i="' + id + '"]');
+  if (!row) { toast(lang() === "en" ? "That message is gone" : "الرسالة دي مش موجودة"); return; }
+  row.scrollIntoView({ block: "center", behavior: "smooth" });
+  row.classList.add("hit");
+  setTimeout(() => row.classList.remove("hit"), 1600);
+}, true);
+
+/* ---------- 2) text size ----------
+   Three steps, kept in the person's own settings so it follows him to any device he signs in on. */
+const FS_STEPS = [
+  { k: "s", px: 14.5, ar: "صغير", en: "Small" },
+  { k: "m", px: 16.5, ar: "عادي", en: "Normal" },
+  { k: "l", px: 19.5, ar: "كبير", en: "Large" }
+];
+function fsNow() {
+  const k = (settings() || {}).fs || "m";
+  return FS_STEPS.find((x) => x.k === k) || FS_STEPS[1];
+}
+function applyFs() {
+  try { document.documentElement.style.setProperty("--bfs", fsNow().px + "px"); } catch (e) {}
+}
+async function setFs(k) {
+  await saveMeta({ settings: { ...settings(), fs: k } });
+  applyFs();
+  render();
+  openSettings();
+}
+function openFs() {
+  sheetPage(lang() === "en" ? "Text size" : "حجم الخط", '<div class="grp"><div class="card">' +
+    FS_STEPS.map((x) => row2({
+      icon: "", label: (lang() === "en" ? x.en : x.ar),
+      right: fsNow().k === x.k ? '<span class="chev">✓</span>' : "", id: "fs_" + x.k
+    })).join("") + "</div></div>");
+  for (const x of FS_STEPS) {
+    const el = document.getElementById("fs_" + x.k);
+    if (el) el.onclick = () => setFs(x.k);
+  }
+}
+
+/* ---------- 3) export the conversation ----------
+   A plain text file of the main conversation, so what he said here can leave the app: share it,
+   download it, or copy all of it. */
+function chatExportText() {
+  const out = [];
+  for (const m of S.msgs) {
+    if (m.threadId && !S.thread) continue;
+    const t = stripStrayTags(String(m.text || "").replace(/<draft>[\s\S]*?<\/draft>/gi, "")).trim();
+    const media = m.media ? (m.media.kind === "image" ? "[صورة]" : "[ملف: " + (m.media.name || "") + "]") : "";
+    const body = [t, media].filter(Boolean).join(" ");
+    if (!body) continue;
+    const ts = m.ts || now();
+    out.push("[" + fmtD(ts) + " " + fmtT(ts) + "] " + (m.role === "user" ? "أنا" : "Aybo") + ": " + body);
+  }
+  return out.join("\n");
+}
+async function exportShare() {
+  const text = chatExportText();
+  if (!text) { toast(lang() === "en" ? "Nothing to export yet" : "مفيش رسايل تتصدّر لسه"); return; }
+  const name = "aybo-chat-" + new Date().toISOString().slice(0, 10) + ".txt";
+  try {
+    const f = new File([text], name, { type: "text/plain" });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      await navigator.share({ files: [f], title: lang() === "en" ? "Aybo chat" : "محادثة Aybo" });
+      toast(lang() === "en" ? "Shared" : "اتفتح المشاركة");
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") return;
+  }
+  try {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast(lang() === "en" ? "File saved" : "اتنزّل الملف");
+    return;
+  } catch (e) {}
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(lang() === "en" ? "No share here — copied instead" : "مفيش مشاركة هنا — اتنسخت");
+  } catch (e) { toast(lang() === "en" ? "Cannot export here" : "مش قادر أصدّر هنا"); }
+}
+function openExport() {
+  const n = chatExportText().split("\n").filter(Boolean).length;
+  sheetPage(lang() === "en" ? "Export chat" : "صدّر المحادثة",
+    grp("", row2({ icon: "📄", label: lang() === "en" ? "Share as a text file" : "شارك كملف نصي", sub: n ? (n + (lang() === "en" ? " messages" : " رسالة")) : "", id: "exShare" }) +
+      row2({ icon: "📋", label: lang() === "en" ? "Copy the whole chat" : "انسخ المحادثة كلها", id: "exCopy" })));
+  $("exShare").onclick = () => { closeSheet(); exportShare(); };
+  $("exCopy").onclick = async () => {
+    const t = chatExportText();
+    if (!t) { toast(lang() === "en" ? "Nothing to export yet" : "مفيش رسايل تتصدّر لسه"); return; }
+    try { await navigator.clipboard.writeText(t); toast(lang() === "en" ? "Copied" : "اتنسخت المحادثة"); }
+    catch (e) { toast(lang() === "en" ? "Cannot copy here" : "مش قادر أنسخ هنا"); }
+    closeSheet();
+  };
+}
+
+/* ---------- 4) reading up is not a fight ----------
+   Before this, every redraw yanked the list to the bottom: scrolling back to read an answer while
+   the assistant was still writing pulled him down again. Now the list only follows when he is
+   already near the bottom, and a small ↓ button says how many messages are below. */
+const JUMP = { seen: 0 };
+function paintJump() {
+  const list = $("list");
+  if (!list) return;
+  let b = document.getElementById("jumpBtn");
+  if (!b) {
+    b = document.createElement("button");
+    b.id = "jumpBtn";
+    b.hidden = true;
+    b.setAttribute("aria-label", lang() === "en" ? "Latest messages" : "آخر الرسايل");
+    b.onclick = () => {
+      list.scrollTop = list.scrollHeight;
+      JUMP.seen = S.msgs.length;
+      b.hidden = true;
+    };
+    document.body.appendChild(b);
+  }
+  const gap = list.scrollHeight - list.scrollTop - list.clientHeight;
+  if (gap <= 160) {
+    JUMP.seen = S.msgs.length;
+    b.hidden = true;
+    return;
+  }
+  const missing = Math.max(0, S.msgs.length - (JUMP.seen || 0));
+  b.textContent = missing > 0 ? "↓ " + missing : "↓";
+  b.hidden = false;
+}
+try {
+  setTimeout(() => {
+    const list = $("list");
+    if (list) list.addEventListener("scroll", () => { try { paintJump(); } catch (e) {} }, { passive: true });
+  }, 1500);
+} catch (e) {}
+
+/* ---------- 5) hear an answer ----------
+   The phone's own voice reads a reply out loud, with the same button stopping it. */
+function speakReply(m) {
+  const t = stripStrayTags(String(m.text || "").replace(/<draft>[\s\S]*?<\/draft>/gi, ""))
+    .replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
+  if (!t) return;
+  try {
+    if (window.speechSynthesis && speechSynthesis.speaking) {
+      speechSynthesis.cancel();
+      toast(lang() === "en" ? "Stopped" : "قفلت الصوت");
+      return;
+    }
+  } catch (e) {}
+  speakArabic(t.slice(0, 900), () => {});
+}
+
+/* ---------- the two new settings rows ---------- */
+const _openSettings28 = openSettings;
+openSettings = function () {
+  _openSettings28();
+  try {
+    const g = document.createElement("div");
+    g.className = "grp";
+    g.innerHTML = '<div class="card">' +
+      row2({ icon: "🔤", label: "حجم الخط", value: lang() === "en" ? fsNow().en : fsNow().ar, chev: true, id: "fsRow" }) +
+      row2({ icon: "📤", label: "صدّر المحادثة", chev: true, id: "exRow" }) +
+      "</div>";
+    $("sheet").appendChild(g);
+    trNode(g);
+    $("fsRow").onclick = () => openFs();
+    $("exRow").onclick = () => openExport();
+  } catch (e) {}
+};
+
+/* ---------- style for the new pieces ---------- */
+try {
+  const st = document.createElement("style");
+  st.textContent = [
+    ".row .bub{font-size:var(--bfs,16.5px)!important}",
+    ".qstrip{display:block;margin:0 0 7px;padding:5px 9px;border-inline-start:3px solid #b07a4e;background:#0000000a;border-radius:8px;font-size:calc(var(--bfs,16.5px) - 4px);color:#7a6a5d;cursor:pointer;white-space:normal;line-height:1.45}",
+    ".row.me .qstrip{background:#ffffff1f;color:#f3e7dd;border-inline-start-color:#f0d3bb}",
+    "html.dark .qstrip,body.dark .qstrip{background:#ffffff12;color:#c9bdb1}",
+    "#quoteBar{display:flex;gap:8px;align-items:center;padding:7px 12px;background:var(--card2);border-top:1px solid var(--line);font-size:13px}",
+    "#quoteBar .qtx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}",
+    "#quoteBar button{font-size:12.5px;padding:4px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line)}",
+    "#jumpBtn{position:fixed;inset-inline-end:14px;bottom:92px;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);box-shadow:0 2px 8px #00000022;font-size:15px;z-index:45;display:flex;align-items:center;justify-content:center;color:var(--txt)}"
+  ].join("");
+  document.head.appendChild(st);
+} catch (e) {}
+
+Object.assign(EN, {
+  "رد على الرسالة": "Reply to this message",
+  "اسمعها": "Hear it",
+  "حجم الخط": "Text size",
+  "صدّر المحادثة": "Export chat",
+  "صغير": "Small",
+  "عادي": "Normal",
+  "كبير": "Large",
+  "شارك كملف نصي": "Share as a text file",
+  "انسخ المحادثة كلها": "Copy the whole chat",
+  "رد على": "Replying to",
+  "آخر الرسايل": "Latest messages",
+  "مفيش رسايل تتصدّر لسه": "Nothing to export yet",
+  "اتنزّل الملف": "File saved",
+  "اتنسخت المحادثة": "Chat copied",
+  "قفلت الصوت": "Stopped",
+  "الرسالة دي مش موجودة": "That message is gone"
+});
+
+applyFs();
+try { applyLang(); } catch (e) {}
+try { paintQuoteBar(); } catch (e) {}
