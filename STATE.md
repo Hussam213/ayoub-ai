@@ -4,7 +4,7 @@
 
 - Site: https://hussam213.github.io/ayoub-ai/ → forwards to `/app/`.
 - Published build: **1.66, code 67**, sha256 `eb529a828955799fab8ec4c9775092e224035d38cf073790597c409a3f5c6b3b`,
-  338,328 bytes, signed with the project's original certificate (73:F9:ED:…:5F:C7), so it installs
+  338,360 bytes, signed with the project's original certificate (73:F9:ED:…:5F:C7), so it installs
   straight over the 1.60 build on his phone with no uninstall.
 - Chat data lives in Firestore (`ayoub-ai-chat`), so history survives an app reinstall.
 - The APK is a WebView that loads the bundled `assets/` (origin `https://app.local/`), so **no web
