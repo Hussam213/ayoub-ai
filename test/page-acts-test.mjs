@@ -44,6 +44,7 @@ function harness(opts) {
   const sent = [];
   const said = [];
   let reply = null, shot = null;
+  const shots = [];
   const win = {
     Native: {
       pageCmd(cmd, arg) {
@@ -53,7 +54,7 @@ function harness(opts) {
           else if (cmd === 'click') {
             const hit = norm(PAGE.text).includes(norm(arg));
             if (hit) win.onPageResult('click', true, '', PAGE.url, 'QUREO', PAGE.text, PAGE.elements, '');
-            else win.onPageResult('click', false, 'مفيش حاجة على الصفحة بالاسم ده', PAGE.url, 'QUREO', '', '', '');
+            else win.onPageResult('click', false, 'مفيش حاجة على الصفحة بالاسم ده', PAGE.url, 'QUREO', '', PAGE.elements, '');
           } else if (cmd === 'type') win.onPageResult('type', true, '', PAGE.url, 'QUREO', PAGE.text, PAGE.elements, '');
           else if (cmd === 'press') win.onPageResult('press', true, '', PAGE.url, 'QUREO', PAGE.text, PAGE.elements, '');
           else if (cmd === 'shot') win.onPageResult('shot', true, '', PAGE.url, 'QUREO', PAGE.text, '', 'BASE64JPEG');
@@ -65,15 +66,15 @@ function harness(opts) {
   };
   const S = { meta: { lastSite: o.lastSite || '' }, msgs: [], thread: null };
   const factory = new Function(
-    'window', 'S', 'LAST_SITE', 'sysSay', '$', 'recordUserMessage', 'rememberSite', 'aiReply', 'nid', 'now', 'setDoc', 'signInIntent', 'maybeSiteSignInNow',
+    'window', 'S', 'LAST_SITE', 'sysSay', '$', 'recordUserMessage', 'rememberSite', 'aiReply', 'nid', 'now', 'setDoc', 'signInIntent', 'maybeSiteSignInNow', 'addShot', 'diagAdd',
     SRC + '\nreturn { maybePageActNow, pgClauses, pgStepOf, pgTarget, PG };'
   );
   const api = factory(
     win, S, o.lastSite || '', (t) => said.push(t), () => null, () => {}, () => {},
     (job) => { reply = job; }, () => 'id' + Math.random(), () => Date.now(), () => {},
-    () => false, () => {}
+    () => false, () => {}, async (b64) => { shots.push(b64); return 'shotid'; }, () => {}
   );
-  return { api, sent, said, win, get reply() { return reply; }, get shot() { return shot; } };
+  return { api, sent, said, win, shots, get reply() { return reply; }, get shot() { return shot; } };
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -88,7 +89,8 @@ function check(name, pass, extra) { cases.push([name, pass, extra]); }
   await wait(30);
   const cmds = h.sent.map((c) => c[0]);
   check('"دوس علي بداء" opens the page it is on and clicks the name', took && cmds.join(',') === 'open,click' && h.sent[1][1] === 'بداء', JSON.stringify(h.sent));
-  check('the click reaches the model as the result of a page', !!h.reply && /QUREO/.test(h.reply.context), JSON.stringify(h.reply && h.reply.context.slice(0, 80)));
+  check('the app answers the action itself, in one short line', h.said.length === 1 && /دوست على/.test(h.said[0]), JSON.stringify(h.said));
+  check('and the model is not asked about it', h.reply === null, JSON.stringify(h.reply));
 }
 
 // 2. Four steps in one instruction, ending in a picture.
@@ -98,7 +100,7 @@ function check(name, pass, extra) { cases.push([name, pass, extra]); }
   await wait(60);
   const cmds = h.sent.map((c) => c[0]);
   check('open, click and a picture run in order', took && cmds.join(',') === 'open,click,shot', JSON.stringify(h.sent));
-  check('the picture goes into the chat', !!h.shot && h.shot.b64 === 'BASE64JPEG', JSON.stringify(h.shot && h.shot.b64));
+  check('the picture goes into the chat', h.shots.length === 1 && h.shots[0] === 'BASE64JPEG', JSON.stringify(h.shots));
 }
 
 // 3. Typing into a named field, then submitting.

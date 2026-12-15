@@ -25,7 +25,8 @@ function grabConst(name) {
 
 const mark = APP.indexOf('/* ---------- part39');
 if (mark < 0) throw new Error('part39 missing');
-const SRC = [grabConst('LOGIN_TOKENS'), grabConst('AUTH_TOKENS'), grabFn('routeVerdict'), grabFn('factParts'), grabFn('evidence'), APP.slice(mark)].join('\n');
+const end39 = APP.indexOf('/* ---------- part40');
+const SRC = [grabConst('LOGIN_TOKENS'), grabConst('AUTH_TOKENS'), grabFn('routeVerdict'), grabFn('factParts'), grabFn('evidence'), APP.slice(mark, end39 > mark ? end39 : undefined)].join('\n');
 
 function harness(opts) {
   const o = opts || {};

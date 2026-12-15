@@ -736,6 +736,7 @@ async function aiReply(job) {
   try {
     const said = String(job && job.text || "").trim();
     if (PG.dead && said && said === PG.dead.text && now() - PG.dead.ts < 60000) return;
+    if (PG.done && said && said === PG.done.text && now() - PG.done.at < 60000) return;
   } catch (e) {}
   const idx = S.msgs.findIndex((m) => m.id === job.msgId);
   const upto = idx >= 0 ? S.msgs.slice(0, idx + 1) : S.msgs.slice();
@@ -7408,7 +7409,7 @@ Object.assign(EN, { "إغلاق": "Close" });
    order, and every step reports what actually happened. A missing element is one sentence, never
    silence, and an instruction with four steps is one turn, not four. */
 
-const PG = { on: false, seq: 0, steps: [], i: 0, shot: false, ask: "", url: "", label: "", text: "", els: "", timer: 0, src: "", log: [], dead: null };
+const PG = { on: false, seq: 0, steps: [], i: 0, shot: false, ask: "", url: "", label: "", text: "", els: "", title: "", timer: 0, src: "", log: [], dead: null, done: null };
 
 const PG_V = {
   open: ["افتح", "روح", "ادخل", "open", "visit", "go to"],
@@ -7446,6 +7447,10 @@ function pgTypeStep(clause) {
   if (!value) {
     m = /^(?:في|in|جوه|داخل)\s+(.+?)\s*[:=]\s*(.+)$/i.exec(s);
     if (m) { field = m[1].trim(); value = m[2].trim(); }
+  }
+  if (!value) {
+    m = /^(?:في|in)\s+(.+)\s+(\S+)$/.exec(s);
+    if (m && /[@.]|^[\w.+-]+$/.test(m[2])) { field = m[1].trim(); value = m[2].trim(); }
   }
   if (!value && !field) value = s;
   if (!value) return null;
@@ -7747,4 +7752,142 @@ window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
     }
   } catch (e) {}
   return _onPageResult39.apply(this, arguments);
+};
+
+/* ---------- part40: the app acts, and says what it did ----------
+   The model kept answering action commands with advice («دوس على زرار Login في الصفحة») instead of
+   the app doing them. An action command is now executed by the app and answered by the app, in one
+   short line, and the model is not asked about that turn at all. It is left for the one thing it is
+   better at: words that are not an action.
+
+   A miss is evidence: a click that finds nothing reports how many elements the page actually had
+   and the first ten labels, in the log, and asks for the export when the page showed nothing. */
+
+/* "دخل على X" is a click too, in his words, even though "سجل دخول" is a sign-in request. */
+const _pgStepOf40 = pgStepOf;
+pgStepOf = function (clause) {
+  const t = normIntent(clause);
+  if (t && /(^|\s)دخل\s+(علي|على|في)\s/.test(t)) {
+    const n = pgTarget(clause.replace(/(^|\s)دخل(?=\s+(علي|على|في)\s)/, " "));
+    if (n) return { a: "click", text: n };
+  }
+  return _pgStepOf40(clause);
+};
+
+/* The page's own controls, when he asks what is on it. */
+function pgElementsIntent(text) {
+  const t = normIntent(text);
+  if (!t) return false;
+  // "دوس على الزرار اللي مش موجود" is a click, not a question about the page.
+  if (hasAnyOf(t, PG_V.click) || hasAnyOf(t, PG_V.type)) return false;
+  return hasAnyOf(t, ["الازرار", "ازرار", "الزرار", "زرار", "العناصر", "عناصر", "buttons", "elements"]) &&
+    hasAnyOf(t, ["الموجوده", "الموجود", "اللي في الموقع", "في الموقع", "علي الصفحه", "على الصفحه", "عندك", "ايه", "إيه", "قول لي", "وريني", "on the page", "available"]);
+}
+
+const PGE = { on: false, host: "", timer: 0 };
+
+function pgElementsNow(text) {
+  const N = window.Native;
+  const last = LAST_SITE || (S.meta && S.meta.lastSite) || "";
+  if (!N || !N.pageCmd || !last) { sysSay("أي موقع أشتغل عليه؟"); return true; }
+  if (typeof recordUserMessage === "function") recordUserMessage(text);
+  try { const box = $("inp"); if (box) { box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true })); } } catch (e) {}
+  PGE.on = true; PGE.host = String(last).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  clearTimeout(PGE.timer);
+  PGE.timer = setTimeout(function () { if (PGE.on) { PGE.on = false; sysSay("الصفحة ماردّتش."); } }, 45000);
+  try { N.pageCmd("open", last); } catch (e) { PGE.on = false; sysSay("معرفت أفتح الصفحة."); }
+  return true;
+}
+
+function pgElementsLine(els) {
+  const rows = String(els || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  if (!rows.length) return "";
+  const seen = {};
+  const keep = [];
+  for (const r of rows) {
+    const label = r.replace(/^[a-z]+:\s*/i, "").trim();
+    if (!label || seen[label.toLowerCase()]) continue;
+    seen[label.toLowerCase()] = 1;
+    keep.push("«" + label.slice(0, 40) + "»");
+    if (keep.length >= 8) break;
+  }
+  return keep.length ? "اللي على الصفحة: " + keep.join("، ") + "." : "";
+}
+
+/* One short line for what the app did. No steps, no reasons. */
+function pgResultLine() {
+  const did = (PG.log || []).filter(Boolean);
+  const title = String(PG.title || "").trim();
+  if (!did.length) return "مفيش حاجة اتعملت على الصفحة.";
+  // The last thing it did is the answer: the steps before it are how it got there.
+  const last = did[did.length - 1];
+  const line = last.replace(/^click «([\s\S]*)»$/, "دوست على «$1»")
+    .replace(/^open$/, "فتحت الصفحة")
+    .replace(/^type$/, "كتبت في الخانة")
+    .replace(/^press$/, "دوست على زرار الإرسال");
+  return line + (title ? ". الصفحة دلوقتي «" + title.slice(0, 40) + "»." : ".");
+}
+
+/* The app answers its own action turns: the model is not asked about them. */
+pgDone = function (seq) {
+  PG.on = false; clearTimeout(PG.timer);
+  PG.done = { text: PG.src, at: now() };
+  try { sysSay(pgResultLine()); } catch (e) {}
+};
+
+pgShow = function (shot, href, title, text) {
+  PG.on = false; clearTimeout(PG.timer);
+  PG.done = { text: PG.src, at: now() };
+  if (title) PG.title = title;
+  if (!shot) { try { sysSay(pgResultLine()); } catch (e) {} return; }
+  addShot(shot).then(function () { try { sysSay(pgResultLine()); } catch (e) {} })
+    .catch(function () { try { sysSay("وصلت لآخر خطوة بس مش قادر أعرض الصورة."); } catch (e) {} });
+};
+
+/* The failure branch, with what the page actually had. */
+const _onPageResult40 = window.onPageResult;
+window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
+  try {
+    if (title) PG.title = title;
+    if (PGE.on && !PG.on) {
+      PGE.on = false; clearTimeout(PGE.timer);
+      const line = ok ? pgElementsLine(els) : "";
+      try { window.Native.pageCmd("close", ""); } catch (e) {}
+      sysSay(line || "مفيش عناصر ظاهرة على الصفحة.");
+      return;
+    }
+    if (PG.on && !ok && cmd === "click") {
+      const rows = String(els || "").split("\n").map((x) => x.trim()).filter(Boolean);
+      try { diagAdd("click-miss", PG.label || "", "elements=" + rows.length + " | " + rows.slice(0, 10).join(" | ").slice(0, 400), why || ""); } catch (e) {}
+      if (!rows.length) {
+        PG.on = false; clearTimeout(PG.timer);
+        PG.dead = { text: PG.src, why: String(why || ""), ts: now() };
+        try { window.Native.pageCmd("close", ""); } catch (e) {}
+        sysSay("الصفحة مفتحتش فيها عناصر. ابعت تصدير المحادثة من الإعدادات وأنا أشوف السبب.");
+        return;
+      }
+    }
+  } catch (e) {}
+  return _onPageResult40.apply(this, arguments);
+};
+
+/* "دخل على X" and the element question, before the older action parser sees the message. */
+const _maybePageActNow40 = maybePageActNow;
+maybePageActNow = function (text) {
+  try { if (pgElementsIntent(text)) return pgElementsNow(text); } catch (e) {}
+  try {
+    const t = normIntent(text);
+    if (t && /(^|\s)دخل\s+(علي|على|في)\s/.test(t) && !/^(سجل|تسجيل)\b/.test(t)) {
+      const target = pgTarget(String(text).replace(/^[\s\S]*?(^|\s)دخل(?=\s+(علي|على|في)\s)/, " "));
+      const last = LAST_SITE || (S.meta && S.meta.lastSite) || "";
+      if (target && last) {
+        if (typeof recordUserMessage === "function") recordUserMessage(text);
+        try { const box = $("inp"); if (box) { box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true })); } } catch (e) {}
+        const host = String(last).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+        pgRun([{ a: "open", url: last }, { a: "click", text: target }], false, "", last, host, text);
+        return true;
+      }
+    }
+  } catch (e) {}
+  return _maybePageActNow40(text);
 };
