@@ -288,8 +288,17 @@ function bubbleBody(m, thumbs) {
   return html;
 }
 
+// An answer that arrived is the authority, not the local save. If the assistant already answered
+// this message, nothing may render a "not delivered" label or a resend control for it, whatever
+// the state says afterwards.
+function hasAnswer(msgId) {
+  try { return (S.msgs || []).some((x) => x && x.role === "ai" && (x.for === msgId || (x.id && x.id === msgId)) && String(x.text || "").trim()); }
+  catch (e) { return false; }
+}
+
 function stateLine(m) {
   const st = S.states[m.id];
+  if (hasAnswer(m.id)) return '<span>وصلت</span>';
   if (!st) return "";
   if (st === "sending") return '<span>بيتبعت…</span>';
   if (st === "delivered") return '<span>وصلت</span>';
@@ -297,6 +306,7 @@ function stateLine(m) {
   // The assistant already answered this one: it is delivered, whatever the phone thought of its
   // own copy. Showing "not delivered" here is what made him send it again and get two answers.
   if (st === "answered") return '<span>وصلت</span>';
+  // (hasAnswer above already covers every case where an answer exists.)
   // Saved on the phone only, no answer yet: no scary label and no retry button.
   if (st === "local") return "";
   if (st === "failed") return '<span>مش واصلة</span><button class="retry" data-act="retry" data-i="' + m.id + '">ابعت تاني</button>';
@@ -501,12 +511,17 @@ async function drainPending() {
     S.pending.shift(); savePending();
   } catch (e) {
     console.warn("ai", e.message);
-    S.states[job.msgId] = "failed"; saveStates();
     S.pending.shift(); savePending();
-    if (!S.msgs.some((m) => m.role === "ai" && (m.ts || 0) > (job.ts || 0))) {
-      aiSay(aiFailLine(e && e.message));
+    // The answer arrived, so a late failure is not his problem: no red label, no resend, no toast.
+    if (!hasAnswer(job.msgId)) {
+      S.states[job.msgId] = "failed"; saveStates();
+      if (!S.msgs.some((m) => m.role === "ai" && (m.ts || 0) > (job.ts || 0))) {
+        aiSay(aiFailLine(e && e.message));
+      }
+      toast(errAr(e));
+    } else {
+      S.states[job.msgId] = "answered"; saveStates();
     }
-    toast(errAr(e));
   } finally {
     S.busy = false; render();
     if (S.pending.length) setTimeout(drainPending, 400);
@@ -602,7 +617,7 @@ async function aiReply(job) {
   if (/https?:\/\/|www\./i.test(lastText)) tools.push({ url_context: {} });
 
   const aiId = nid();
-  const rec = { id: aiId, role: "ai", ts: now(), text: "", threadId: job.threadId || null };
+  const rec = { id: aiId, role: "ai", ts: now(), text: "", threadId: job.threadId || null, for: job.msgId };
   S.msgs.push(rec);
   S.states[job.msgId] = "read"; saveStates(); render();
   let created = false, acc = "", lastWrite = 0;
@@ -738,7 +753,7 @@ async function aiReply(job) {
   S.states[job.msgId] = "answered"; saveStates();
   // He asked for a voice note, so the same answer also arrives as audio he can play, with the
   // words underneath. Made by the phone itself, so nothing is paid and nothing leaves the device.
-  maybeSpeakReply(acc, aiId, outText);
+  try { maybeSpeakReply(acc, aiId, job.text || ""); } catch (e) { console.warn("speak", e.message); }
   // Signing in is handled before the model is asked (see maybeSiteSignInNow), so nothing here
   // touches it. This line used to read a variable that only exists in send(), which threw after
   // every single answer: the bubble said "not delivered" and a retry gave him a second answer.
