@@ -378,6 +378,11 @@ function render() {
     const thumbs = batch["_" + m.id] || null;
     const day = fmtD(m.ts || now());
     if (day !== lastDay) { frag.push('<div class="empty" style="padding:8px">' + day + "</div>"); lastDay = day; }
+    // A fact the app observed is its own line, not a bubble in the assistant's voice.
+    if (m.role === "sys") {
+      frag.push('<div class="sysfact">' + esc(stripStrayTags(String(m.text || ""))) + "</div>");
+      continue;
+    }
     const me = m.role === "user";
     const reacts = m.reactions && Object.keys(m.reactions).length
       ? '<div class="reacts">' + Object.keys(m.reactions).map((e) => "<span>" + esc(e) + "</span>").join("") + "</div>" : "";
@@ -694,10 +699,16 @@ async function aiReply(job) {
     try {
       const payload = {
         client: "app",
-        messages: hist.map((m) => ({
-          role: m.role === "user" ? "user" : "ai",
-          text: m.q && m.q.text ? '[الرسالة اللي برد عليها: "' + m.q.text + '"]\n' + (m.text || "") : (m.text || "")
-        }))
+        messages: hist.map((m) => {
+          if (m.role === "sys") {
+            // The app's own report: the one source of truth about what happened on the phone.
+            return { role: "user", text: "[من التطبيق — حقيقة من التطبيق نفسه، مش كلام المستخدم] " + (m.text || "") };
+          }
+          return {
+            role: m.role === "user" ? "user" : "ai",
+            text: m.q && m.q.text ? '[الرسالة اللي برد عليها: "' + m.q.text + '"]\n' + (m.text || "") : (m.text || "")
+          };
+        })
       };
       try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
       if (job.imgId) {
@@ -6448,3 +6459,67 @@ Object.assign(EN, {
 });
 
 try { applyLang(); } catch (e) {}
+/* ---------- part31: only the app says what happened on a site ----------
+   He pressed "افتح وسجّل" and the assistant announced a successful sign-in it could not see. The
+   rule is structural now: the wrapper reports what it actually observed — the page opened, the
+   form was filled, the submit was pressed, or it failed and why — and that report lands in the
+   conversation as the app's own line. The assistant relays that; with no report it has to say it
+   does not know yet. */
+
+const SITE_FACTS = {
+  opened: (d) => "فتحت " + d + " في المتصفح.",
+  filled: (d) => "لقيت خانة الإيميل في " + d + " وكتبت اللي محفوظ، وبستنى الخطوة اللي بعدها.",
+  submitted: (d) => "كتبت بيانات الدخول في " + d + " ودوست دخول. مش معايا أي تأكيد من الموقع إن الدخول نجح.",
+  noform: (d) => "فتحت " + d + " بس مفيش فيها خانة كلمة سر أقدر أكتب فيها، فمفيش حاجة اتكتبت.",
+  fillerr: (d) => "حاولت أكتب الدخول في الموقع بس حصل خطأ: " + d,
+  loadfail: (d) => "الصفحة مفتحتش: " + d,
+  google: (d) => "الموقع بيسجّل الدخول بجوجل، والمتصفح جوه التطبيق مش بيكمّل جوجل، ففتحته في متصفح الموبايل."
+};
+
+/* A fact from the app is not the assistant talking: it is a separate line, and it is the only
+   thing in this conversation that is allowed to describe what happened on the phone. */
+async function sysSay(text) {
+  const body = String(text || "").trim();
+  if (!body) return;
+  const rec = { id: nid(), role: "sys", ts: now(), text: body, threadId: S.thread || null, media: null };
+  S.msgs.push(rec);
+  try { render(); } catch (e) {}
+  try { await setDoc(doc(S.db, ...msgPath(), "messages", rec.id), rec); } catch (e) {}
+}
+
+window.onSiteFact = function (f) {
+  try {
+    const kind = String((f && f.kind) || "");
+    const detail = String((f && f.detail) || "").replace(/^www\./, "");
+    const make = SITE_FACTS[kind];
+    sysSay(make ? make(detail) : ("تقرير من التطبيق: " + kind + " " + detail));
+  } catch (e) {}
+};
+
+/* The moment the browser is about to open, the conversation says so — before the model answers
+   anything about it, so there is never a gap where it could guess. */
+document.addEventListener("click", (ev) => {
+  const b = ev.target && ev.target.closest ? ev.target.closest("#siGo, #siBrowser") : null;
+  if (!b) return;
+  try {
+    const h = document.querySelector("#sheet h3");
+    const name = h ? String(h.textContent || "").replace(/^(الدخول على|الدخول|Sign in to|Sign in)\s*/, "").trim() : "الموقع";
+    sysSay("بفتح " + name + " في المتصفح دلوقتي. أي نتيجة هتوصلك هنا من التطبيق نفسه، مش مني.");
+  } catch (e) {}
+}, true);
+
+/* The model must never write the outcome itself; this line is what it can rely on. */
+Object.assign(EN, {
+  "بفتح ": "Opening ",
+  "فتحت ": "Opened ",
+  "تقرير من التطبيق": "Report from the app"
+});
+
+try {
+  const st = document.createElement("style");
+  st.textContent = [
+    ".sysfact{max-width:86%;margin:8px auto;padding:7px 12px;border-radius:12px;background:var(--card2);border:1px dashed var(--line);color:var(--dim);font-size:12.5px;line-height:1.5;text-align:center;white-space:pre-wrap}",
+    ".sysfact::before{content:'📱 ';opacity:.8}"
+  ].join("");
+  document.head.appendChild(st);
+} catch (e) {}
