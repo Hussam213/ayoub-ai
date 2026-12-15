@@ -2131,9 +2131,10 @@ vaultUnlockSheet = function () {
 };
 
 vaultListSheet = function () {
-  const rows = V.entries.map((e) =>
-    row2({ icon: "🌐", label: e.site, sub: e.user, value: "افتح", chev: true, data: ' data-vopen="' + e.id + '"' })
-  ).join("") || row2({ icon: "🌐", label: "مفيش حسابات محفوظة", disabled: true });
+  const rows = V.entries.map((e) => {
+    const seen = siteFactLabel(e.site);
+    return row2({ icon: "🌐", label: e.site, sub: e.user + (seen ? " · " + seen : ""), value: "دخول", chev: true, data: ' data-vopen="' + e.id + '"' });
+  }).join("") || row2({ icon: "🌐", label: "مفيش حسابات محفوظة", disabled: true });
   sheetPage("الخزنة",
     grp("", row2({ icon: "🌐", label: "دخول المواقع", value: String(V.entries.length), chev: true, id: "vTab1" })) +
     grp("", row2({ icon: "💳", label: "الكروت", value: "0", chev: true, disabled: true }) +
@@ -6570,6 +6571,29 @@ const SITE_FACTS = {
   google: (d) => "الموقع بيسجّل الدخول بجوجل، والمتصفح جوه التطبيق مش بيكمّل جوجل، ففتحته في متصفح الموبايل."
 };
 
+/* ---------- what the app last saw on each site ----------
+   The vault lists the sites he saved, and without this every row looks the same whether it was
+   signed in five minutes ago or never tried. Only lines the app itself reported are stored, and
+   the row says which one it was and when. */
+function siteHost(v) {
+  return String(v || "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "").trim();
+}
+function siteFactRemember(host, kind, line) {
+  const h = siteHost(host);
+  if (!h) return;
+  const map = { ...(S.meta.siteFacts || {}) };
+  map[h] = { k: String(kind || ""), ts: now(), t: String(line || "").slice(0, 300) };
+  S.meta = { ...S.meta, siteFacts: map };
+  try { setDoc(doc(S.db, ...msgPath()), { siteFacts: map }, { merge: true }).catch(() => {}); } catch (e) {}
+}
+const SITE_MARK = { signedin: "داخل ✓", needslogin: "محتاج دخول", otherfactor: "خطوة تانية", unknown: "الفحص مش واضح", checkfail: "الفحص فشل", nocreds: "مفيش بيانات", googleonly: "دخول بجوجل" };
+function siteFactLabel(site) {
+  const f = (S.meta.siteFacts || {})[siteHost(site)];
+  if (!f) return "";
+  const t = new Date(f.ts).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" });
+  return (SITE_MARK[f.k] || "آخر فحص") + " · " + t;
+}
+
 /* A fact from the app is not the assistant talking: it is a separate line, and it is the only
    thing in this conversation that is allowed to describe what happened on the phone. */
 async function sysSay(text) {
@@ -6586,7 +6610,9 @@ window.onSiteFact = function (f) {
     const kind = String((f && f.kind) || "");
     const detail = String((f && f.detail) || "").replace(/^www\./, "");
     const make = SITE_FACTS[kind];
-    sysSay(make ? make(detail) : ("تقرير من التطبيق: " + kind + " " + detail));
+    const line = make ? make(detail) : ("تقرير من التطبيق: " + kind + " " + detail);
+    try { siteFactRemember(String(detail || "").split("|")[0], kind, line); } catch (e) {}
+    sysSay(line);
   } catch (e) {}
 };
 
