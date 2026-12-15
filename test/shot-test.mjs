@@ -1,0 +1,119 @@
+// The screenshot request, straight from the shipped app.js: the phrasings he used must be
+// recognised, the app must photograph the site it already worked on, and an empty capture must say
+// so rather than post a white rectangle. Run with: node test/shot-test.mjs
+import fs from "fs";
+
+const src = fs.readFileSync(new URL("../app/app.js", import.meta.url), "utf8");
+const cut = (a, b) => {
+  const i = src.indexOf(a);
+  const j = src.indexOf(b, i);
+  if (i < 0 || j < 0) throw new Error("cannot slice " + a);
+  return src.slice(i, j);
+};
+const code =
+  cut("function normIntent(text) {", "const hasAnyOf") +
+  cut("const hasAnyOf", "const V_SIGNIN") +
+  cut("let LAST_SITE", "Object.assign(EN, {\n  \"بصوّر \"") + "\n";
+
+function makeEnv({ native }) {
+  const log = { said: [], shots: [], images: [] };
+  const env = {
+    log,
+    S: { meta: {}, msgs: [], thread: null },
+    setDoc: () => Promise.resolve(),
+    doc: () => ({}),
+    msgPath: () => [],
+    siteFromText: (t) => (/qureo/.test(t) ? "me-portal.qureo.education" : ""),
+    recordUserMessage: () => true,
+    $: () => ({ value: "", dispatchEvent: () => {} }),
+    sysSay: (t) => { log.said.push(String(t)); },
+    addShot: (b64) => { log.images.push(b64); return Promise.resolve("shot1"); },
+    aiReply: (job) => { log.jobs = log.jobs || []; log.jobs.push(job); },
+    nid: () => "m" + (log.ids = (log.ids || 0) + 1),
+    now: () => 1765800000000,
+    maybeSiteSignInNow: () => false,
+    window: {
+      Native: native ? { shotSite: (...a) => { log.shots.push(a); } } : undefined,
+      onSiteFact: () => {},
+    },
+  };
+  const fn = new Function(...Object.keys(env), code + "\nreturn { shotIntent, maybeSiteShotNow, onSiteShot: window.onSiteShot, rememberSite, getLast: () => LAST_SITE };");
+  return { env, api: fn(...Object.keys(env).map((k) => env[k])) };
+}
+
+let fails = 0;
+const check = (name, ok, extra) => {
+  console.log((ok ? "ok   " : "FAIL ") + name + (ok || !extra ? "" : "  -> " + extra));
+  if (!ok) fails++;
+};
+
+// 1) the phrasings, including the two he actually typed
+const { api } = makeEnv({ native: true });
+const yes = ["ابعت سكرين من عندك", "ابعت سكرينت من الموقع", "ابعت سكرين", "ابعت سكرين شوت",
+  "صوّر الصفحة", "وريني شكل الموقع", "ابعتلي صورة الصفحة", "screenshot", "send me a screen shot", "لقطة للصفحة"];
+for (const t of yes) check("recognised: " + t, api.shotIntent(t) === true);
+const no = ["ابعتلي صورة", "الدرس الأول إيه", "سجل دخول على qureo", "قولي إيه الأخبار"];
+for (const t of no) check("not a screenshot request: " + t, api.shotIntent(t) === false);
+
+// 2) with a site named, the app photographs it and says so once
+{
+  const { env, api: a } = makeEnv({ native: true });
+  const consumed = a.maybeSiteShotNow("ابعت سكرين من qureo");
+  check("consumed the message", consumed === true);
+  check("called shotSite with url + host", JSON.stringify(env.log.shots[0]) === JSON.stringify(["https://me-portal.qureo.education", "me-portal.qureo.education"]), JSON.stringify(env.log.shots));
+  check("one line to the chat", env.log.said.length === 1 && env.log.said[0].indexOf("بصوّر") === 0, JSON.stringify(env.log.said));
+}
+
+// 3) no site named: it uses the last site the app worked on
+{
+  const { env, api: a } = makeEnv({ native: true });
+  a.rememberSite("me-portal.qureo.education");
+  a.maybeSiteShotNow("ابعت سكرين من عندك");
+  check("falls back to the last site", env.log.shots[0] && env.log.shots[0][1] === "me-portal.qureo.education", JSON.stringify(env.log.shots));
+}
+
+// 4) nothing to photograph: it asks, it does not guess a site
+{
+  const { env, api: a } = makeEnv({ native: true });
+  a.maybeSiteShotNow("ابعت سكرين");
+  check("asks which site", env.log.shots.length === 0 && /أي موقع/.test(env.log.said[0] || ""), JSON.stringify(env.log.said));
+}
+
+// 5) in a browser there is no capture: say what is true
+{
+  const { env, api: a } = makeEnv({ native: false });
+  a.maybeSiteShotNow("ابعت سكرين من qureo");
+  check("browser: says it needs the app", /الأندرويد/.test(env.log.said[0] || ""), JSON.stringify(env.log.said));
+  check("browser: no capture attempted", env.log.shots.length === 0);
+}
+
+// 6) the capture comes back: an image is posted; empty: a sentence, no image
+{
+  const { env, api: a } = makeEnv({ native: true });
+  await a.onSiteShot("BASE64", "https://me-portal.qureo.education/course/javascript_ar/", "me-portal.qureo.education", "", "كورس جافاسكريبت الدرس الأول");
+  check("posts the image", env.log.images.length === 1 && env.log.images[0] === "BASE64");
+  check("captions it", /📷/.test(env.log.said[0] || "") && /qureo/.test(env.log.said[0] || ""), JSON.stringify(env.log.said));
+  const job = (env.log.jobs || [])[0];
+  check("asks the model in the same turn", !!job, JSON.stringify(env.log.jobs));
+  check("the picture goes with the turn", job && job.imgId === "shot1", JSON.stringify(job));
+  const hiddenMsg = env.S.msgs.find((m) => m.id === (job && job.msgId));
+  check("the page text rides along", hiddenMsg && hiddenMsg.text.indexOf("كورس جافاسكريبت") > 0, hiddenMsg && hiddenMsg.text.slice(0, 80));
+  check("the prompt is not shown as his words", hiddenMsg && hiddenMsg.hidden === true);
+
+  const { env: env2, api: a2 } = makeEnv({ native: true });
+  await a2.onSiteShot("", "", "me-portal.qureo.education", "الصورة طلعت فاضية");
+  check("empty capture posts no image", env2.log.images.length === 0);
+  check("empty capture says why", /فاضية/.test(env2.log.said[0] || ""), JSON.stringify(env2.log.said));
+}
+
+// 7) a hidden prompt never shows up in the chat, and normal messages still do
+{
+  const vs = src.slice(src.indexOf("function visibleMsgs() {"), src.indexOf("function draftOf"));
+  const S2 = { thread: null, msgs: [{ id: "a", role: "user", text: "hi" }, { id: "b", role: "user", text: "prompt", hidden: true }, { id: "c", role: "ai", text: "yo" }] };
+  const f = new Function("S", vs + "\nreturn visibleMsgs;");
+  const shown = f(S2)();
+  check("hidden prompt is not rendered", shown.length === 2 && !shown.some((m) => m.hidden), JSON.stringify(shown.map((m) => m.id)));
+}
+
+console.log(fails ? fails + " failed" : "all passed");
+process.exit(fails ? 1 : 0);

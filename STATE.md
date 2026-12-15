@@ -3,15 +3,15 @@
 ## Live right now
 
 - Site: https://hussam213.github.io/ayoub-ai/ → forwards to `/app/`.
-- Published build: **1.63, code 64**, sha256 `b88c7a0a6507539fc5cad8a718a30125a3a2eb6329be6a5c578a9fe9ff1c5c3c`,
-  330,168 bytes, signed with the project's original certificate (73:F9:ED:…:5F:C7), so it installs
+- Published build: **1.64, code 65**, sha256 `1a86e5ece9107feb96604c8e613d68103900146c146c4336a205697a284164ee`,
+  334,264 bytes, signed with the project's original certificate (73:F9:ED:…:5F:C7), so it installs
   straight over the 1.60 build on his phone with no uninstall.
 - Chat data lives in Firestore (`ayoub-ai-chat`), so history survives an app reinstall.
 - The APK is a WebView that loads the bundled `assets/` (origin `https://app.local/`), so **no web
   change reaches his phone without a new APK**. The site and the APK must always carry the same
   `app.js` and `index.html`; BUILD-NOTES.md says how to check.
 
-## What 1.61, 1.62 and 1.63 contain
+## What 1.61 to 1.64 contain
 
 - **1.61, code 62**, sha256 `ad93aefdc0726f6e35de2795e28fe0e2755d313833f2f484f56ac5218a6f9a37`,
   330,168 bytes, built and signed here; this section is the record of what it contains.
@@ -27,6 +27,12 @@
   portal, student, profile, learn, lesson, class, subject, exam, result or certificate with no
   password field means signed in, and the line says which token decided it. A login token always
   wins, and an unknown route says so in one clause.
+- 1.64 adds the screenshot: "ابعت سكرين" / "صوّر الصفحة" loads the site in a hidden WebView added to
+  the activity at real screen size (transparent, moved offscreen, software layer so it draws), waits,
+  draws it into a bitmap, and posts the JPEG into the chat; the same picture and the page's own text
+  are attached to the model turn through a hidden prompt, so the assistant answers about what is
+  actually on the page. A blank capture is reported, never posted. Native side: `Shot.java` (built
+  from Java with javac + d8, then disassembled to smali) plus one `shotSite` method on the bridge.
 - The vault row now carries the last thing the app saw on that site ("داخل ✓ · ١٢:٤٠").
   - Long site names and sub-lines wrap inside the row instead of spilling out of it.
   - Landing, privacy and terms pages are brown/off-white/white.

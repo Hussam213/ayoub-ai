@@ -279,8 +279,9 @@ function threadLabel(id) {
 }
 
 function visibleMsgs() {
-  if (!S.thread) return S.msgs;
-  return S.msgs.filter((m) => m.id === S.thread || m.threadId === S.thread);
+  const shown = S.msgs.filter((m) => !m.hidden);
+  if (!S.thread) return shown;
+  return shown.filter((m) => m.id === S.thread || m.threadId === S.thread);
 }
 
 function draftOf(m) {
@@ -626,7 +627,8 @@ async function addShot(b64) {
     S.msgs.push(rec);
     render();
     await setDoc(doc(S.db, ...msgPath(), "messages", id), rec);
-  } catch (e) { console.warn("shot", e.message); }
+    return id;
+  } catch (e) { console.warn("shot", e.message); return ""; }
 }
 
 
@@ -6851,4 +6853,105 @@ maybeSiteSignInNow = function (text) {
 
 Object.assign(EN, {
   "قفلت جلسة ": "Closed the session for "
+});
+
+/* ---------- part35: a picture of the page, taken inside the app ----------
+   He asked for a screenshot of the site the app is working on ("ابعت سكرين من عندك"). The app
+   cannot see his phone's screen, but it can photograph the page it opened itself: the wrapper loads
+   the site in a hidden WebView, draws it into a bitmap and hands the JPEG back here, and this side
+   posts it into the chat as an image. When the capture comes back empty the line says so instead of
+   showing a white rectangle. */
+
+let LAST_SITE = "";   // the last site the app worked on, so "ابعت سكرين" needs no site name
+
+function rememberSite(host) {
+  const h = String(host || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase().trim();
+  if (!h) return;
+  LAST_SITE = h;
+  try { S.meta = { ...S.meta, lastSite: h }; } catch (e) {}
+  try { setDoc(doc(S.db, ...msgPath()), { lastSite: h }, { merge: true }).catch(() => {}); } catch (e) {}
+}
+
+/* "screen", "screenshot", "shoot the page", "show me the site" — the words people actually use,
+   after normIntent has folded ة to ه and stripped the punctuation. */
+const V_SHOT = ["سكرين", "سكرينشوت", "شوت", "screenshot", "screencap", "screen shot", "لقطه",
+  "صوره الصفحه", "صور الصفحه", "شكل الموقع", "شكل الصفحه", "صور لي الموقع", "صورة الموقع"];
+
+function shotIntent(text) {
+  const t = normIntent(text);
+  if (!t) return false;
+  return hasAnyOf(t, V_SHOT);
+}
+
+window.onSiteShot = async (b64, url, label, why, text) => {
+  try {
+    const name = label || String(url || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    if (!b64) {
+      sysSay("حاولت أصوّر " + (name || "الصفحة") + " بس الصورة طلعت فاضية" + (why ? ": " + why : "."));
+      return;
+    }
+    const shotId = await addShot(b64);
+    sysSay("📷 دي صورة " + (name || "الصفحة") + " من جوه التطبيق.");
+    // The model could not see the page before this: the picture and the page's own text go with
+    // the turn, in a message he does not have to read back.
+    const page = String(text || "").trim().slice(0, 3000);
+    const ask = "دي صورة الصفحة " + (name || "") + (url ? " (" + url + ")" : "") + "." +
+      (page ? " ونص الصفحة اللي اتقري منها: «" + page + "»." : " والنص اللي اتقري منها فاضي.") +
+      " بص على الصورة وقول لي إيه اللي فيها وإيه اللي محتاج أعرفه، من غير ما تخترع حاجة مش ظاهرة.";
+    const msgId = nid();
+    const rec = { id: msgId, role: "user", ts: now(), text: ask, threadId: S.thread || null, media: null, hidden: true };
+    S.msgs.push(rec);
+    try { await setDoc(doc(S.db, ...msgPath(), "messages", msgId), rec); } catch (e) {}
+    const N = window.Native;
+    if (shotId && typeof aiReply === "function") aiReply({ msgId, text: ask, threadId: S.thread || null, imgId: shotId });
+    else sysSay("وصلت الصورة بس مش قادر أبعت المساعد يشوفها دلوقتي. جرّب تسألني عنها في رسالة لو محتاج.");
+  } catch (e) {
+    sysSay("وصلت الصورة بس مش قادر أعرضها: " + String(e).slice(0, 100));
+  }
+};
+
+function maybeSiteShotNow(text) {
+  try {
+    if (!shotIntent(text)) return false;
+    const named = (typeof siteFromText === "function" ? siteFromText(text) : "") || "";
+    const site = named || LAST_SITE || (S.meta && S.meta.lastSite) || "";
+    if (typeof recordUserMessage === "function") recordUserMessage(text);
+    try { const box = $("inp"); if (box) { box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true })); } } catch (e) {}
+    const N = window.Native;
+    if (!N || !N.shotSite) {
+      sysSay("أنا مش شايف شاشتك، بس أقدر أصوّر أي موقع فتحته أنا. التصوير ده بيشتغل في تطبيق الأندرويد.");
+      return true;
+    }
+    if (!site) {
+      sysSay("أي موقع أصوّره؟ اكتب اسم الموقع أو اللينك، أو خلّيني أسجّل دخول عليه الأول وأنا أصوّره بعدها.");
+      return true;
+    }
+    const host = String(site).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    const url = /^https?:\/\//.test(site) ? site : "https://" + site;
+    rememberSite(host);
+    sysSay("بصوّر " + host + " دلوقتي من جوه التطبيق. الصورة هتوصلك هنا.");
+    try { N.shotSite(url, host); } catch (e) { sysSay("مش قادر أبدأ التصوير: " + String(e).slice(0, 120)); }
+    return true;
+  } catch (e) { return false; }
+}
+
+/* Every site fact also tells the app which site it is working on. */
+const _onSiteFact35 = window.onSiteFact;
+window.onSiteFact = function (f) {
+  try { rememberSite(String((f && f.detail) || "").split("|")[0]); } catch (e) {}
+  return _onSiteFact35.apply(this, arguments);
+};
+
+/* The screenshot question is answered before the model is asked, in the same beat as sign-in. */
+const _maybeSiteSignInNow35 = maybeSiteSignInNow;
+maybeSiteSignInNow = function (text) {
+  try { if (maybeSiteShotNow(text)) return true; } catch (e) {}
+  return _maybeSiteSignInNow35(text);
+};
+
+Object.assign(EN, {
+  "بصوّر ": "Taking a picture of ",
+  "📷 دي صورة ": "📷 This is a picture of ",
+  "أنا مش شايف شاشتك": "I cannot see your screen",
+  "أي موقع أصوّره؟": "Which site should I photograph?"
 });
