@@ -147,7 +147,7 @@ public class Page {
                 new ValueCallback<String>() {
                     public void onReceiveValue(String v) {
                         String s = unq(v);
-                        if (s.startsWith("ok")) { h.postDelayed(new Runnable() { public void run() { if (id == seq) settled(id, "click", s.substring(2)); } }, 900); }
+                        if (s.startsWith("ok")) { h.postDelayed(new Runnable() { public void run() { if (id == seq) settled(id, "click", s.substring(2)); } }, 300); }
                         else {
                             // A miss has to be evidence, not a guess: send back what the page did have.
                             eval(ELEMENTS_JS, new ValueCallback<String>() {
@@ -213,7 +213,7 @@ public class Page {
                 new ValueCallback<String>() {
                     public void onReceiveValue(String v) {
                         String s = unq(v);
-                        if (s.startsWith("ok")) { h.postDelayed(new Runnable() { public void run() { if (id == seq) settled(id, "press", ""); } }, 1100); }
+                        if (s.startsWith("ok")) { h.postDelayed(new Runnable() { public void run() { if (id == seq) settled(id, "press", ""); } }, 400); }
                         else out("press", false, "مفيش زرار إرسال على الصفحة", url(), title(), "", "", "");
                     }
                 });
@@ -229,7 +229,7 @@ public class Page {
         }
         if (cmd.equals("back")) {
             try { view.goBack(); } catch (Throwable t) {}
-            h.postDelayed(new Runnable() { public void run() { if (id == seq) settled(id, "back", ""); } }, 1800);
+            h.postDelayed(new Runnable() { public void run() { if (id == seq) settled(id, "back", ""); } }, 400);
             return;
         }
         if (cmd.equals("find")) {
@@ -313,7 +313,7 @@ public class Page {
         tick[0] = new Runnable() {
             public void run() {
                 if (id != seq) return;
-                if (polls[0]++ > 22) { finish(id, cmd, note, false); return; }
+                if (polls[0]++ > 30) { finish(id, cmd, note, false); return; }
                 try {
                     view.evaluateJavascript(PROBE, new ValueCallback<String>() {
                         public void onReceiveValue(String v) {
@@ -327,13 +327,13 @@ public class Page {
                             last[0] = len;
                             boolean ready = !rs.equals("loading") && len >= 60;
                             if (ready && (stable[0] >= 1 || polls[0] >= 5)) { finish(id, cmd, note, true); return; }
-                            h.postDelayed(tick[0], 700);
+                            h.postDelayed(tick[0], 500);
                         }
                     });
                 } catch (Throwable t) { finish(id, cmd, note, false); }
             }
         };
-        h.postDelayed(tick[0], 500);
+        h.postDelayed(tick[0], 350);
     }
 
     private static void finish(final long id, final String cmd, final String note, final boolean ok) {
