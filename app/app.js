@@ -7643,3 +7643,84 @@ async function cleanHiddenContextOnce() {
     diagAdd("cleanup", "hidden-context", "فشل: " + String((e && e.message) || e).slice(0, 120), "");
   }
 }
+
+/* ---------- part39: the sign-in verdict, from the page itself ----------
+   After a sign-in submit the app used to say only that the button was pressed («دوست دخول على X.»),
+   which says nothing about whether he is in, and the model filled that gap with a hedge («تمت
+   محاولة تسجيل الدخول… وفي انتظار تأكيد النظام»). The app now checks the page it landed on and
+   says the verdict: signed in, not signed in, or honestly unknown. The route, a password field
+   still on the page, and whether the page has real content are the evidence; the detail goes to
+   the log, the verdict goes to him. */
+
+const PGV = { on: false, host: "", url: "", timer: 0 };
+
+function verdictOf(url, text, els) {
+  const r = routeVerdict(url || "");
+  const pw = /(^|\n)\s*password:/i.test(String(els || ""));
+  const len = String(text || "").length;
+  if (pw || r.login) return "needslogin";
+  if (len >= 250 && r.auth) return "signedin";
+  return "unknown";
+}
+
+function verdictLine(host, kind) {
+  const h = host || "الموقع";
+  if (kind === "signedin") return "الدخول على " + h + " شغال.";
+  if (kind === "needslogin") return "الدخول على " + h + " مانجحش.";
+  return "مش عارف الدخول على " + h + " نجح ولا لأ.";
+}
+
+function sayVerdict(host, kind, seen) {
+  const line = verdictLine(host, kind);
+  try { diagAdd(kind, host, String(seen || "").slice(0, 400), line); } catch (e) {}
+  try { siteFactRemember(host, kind, String(seen || "").slice(0, 300)); } catch (e) {}
+  try { sysSay(line); } catch (e) {}
+  return line;
+}
+
+/* Ask the page itself, once, instead of leaving the model to guess. */
+function verifySignIn(host, url) {
+  const N = window.Native;
+  if (!N || !N.pageCmd) return false;
+  const target = url && /^https?:\/\//.test(url) ? url : ("https://" + String(host || "").replace(/^https?:\/\//, "") + (url && !/^https?:/.test(url) ? url : ""));
+  PGV.on = true; PGV.host = host || ""; PGV.url = target;
+  clearTimeout(PGV.timer);
+  PGV.timer = setTimeout(function () {
+    if (PGV.on) { PGV.on = false; sayVerdict(PGV.host, "unknown", "الصفحة ماردّتش على الفحص"); }
+  }, 40000);
+  try { N.pageCmd("open", target); } catch (e) { PGV.on = false; return false; }
+  return true;
+}
+
+/* A submit is not a verdict: the page is read before anything is said about the sign-in. */
+const _onSiteFact39 = window.onSiteFact;
+window.onSiteFact = function (f) {
+  try {
+    const kind = String((f && f.kind) || "");
+    if (kind === "submitted") {
+      const detail = String((f && f.detail) || "");
+      const host = detail.split("|")[0].replace(/^www\./, "").trim();
+      const e = evidence(detail);
+      const path = factParts(detail).path || "";
+      if (verifySignIn(host, e.kv.url || path)) return;
+    }
+  } catch (err) {}
+  return _onSiteFact39.apply(this, arguments);
+};
+
+const _onPageResult39 = window.onPageResult;
+window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
+  try {
+    if (PGV.on && !PG.on) {
+      PGV.on = false; clearTimeout(PGV.timer);
+      if (cmd === "open") {
+        const pw = /(^|\n)\s*password:/i.test(String(els || ""));
+        const seen = "url=" + (href || "") + " title=" + (title || "") + " pw=" + (pw ? "1" : "0") + " len=" + String(text || "").length + (ok ? "" : " why=" + why);
+        sayVerdict(PGV.host, ok ? verdictOf(href, text, els) : "unknown", seen);
+        try { window.Native.pageCmd("close", ""); } catch (e) {}
+      }
+      return;
+    }
+  } catch (e) {}
+  return _onPageResult39.apply(this, arguments);
+};

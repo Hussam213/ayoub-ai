@@ -6,7 +6,8 @@ import fs from 'node:fs';
 const APP = fs.readFileSync(new URL('../app/app.js', import.meta.url), 'utf8');
 const mark = APP.indexOf('/* ---------- part38');
 if (mark < 0) throw new Error('part38 missing');
-const SRC = APP.slice(mark);
+const end = APP.indexOf('/* ---------- part39');
+const SRC = APP.slice(mark, end > mark ? end : undefined);
 
 const CTX = 'دي صورة الصفحة me-portal.qureo.education (https://me-portal.qureo.education/login). ونص الصفحة اللي اتقري منها: «QUREO for». بص على الصورة وقول لي إيه اللي فيها.';
 
