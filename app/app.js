@@ -5928,3 +5928,508 @@ for (const d of [700, 1800, 4000]) setTimeout(applyFs, d);
 try { document.addEventListener("visibilitychange", () => { try { applyFs(); } catch (e) {} }); } catch (e) {}
 try { applyLang(); } catch (e) {}
 try { paintQuoteBar(); } catch (e) {}
+/* ---------- part29: the vault opens without a PIN ----------
+   He asked for the PIN to be gone. It is now optional: a vault with no PIN opens on this device
+   with no unlock step anywhere, and the setting to put a PIN back stays in Settings. The entries
+   are still encrypted before they leave the phone — the key for a PIN-less vault is made on this
+   device and kept only here, so what the server holds is ciphertext and the protection is the
+   phone itself. A vault that already has a PIN keeps working exactly as it did. */
+
+const VK_STORE = "aybo_vault_key_v1";
+const V_CHECK = "ayoub-ai-vault-v1";
+
+function deviceKeyFrom(raw) {
+  return crypto.subtle.importKey("raw", unb64(raw), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+function newRawKey() { return b64(crypto.getRandomValues(new Uint8Array(32))); }
+function storeDeviceKey(raw) { try { localStorage.setItem(VK_STORE, raw); return true; } catch (e) { return false; } }
+function readDeviceKey() { try { return localStorage.getItem(VK_STORE) || ""; } catch (e) { return ""; } }
+function dropDeviceKey() { try { localStorage.removeItem(VK_STORE); } catch (e) {} }
+
+/* A PIN-less vault is opened by the key on this device, so every flow that needs a password can
+   call this and carry on without asking him for anything. */
+async function loadDeviceVault() {
+  const rec = vaultRec();
+  if (!rec || rec.salt) return false;
+  if (V.key) return true;
+  let raw = readDeviceKey();
+  if (!raw) {
+    if ((rec.entries || []).length) return false; // the key for these entries is gone
+    raw = newRawKey();
+    if (!storeDeviceKey(raw)) return false;
+  }
+  let key;
+  try { key = await deviceKeyFrom(raw); } catch (e) { return false; }
+  try { if ((await decText(key, rec.check)) !== V_CHECK) return false; } catch (e) { return false; }
+  V.key = key;
+  V.mode = "device";
+  try {
+    V.entries = await Promise.all((rec.entries || []).map(async (e) => ({
+      id: e.id, site: e.site, ts: e.ts, user: await decText(key, e.user), pass: await decText(key, e.pass)
+    })));
+  } catch (e) { V.entries = []; }
+  return true;
+}
+
+async function createDeviceVault() {
+  const raw = newRawKey();
+  if (!storeDeviceKey(raw)) throw new Error("no local storage");
+  const key = await deviceKeyFrom(raw);
+  const check = await encText(key, V_CHECK);
+  const rec = { mode: "device", check, entries: [] };
+  await saveVault(rec);
+  // setDoc merges nested maps, so a salt left over from an older PIN vault has to be removed by
+  // name or the app would keep treating this vault as a locked PIN vault.
+  await dropVaultFields(["salt", "iter"]);
+  S.meta = { ...S.meta, vault: rec };
+  V.key = key;
+  V.mode = "device";
+  V.entries = [];
+}
+
+async function dropVaultFields(fields) {
+  const patch = {};
+  for (const f of fields || []) patch["vault." + f] = deleteField();
+  if (!Object.keys(patch).length) return;
+  try { await updateDoc(doc(S.db, ...msgPath()), patch); } catch (e) {}
+}
+
+async function reencryptVault(key, extra, drop) {
+  const enc = [];
+  for (const e of V.entries) {
+    enc.push({ id: e.id, site: e.site, user: await encText(key, e.user), pass: await encText(key, e.pass), ts: e.ts || now() });
+  }
+  const rec = { ...(extra || {}), check: await encText(key, V_CHECK), entries: enc };
+  await saveVault(rec);
+  await dropVaultFields(drop);
+  S.meta = { ...S.meta, vault: rec };
+  return rec;
+}
+
+/* ---------- opening the vault: no PIN, no step ---------- */
+openVault = async function () {
+  const rec = vaultRec();
+  if (!rec) {
+    try { await createDeviceVault(); return vaultListSheet(); }
+    catch (e) { return vaultSetupSheet(); } // no local storage: the PIN is the only honest option
+  }
+  if (rec.salt) {
+    if (!V.key) return vaultUnlockSheet();
+    return vaultListSheet();
+  }
+  if (!(await loadDeviceVault())) return vaultKeyLostSheet();
+  return vaultListSheet();
+};
+
+function vaultKeyLostSheet() {
+  sheetPage("الخزنة",
+    '<div class="empty">الحسابات المحفوظة على الخزنة دي اتقفلت على الجهاز ده: مفتاحها كان على الموبايل واتمسح (مسح بيانات التطبيق أو موبايل تاني). مفيش طريقة أفتحها من غير المفتاح ده.</div>' +
+    grp("", row2({ icon: "🔐", label: "حدد PIN وابدأ من جديد", sub: "هيمسح الحسابات اللي مش مقروءة", id: "vLostPin" }) +
+      row2({ icon: "🗑️", label: "امسح الحسابات المحفوظة", sub: "وتبدأ بخزنة فاضية من غير PIN", id: "vLostWipe", red: true })));
+  const a = document.getElementById("vLostPin");
+  if (a) a.onclick = () => vaultPinForm("set", true);
+  const b = document.getElementById("vLostWipe");
+  if (b) b.onclick = async () => {
+    V.entries = [];
+    try { await createDeviceVault(); } catch (e) {}
+    toast("اتمسحت");
+    vaultListSheet();
+  };
+}
+
+/* ---------- the PIN row: add it later, change it, or take it away ---------- */
+function vaultPinSheet() {
+  const rec = vaultRec();
+  const hasPin = !!(rec && rec.salt);
+  if (hasPin && !V.key) return openVault();
+  const note = hasPin
+    ? "الخزنة دلوقتي بتتفتح بالـPIN. تقدر تغيّره، أو تشيله وتخلي الحماية على الجهاز بس."
+    : "الخزنة دلوقتي من غير PIN: الحسابات متشفّرة، ومفتاحها محفوظ على الموبايل ده لوحده. يعني الحماية هي حماية موبايلك — أي حد يفتح التطبيق على الموبايل ده يشوف الحسابات.";
+  const rows = hasPin
+    ? row2({ icon: "🔐", label: "غيّر الـPIN", id: "vPinChange" }) +
+      row2({ icon: "🔓", label: "شيل الـPIN", sub: "الخزنة هتتفتح على الجهاز ده من غير PIN", id: "vPinRemove" })
+    : row2({ icon: "🔐", label: "حدد PIN للخزنة", sub: "بعد كده مفتاح الخزنة يبقى من الـPIN", id: "vPinSet" });
+  sheetPage("PIN للخزنة", '<div class="empty">' + esc(note) + "</div>" + grp("", rows));
+  const set = document.getElementById("vPinSet");
+  if (set) set.onclick = () => vaultPinForm("set");
+  const chg = document.getElementById("vPinChange");
+  if (chg) chg.onclick = () => vaultPinForm("set");
+  const rem = document.getElementById("vPinRemove");
+  if (rem) rem.onclick = () => vaultPinRemove();
+}
+
+function vaultPinForm(kind, wipe) {
+  sheetPage(kind === "set" ? "PIN للخزنة" : "PIN للخزنة",
+    '<div class="empty">' + (wipe ? "الحسابات القديمة مش هتتفتح، فابدأ بخزنة جديدة بالـPIN ده." :
+      "المفتاح بيتولد من الـPIN على الجهاز. لو نسيت الـPIN مفيش استرجاع.") + "</div>" +
+    '<label class="field"><span>PIN (٤ أرقام على الأقل)</span><input id="vp1" type="password" inputmode="numeric" autocomplete="new-password"></label>' +
+    '<label class="field"><span>تأكيد الـPIN</span><input id="vp2" type="password" inputmode="numeric" autocomplete="new-password"></label>' +
+    grp("", row2({ icon: "🔐", label: "احفظ الـPIN", id: "vpGo" })));
+  const go = document.getElementById("vpGo");
+  if (!go) return;
+  go.onclick = async () => {
+    const p1 = $("vp1").value.trim(), p2 = $("vp2").value.trim();
+    if (p1.length < 4) return toast("الـPIN قصير");
+    if (p1 !== p2) return toast("الـPIN مش متطابق");
+    go.disabled = true;
+    try {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const key = await deriveKey(p1, salt, V.iter);
+      if (wipe) V.entries = [];
+      await reencryptVault(key, { salt: b64(salt), iter: V.iter }, ["mode"]);
+      V.key = key;
+      V.mode = "pin";
+      dropDeviceKey();
+      vaultTouch();
+      toast("الـPIN شغال");
+      vaultListSheet();
+    } catch (e) {
+      go.disabled = false;
+      toast("مش قادر أحفظ الـPIN");
+    }
+  };
+}
+
+async function vaultPinRemove() {
+  if (!V.key) return openVault();
+  const raw = newRawKey();
+  if (!storeDeviceKey(raw)) return toast("مش قادر أوصل لذاكرة الموبايل");
+  const key = await deviceKeyFrom(raw);
+  await reencryptVault(key, { mode: "device" }, ["salt", "iter"]);
+  V.key = key;
+  V.mode = "device";
+  vaultTouch();
+  toast("الـPIN اتشال");
+  vaultListSheet();
+}
+
+/* ---------- nothing locks a PIN-less vault ---------- */
+const _lockVault = lockVault;
+lockVault = function (reason) {
+  const rec = vaultRec();
+  if (rec && !rec.salt) { clearTimeout(V.timer); return; } // no PIN: there is nothing to lock
+  return _lockVault(reason);
+};
+
+/* ---------- the vault screen carries the PIN row ---------- */
+const _vaultListSheet = vaultListSheet;
+vaultListSheet = function () {
+  const r = _vaultListSheet.apply(this, arguments);
+  try {
+    const rec = vaultRec();
+    const hasPin = !!(rec && rec.salt);
+    const g = document.createElement("div");
+    g.className = "grp";
+    g.innerHTML = '<div class="card">' + row2({
+      icon: "🔐", label: "PIN للخزنة",
+      sub: hasPin ? "الخزنة بتتفتح بالـPIN" : "من غير PIN — حماية الجهاز بس",
+      value: hasPin ? "مفعّل" : "مطفي", chev: true, id: "vPinRow"
+    }) + "</div>";
+    // No PIN means there is nothing to lock: a lock button that does nothing is worse than none.
+    if (!hasPin) { const lk = document.getElementById("vLock"); if (lk && lk.parentNode) lk.parentNode.removeChild(lk); }
+    $("sheet").appendChild(g);
+    trNode(g);
+    $("vPinRow").onclick = () => vaultPinSheet();
+  } catch (e) {}
+  return r;
+};
+
+/* ---------- the same row in Settings ---------- */
+const _openSettings29 = openSettings;
+openSettings = function () {
+  _openSettings29();
+  try {
+    const rec = vaultRec();
+    const hasPin = !!(rec && rec.salt);
+    const g = document.createElement("div");
+    g.className = "grp";
+    g.innerHTML = '<div class="card">' + row2({
+      icon: "🔐", label: "PIN للخزنة",
+      sub: hasPin ? "الخزنة بتتفتح بالـPIN" : "من غير PIN — حماية الجهاز بس",
+      value: hasPin ? "مفعّل" : "مطفي", chev: true, id: "vPinRowS"
+    }) + "</div>";
+    $("sheet").appendChild(g);
+    trNode(g);
+    $("vPinRowS").onclick = () => vaultPinSheet();
+  } catch (e) {}
+};
+try {
+  const avb = document.getElementById("av");
+  if (avb) avb.onclick = openSettings;
+  for (const b of document.querySelectorAll("button.brand")) b.onclick = openSettings;
+} catch (e) {}
+
+/* ---------- a sign-in asked for before the vault was read ----------
+   The device key is read with the Web Crypto API, which answers a moment after the first paint.
+   A message that arrives in that window is held until the vault is open, then handled by the
+   normal flow, so a saved login is never reported as "locked" on a vault that has no PIN. */
+const _maybeSiteSignInNow29 = maybeSiteSignInNow;
+maybeSiteSignInNow = function (text) {
+  try {
+    const rec = vaultRec();
+    const wantsLogin = typeof signInIntent === "function" && signInIntent(text);
+    if (rec && !rec.salt && !V.key && !V.tried && wantsLogin) {
+      V.tried = true;
+      loadDeviceVault().then((ok) => {
+        try { if (!_maybeSiteSignInNow29(text)) send(text); } catch (e) {}
+      }).catch(() => { try { _maybeSiteSignInNow29(text); } catch (e) {} });
+      return true;
+    }
+  } catch (e) {}
+  return _maybeSiteSignInNow29(text);
+};
+
+/* ---------- read the vault as soon as his settings arrive ---------- */
+try {
+  let tries = 0;
+  const iv = setInterval(() => {
+    tries++;
+    const rec = vaultRec();
+    if (rec && !rec.salt && !V.key) loadDeviceVault();
+    if ((rec && V.key) || tries > 25) clearInterval(iv);
+  }, 800);
+} catch (e) {}
+try { document.addEventListener("visibilitychange", () => { if (!document.hidden) loadDeviceVault(); }); } catch (e) {}
+
+Object.assign(EN, {
+  "PIN للخزنة": "Vault PIN",
+  "مفعّل": "On",
+  "مطفي": "Off",
+  "حدد PIN للخزنة": "Set a vault PIN",
+  "غيّر الـPIN": "Change the PIN",
+  "شيل الـPIN": "Remove the PIN",
+  "الخزنة هتتفتح على الجهاز ده من غير PIN": "The vault will open on this device without a PIN",
+  "الخزنة بتتفتح بالـPIN": "The vault opens with a PIN",
+  "من غير PIN — حماية الجهاز بس": "No PIN — the phone is the protection",
+  "الخزنة من غير PIN": "Vault without a PIN",
+  "احفظ الـPIN": "Save the PIN",
+  "الـPIN شغال": "The PIN is on",
+  "الـPIN اتشال": "The PIN is off"
+});
+
+try { applyLang(); } catch (e) {}
+/* ---------- part30: the vault lock is a choice, and the default is no lock ----------
+   Three states, never mixed: no lock (default), the phone's own fingerprint, or the PIN that
+   already exists for anyone who set one. Fingerprint is opt-in, needs a real sensor with an
+   enrolled finger, and falls back instead of locking him out. Setting a PIN turns the fingerprint
+   off, and turning the fingerprint on is only offered when no PIN is set — one gate, never two. */
+
+function bioState() {
+  try {
+    const N = window.Native;
+    if (N && N.biometricState) return N.biometricState();
+  } catch (e) {}
+  return "web";
+}
+const bioOn = () => settings().vaultLock === "bio" && bioState() === "yes";
+const pinSet = () => !!(vaultRec() && vaultRec().salt);
+
+function bioAsk() {
+  return new Promise((resolve) => {
+    try {
+      const N = window.Native;
+      if (!N || !N.askFingerprint) return resolve("unavailable");
+      if (bioState() !== "yes") return resolve(bioState() === "web" ? "unavailable" : bioState());
+      let settled = false;
+      const done = (r) => { if (settled) return; settled = true; window.onBioResult = null; resolve(r); };
+      window.onBioResult = done;
+      const r = N.askFingerprint();
+      if (r !== "started") done(r || "unavailable");
+      setTimeout(() => done("cancel"), 60000);
+    } catch (e) { resolve("unavailable"); }
+  });
+}
+
+function lockValue() {
+  if (pinSet()) return lang() === "en" ? "PIN" : "بالـPIN";
+  if (bioOn()) return lang() === "en" ? "Fingerprint" : "بالبصمة";
+  return lang() === "en" ? "None" : "من غير قفل";
+}
+function lockSub() {
+  if (pinSet()) return lang() === "en" ? "The vault opens with the PIN" : "الخزنة بتتفتح بالـPIN";
+  if (bioOn()) return lang() === "en" ? "The phone asks for your finger" : "الموبايل بيسأل على بصمتك";
+  return lang() === "en" ? "No lock — the phone is the protection" : "من غير قفل — الحماية على الجهاز";
+}
+
+/* ---------- the lock screen ---------- */
+function vaultLockSheet() {
+  const st = bioState();
+  const bioUsable = st === "yes";
+  const bioWhy = st === "web"
+    ? (lang() === "en" ? "Fingerprint is in the Android app only" : "البصمة في نسخة الأندرويد بس")
+    : st === "no-sensor"
+      ? (lang() === "en" ? "This phone has no fingerprint sensor" : "الموبايل ده مش فيه بصمة")
+      : st === "no-finger"
+        ? (lang() === "en" ? "No finger is enrolled in the phone's settings" : "مفيش بصمة مسجّلة في إعدادات الموبايل")
+        : (lang() === "en" ? "Fingerprint is not available here" : "البصمة مش متاحة هنا");
+  const hasPin = pinSet();
+  const rows =
+    row2({
+      icon: "🔓", label: "من غير قفل", sub: "الخزنة بتتفتح على طول — حماية الجهاز بس",
+      right: (!hasPin && !bioOn()) ? '<span class="chev">✓</span>' : "", id: "lkNone"
+    }) +
+    row2({
+      icon: "🫆", label: "بالبصمة", sub: hasPin ? "شيل الـPIN الأول" : (bioUsable ? "الموبايل بيسأل على بصمتك" : bioWhy),
+      right: bioOn() ? '<span class="chev">✓</span>' : "", id: "lkBio", disabled: hasPin || !bioUsable
+    }) +
+    row2({
+      icon: "🔐", label: "بالـPIN", sub: hasPin ? "الخزنة بتتفتح بالـPIN" : "PIN بيتحول لمفتاح على الجهاز",
+      right: hasPin ? '<span class="chev">✓</span>' : "", id: "lkPin"
+    });
+  sheetPage("قفل الخزنة", '<div class="empty">' + esc(lang() === "en"
+    ? "The default is no lock: the saved logins are encrypted, and their key stays on this phone. Turning on the fingerprint adds the phone's own prompt; a PIN works on any phone you sign in on."
+    : "الأساس من غير قفل: الحسابات متشفّرة، ومفتاحها محفوظ على الموبايل ده. البصمة تضيف سؤال بصمة من الموبايل نفسه، والـPIN بيفتح الخزنة على أي موبايل تدخل عليه.") + "</div>" +
+    grp("", rows) +
+    (hasPin ? grp("", row2({ icon: "🔓", label: "شيل الـPIN", sub: "الخزنة هتتفتح على الجهاز ده من غير PIN", id: "lkDropPin" })) : ""));
+  const none = document.getElementById("lkNone");
+  if (none) none.onclick = async () => {
+    if (hasPin) {
+      if (!V.key) return openVault();
+      await vaultPinRemove();
+      await saveMeta({ settings: { ...settings(), vaultLock: "none" } });
+      return vaultLockSheet();
+    }
+    await saveMeta({ settings: { ...settings(), vaultLock: "none" } });
+    toast("الخزنة من غير قفل");
+    vaultListSheet();
+  };
+  const bio = document.getElementById("lkBio");
+  if (bio) bio.onclick = async () => {
+    if (hasPin || !bioUsable) return;
+    const r = await bioAsk();
+    if (r !== "ok") { toast(r === "cancel" ? "اتلغت" : "البصمة مش شغالة على الموبايل ده"); return; }
+    await saveMeta({ settings: { ...settings(), vaultLock: "bio" } });
+    toast("البصمة شغالة");
+    vaultListSheet();
+  };
+  const pin = document.getElementById("lkPin");
+  if (pin) pin.onclick = () => vaultPinForm(hasPin ? "change" : "set");
+  const drop = document.getElementById("lkDropPin");
+  if (drop) drop.onclick = () => vaultPinRemove();
+}
+
+/* ---------- the gate: only when he turned it on ---------- */
+async function vaultUnlockedByBio() {
+  if (V.key) return true;
+  if (!bioOn()) return false;
+  const r = await bioAsk();
+  if (r === "ok") { await loadDeviceVault(); return !!V.key; }
+  if (r === "no-finger" || r === "unavailable") {
+    // A phone that cannot ask is not a phone that locks him out.
+    await loadDeviceVault();
+    return !!V.key;
+  }
+  return false;
+}
+
+function vaultBioSheet() {
+  sheetPage("الخزنة مقفولة",
+    '<div class="empty">الخزنة مقفولة بالبصمة. حطّ إصبعك عشان تفتحها.</div>' +
+    grp("", row2({ icon: "🫆", label: "افتح بالبصمة", id: "vbAgain" }) +
+      (pinSet() ? row2({ icon: "🔐", label: "افتح بالـPIN", id: "vbPin" }) : "")));
+  const a = document.getElementById("vbAgain");
+  if (a) a.onclick = async () => {
+    const ok = await vaultUnlockedByBio();
+    if (ok) return vaultListSheet();
+    toast("البصمة مش اتقبلت");
+  };
+  const p = document.getElementById("vbPin");
+  if (p) p.onclick = () => vaultUnlockSheet();
+}
+
+const _openVault30 = openVault;
+openVault = async function () {
+  const rec = vaultRec();
+  if (rec && !rec.salt && bioOn() && !V.key) {
+    if (!(await vaultUnlockedByBio())) return vaultBioSheet();
+  }
+  return _openVault30();
+};
+
+/* A sign-in that needs a password from a fingerprint-locked vault asks for the finger first, in
+   the same tap, instead of reporting the vault as locked. */
+const _maybeSiteSignInNow30 = maybeSiteSignInNow;
+maybeSiteSignInNow = function (text) {
+  try {
+    const wantsLogin = typeof signInIntent === "function" && signInIntent(text);
+    if (wantsLogin && bioOn() && !V.key && !V.bioAsked) {
+      V.bioAsked = true;
+      vaultUnlockedByBio().then((ok) => {
+        V.bioAsked = false;
+        try { if (!_maybeSiteSignInNow30(text)) send(text); } catch (e) {}
+      }).catch(() => { V.bioAsked = false; try { _maybeSiteSignInNow30(text); } catch (e) {} });
+      return true;
+    }
+  } catch (e) {}
+  return _maybeSiteSignInNow30(text);
+};
+
+/* Leaving the app locks a fingerprint vault for real; with no lock there is nothing to clear. */
+const _lockVault30 = lockVault;
+lockVault = function (reason) {
+  if (bioOn()) {
+    V.key = null;
+    V.entries = [];
+    clearTimeout(V.timer);
+    return;
+  }
+  return _lockVault30(reason);
+};
+
+/* ---------- the one row, in the vault and in Settings ---------- */
+function paintLockRows() {
+  for (const id of ["vPinRow", "vPinRowS"]) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const lb = el.querySelector(".lb");
+    if (lb && lb.firstChild) lb.firstChild.textContent = lang() === "en" ? "Vault lock" : "قفل الخزنة";
+    const sub = el.querySelector(".sub");
+    if (sub) sub.textContent = lockSub();
+    const val = el.querySelector(".val");
+    if (val) val.textContent = lockValue();
+    el.onclick = () => vaultLockSheet();
+  }
+}
+const _vaultListSheet30 = vaultListSheet;
+vaultListSheet = function () {
+  const r = _vaultListSheet30.apply(this, arguments);
+  try { paintLockRows(); } catch (e) {}
+  return r;
+};
+const _openSettings30 = openSettings;
+openSettings = function () {
+  _openSettings30();
+  try { paintLockRows(); } catch (e) {}
+};
+try {
+  const avb = document.getElementById("av");
+  if (avb) avb.onclick = openSettings;
+  for (const b of document.querySelectorAll("button.brand")) b.onclick = openSettings;
+} catch (e) {}
+
+/* ---------- keeping the three states apart ---------- */
+const _vaultPinRemove30 = vaultPinRemove;
+vaultPinRemove = async function () {
+  await _vaultPinRemove30();
+  await saveMeta({ settings: { ...settings(), vaultLock: "none" } });
+  try { paintLockRows(); } catch (e) {}
+};
+
+Object.assign(EN, {
+  "قفل الخزنة": "Vault lock",
+  "من غير قفل": "No lock",
+  "بالبصمة": "Fingerprint",
+  "بالـPIN": "PIN",
+  "الموبايل بيسأل على بصمتك": "The phone asks for your finger",
+  "من غير قفل — الحماية على الجهاز": "No lock — the phone is the protection",
+  "الخزنة من غير قفل": "The vault has no lock",
+  "البصمة شغالة": "Fingerprint is on",
+  "البصمة مش شغالة على الموبايل ده": "Fingerprint does not work on this phone",
+  "الخزنة مقفولة بالبصمة. حطّ إصبعك عشان تفتحها.": "The vault is locked with your fingerprint. Touch the sensor to open it.",
+  "افتح بالبصمة": "Open with fingerprint",
+  "افتح بالـPIN": "Open with the PIN",
+  "البصمة مش اتقبلت": "Fingerprint was not accepted",
+  "اتلغت": "Cancelled"
+});
+
+try { applyLang(); } catch (e) {}
