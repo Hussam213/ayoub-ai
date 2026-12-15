@@ -1940,10 +1940,13 @@ openSettings = function () {
              chev: true, id: "updCheck", red: !!updInfo }) +
       (updDiag.err ? '<div class="note">' + esc(updDiag.err) + "</div>" : "") +
       (lastCrash() ? row2({ icon: setIcon("info"), label: "آخر مرة وقف", sub: String(lastCrash()).slice(0, 400), red: true, id: "crashRow" }) : "")) +
-    grp("", row2({ icon: setIcon("files"), label: "الملفات", chev: true, data: ' data-s="files"' })) +
+    grp("", row2({ icon: "🔖", label: "المحفوظات", value: savedMsgs().length ? String(savedMsgs().length) : "", chev: true, id: "savedRow" }) +
+      row2({ icon: setIcon("files"), label: "الملفات", chev: true, data: ' data-s="files"' })) +
     grp("", row2({ icon: setIcon("signout"), label: "تسجيل الخروج", red: true, chev: true, data: ' data-s="signout"' }));
   sheetPage("Aybo", body);
   for (const b of $("sheet").querySelectorAll("[data-s]")) b.onclick = () => settingsGo(b.dataset.s);
+  const sr = $("savedRow");
+  if (sr) sr.onclick = () => sheetSaved();
   const cr = $("crashRow");
   if (cr) cr.onclick = () => { try { localStorage.removeItem("ay_crash"); } catch (e) {} openSettings(); };
   const uc = $("updCheck");
@@ -3651,6 +3654,7 @@ function openMsgMenu(id) {
   if ((m.text || "").trim()) acts.push(row2({ icon: "📋", label: "انسخ النص", id: "mmCopy" }));
   acts.push(row2({ icon: "🙂", label: "أي إيموجي", id: "mmEmoji" }));
   if ((m.text || "").trim()) acts.push(row2({ icon: "↗️", label: "شارك", id: "mmShare" }));
+  acts.push(row2({ icon: "🔖", label: isSaved(m.id) ? "شيلها من المحفوظات" : "احفظ الرسالة", id: "mmSave" }));
   const firstLink = (String(m.text || "").match(/https?:\/\/[^\s<>"'«»)]+/) || [""])[0];
   if (firstLink) acts.push(row2({ icon: "🔗", label: "انسخ اللينك", id: "mmLink" }));
   acts.push(row2({ icon: "💬", label: "رد في ثريد", id: "mmThread" }));
@@ -3668,6 +3672,8 @@ function openMsgMenu(id) {
   for (const b of $("sheet").querySelectorAll("[data-r]")) b.onclick = () => { toggleReaction(id, b.dataset.r); closeSheet(); };
   const em = document.getElementById("mmEmoji");
   if (em) em.onclick = () => { closeSheet(); pickEmoji(id); };
+  const sv = document.getElementById("mmSave");
+  if (sv) sv.onclick = () => { closeSheet(); toggleSave(id); };
   const lk = document.getElementById("mmLink");
   if (lk) lk.onclick = () => { closeSheet(); navigator.clipboard.writeText(firstLink).then(() => toast("اتنسخ اللينك")).catch(() => toast("مش قادر أنسخ هنا")); };
   const sh = document.getElementById("mmShare");
@@ -3688,6 +3694,45 @@ document.addEventListener("click", (e) => {
   e.stopPropagation();
   openMsgMenu(b.dataset.i);
 }, true);
+/* ---------- saved messages ----------
+   A message worth keeping should not need scrolling to find again. Saved messages live in the
+   chat document like everything else, so they survive a reinstall and follow him to another phone. */
+function savedMsgs() { return Array.isArray(S.meta.saved) ? S.meta.saved : []; }
+function isSaved(id) { return savedMsgs().some((x) => x.id === id); }
+
+async function toggleSave(id) {
+  const m = S.msgs.find((x) => x.id === id);
+  if (!m) return;
+  const before = savedMsgs();
+  const had = before.some((x) => x.id === id);
+  const list = had ? before.filter((x) => x.id !== id)
+    : [{ id, role: m.role, ts: m.ts || now(), text: String(m.text || "").slice(0, 2000) }, ...before].slice(0, 200);
+  await saveMeta({ saved: list });
+  toast(had ? "اتشالت من المحفوظات" : "اتحفظت في المحفوظات");
+}
+
+function sheetSaved() {
+  const list = savedMsgs();
+  if (!list.length) {
+    sheetPage("المحفوظات", '<div class="empty">مفيش حاجة محفوظة لسه. من أي رسالة: ⋯ ← احفظ الرسالة.</div>');
+    return;
+  }
+  const rows = list.map((x) => {
+    const snip = String(x.text || "").replace(/\s+/g, " ").slice(0, 90);
+    return '<button class="trow" data-open="' + x.id + '"><span class="tico">' + (x.role === "ai" ? "🤖" : "👤") + '</span>' +
+      '<span class="tt"><span class="tn">' + esc(snip) + '</span><span class="td">' + whenAr(x.ts) + '</span></span></button>' +
+      '<button class="trow" data-unsave="' + x.id + '"><span class="tico">🗑️</span><span class="tt"><span class="tn">شيلها من المحفوظات</span></span></button>';
+  }).join("");
+  sheetPage("المحفوظات", rows);
+  for (const b of $("sheet").querySelectorAll("[data-unsave]")) b.onclick = async () => { await toggleSave(b.dataset.unsave); sheetSaved(); };
+  for (const b of $("sheet").querySelectorAll("[data-open]")) b.onclick = () => {
+    closeSheet();
+    const row = document.querySelector('#list .row[data-i="' + b.dataset.open + '"]');
+    if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("hit"); setTimeout(() => row.classList.remove("hit"), 1600); }
+    else toast("الرسالة دي مش ظاهرة في الشات دلوقتي.");
+  };
+}
+
 /* ---------- Topics, rebuilt, and a first screen that says what this is ----------
    The topics sheet was a list of plain rows with no way to do anything to a topic. Now it is
    the same card language as the connectors sheet, and every topic has a real menu: rename it,
@@ -5247,6 +5292,9 @@ const EN = {
   "حدث": "Refresh",
   "سلام": "Hello",
   "شارك": "Share",
+  "المحفوظات": "Saved",
+  "احفظ الرسالة": "Save the message",
+  "شيلها من المحفوظات": "Remove from saved",
   "انسخ اللينك": "Copy the link",
   "بحث في الرسايل": "Search messages",
   "اكتب اللي بتدور عليه": "Type what you are looking for",
