@@ -6717,3 +6717,64 @@ maybeSiteSignInNow = function (text) {
   } catch (e) {}
   return _maybeSiteSignInNow33(text);
 };
+/* ---------- part34: the session stays until he says close ----------
+   Cookies and the hidden browser's session are kept on the phone and reused for every later action
+   on that site. Nothing times out and nothing clears on its own: only an explicit "close the
+   session", in any wording, ends it — and that is confirmed in the chat like every other fact. */
+
+const V_CLOSE = ["اقفل الجلسه", "اقفل جلسه", "اقفل السيشن", "اقفل سيشن", "اقفل السشن", "اقفل الحساب", "اقفل حسابي",
+  "اقفل جلستي", "قفل الجلسه", "انهي الجلسه", "خلص الجلسه", "اقفل الدخول", "اطلع من الحساب", "اخرج من الحساب",
+  "اطلع من الموقع", "اخرج من الموقع", "سجل خروج", "تسجيل خروج", "خروج من الحساب", "خروج",
+  "log out", "logout", "sign out", "signout", "close the session", "end the session", "close session"];
+
+function closeSessionIntent(text) {
+  const t = normIntent(text);
+  if (!t) return false;
+  if (hasAnyOf(t, ["اقفل", "قفل", "انهي", "خلص", "اطلع", "اخرج", "سجل خروج", "تسجيل خروج", "log out", "logout", "sign out", "signout", "close", "end"])) {
+    if (hasAnyOf(t, ["جلسه", "جلست", "سيشن", "سشن", "الحساب", "حسابي", "الموقع", "session", "خروج", "logout", "signout", "log out", "sign out"])) return true;
+  }
+  return hasAnyOf(t, ["logout", "sign out", "signout"]);
+}
+
+const _intentOf34 = intentOf;
+intentOf = function (text) {
+  if (closeSessionIntent(text)) return "close";
+  return _intentOf34(text);
+};
+
+/* Only this closes a session. Everything else leaves the cookies where they are. */
+async function closeSession(host) {
+  const h = String(host || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const N = window.Native;
+  let res = "web";
+  try { if (N && N.clearSession) res = N.clearSession(h); } catch (e) {}
+  if (res === "web") {
+    try {
+      const c = await navigator.clipboard.writeText("");
+      res = "web";
+    } catch (e) {}
+  }
+  const where = h || "كل المواقع";
+  if (String(res).indexOf("cleared") === 0) sysSay("قفلت جلسة " + where + " ومسحت الكوكيز بتاعتها. أي دخول عليها بعد كده هيحتاج بيانات من جديد.");
+  else if (res === "all") sysSay("قفلت كل الجلسات ومسحت الكوكيز. أي دخول على أي موقع بعد كده هيحتاج بيانات من جديد.");
+  else if (res === "web") sysSay("قفل الجلسة بيشتغل في تطبيق الأندرويد بس. على المتصفح الكوكيز بتاعت الموقع نفسه، مش بتاعتي.");
+  else sysSay("حاولت أقفل جلسة " + where + " ومعرفتش: " + String(res).slice(0, 120));
+}
+
+const _maybeSiteSignInNow34 = maybeSiteSignInNow;
+maybeSiteSignInNow = function (text) {
+  try {
+    if (closeSessionIntent(text)) {
+      const site = (typeof siteFromText === "function" ? siteFromText(text) : "") || "";
+      if (typeof recordUserMessage === "function") recordUserMessage(text);
+      try { const box = $("inp"); if (box) { box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true })); } } catch (e) {}
+      closeSession(site);
+      return true;
+    }
+  } catch (e) {}
+  return _maybeSiteSignInNow34(text);
+};
+
+Object.assign(EN, {
+  "قفلت جلسة ": "Closed the session for "
+});
