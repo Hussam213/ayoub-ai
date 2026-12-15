@@ -829,6 +829,15 @@ async function aiReply(job) {
     throw new Error(err || "مش قادر أوصل للمساعد");
   }
   acc = cleanSources(acc);
+  // One answer, one bubble: an identical reply right after another is the same answer arriving
+  // twice, not a second thought.
+  const prevAi = [...S.msgs].reverse().find((m) => m.role === "ai" && m.id !== aiId && String(m.text || "").trim());
+  if (prevAi && String(prevAi.text || "").trim() === acc.trim() && now() - (prevAi.ts || 0) < 90000) {
+    S.msgs = S.msgs.filter((m) => m.id !== aiId);
+    render();
+    S.states[job.msgId] = "answered"; saveStates();
+    return;
+  }
   rec.text = acc;
   await flush(true);
   S.states[job.msgId] = "answered"; saveStates();
@@ -6986,7 +6995,8 @@ window.onSiteShot = async (b64, url, label, why, text) => {
     const ask = "دي صورة الصفحة " + (name || "") + (url ? " (" + url + ")" : "") + "." +
       (page ? " ونص الصفحة اللي اتقري منها: «" + page + "»." : " والنص اللي اتقري منها فاضي.") +
       (ask0 ? " سؤالي: " + ask0 + " — جاوبني من نص الصفحة والصورة نفسها، ولو حاجة مش موجودة فيها قول إنها مش موجودة."
-            : " بص على الصورة وقول لي إيه اللي فيها وإيه اللي محتاج أعرفه، من غير ما تخترع حاجة مش ظاهرة.");
+            : " بص على الصورة وقول لي إيه اللي فيها في سطرين بالكتير.") +
+      " ماتشرحش ليه الصورة شكلها كذا، وماتقولش إن الصورة ناقصة أو إن الصفحة لسه بتحمّل.";
     const msgId = nid();
     const rec = { id: msgId, role: "user", ts: now(), text: ask, threadId: S.thread || null, media: null, hidden: true };
     S.msgs.push(rec);

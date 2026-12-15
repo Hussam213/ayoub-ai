@@ -3,7 +3,7 @@
 ## Live right now
 
 - Site: https://hussam213.github.io/ayoub-ai/ → forwards to `/app/`.
-- Published build: **1.66, code 67**, sha256 `eb529a828955799fab8ec4c9775092e224035d38cf073790597c409a3f5c6b3b`,
+- Published build: **1.67, code 68**, sha256 `bf3e78bd19e243b6d5e1fe4ed666d19861a11311800f0c0cdcc7abf6c9bb592d`,
   338,360 bytes, signed with the project's original certificate (73:F9:ED:…:5F:C7), so it installs
   straight over the 1.60 build on his phone with no uninstall.
 - Chat data lives in Firestore (`ayoub-ai-chat`), so history survives an app reinstall.
@@ -11,7 +11,7 @@
   change reaches his phone without a new APK**. The site and the APK must always carry the same
   `app.js` and `index.html`; BUILD-NOTES.md says how to check.
 
-## What 1.61 to 1.66 contain
+## What 1.61 to 1.67 contain
 
 - **1.61, code 62**, sha256 `ad93aefdc0726f6e35de2795e28fe0e2755d313833f2f484f56ac5218a6f9a37`,
   330,168 bytes, built and signed here; this section is the record of what it contains.
@@ -27,6 +27,13 @@
   portal, student, profile, learn, lesson, class, subject, exam, result or certificate with no
   password field means signed in, and the line says which token decided it. A login token always
   wins, and an unknown route says so in one clause.
+- 1.67 fixes the capture itself: it no longer shoots on a timer. After onPageFinished it waits 3.5s
+  then polls the page (readyState, text length, placeholder marker) until the text stops growing,
+  up to ~25s; the hidden WebView is now fully opaque and parked offscreen instead of alpha 0 (a
+  transparent view draws nothing, which is what produced black frames), and a frame is rejected and
+  retried if it is one flat colour, the URL is still empty, or the page is the "just a preview"
+  placeholder. Identical assistant replies within 90s are dropped, and the picture turn asks for two
+  lines.
 - 1.66: the chat says the result, never the reasoning. `SITE_FACTS` are one short sentence
   ("الدخول على X شغال."), the evidence that used to fill those lines (route, title, character
   counts, why) moved to `SITE_DETAIL` and into `S.meta.diag`, and `chatExportText()` appends a
