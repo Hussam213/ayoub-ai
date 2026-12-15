@@ -241,6 +241,8 @@ async function startChat() {
     S.msgs = fromServer.concat(localOnly).sort((a, b) => (a.ts || 0) - (b.ts || 0));
     S.ready = true;
     render();
+    // One pass over the old page-context records, on the first load after this build.
+    try { if (!S.ctxCleanTried) { S.ctxCleanTried = true; cleanHiddenContextOnce(); } } catch (e) {}
     maybeNameThreads();
     if (S.pending.length && navigator.onLine) drainPending();
   }, (err) => { console.warn("msgs", err.message); toast(errAr(err)); });
@@ -7539,3 +7541,45 @@ maybeSiteSignInNow = function (text) {
   try { if (maybePageActNow(text)) return true; } catch (e) {}
   return _maybeSiteSignInNow37(text);
 };
+
+/* ---------- part38: the old hidden context lines, removed once ----------
+   Every page capture used to be written into his history as a message from him: the page text and
+   the instruction, marked hidden so the app never drew it. The export did draw it, so his own
+   transcript said he had written the app's words. This deletes exactly those records — role user,
+   hidden, carrying the page-text block — once per account, and touches nothing else. */
+
+const CTX_CLEAN = 1;
+
+async function cleanHiddenContextOnce() {
+  try {
+    if (!S.db || !S.uid) return;
+    if (Number((S.meta && S.meta.ctxClean) || 0) >= CTX_CLEAN) return;
+    let gone = [];
+    try {
+      const docs = await getDocs(msgsCol());
+      docs.forEach((d) => {
+        const m = d.data() || {};
+        if (m.role !== "user" || m.hidden !== true) return;
+        const t = String(m.text || "");
+        if (!/دي صورة الصفحة|ونص الصفحة اللي اتقري منها|والنص اللي اتقري منها فاضي/.test(t)) return;
+        gone.push(d.id);
+      });
+    } catch (e) { return; }   // no read: try again on the next open, nothing is marked done
+    let removed = 0;
+    for (let i = 0; i < gone.length; i++) {
+      try { await deleteDoc(doc(S.db, ...msgPath(), "messages", gone[i])); removed++; } catch (e) {}
+    }
+    if (removed) {
+      const ids = new Set(gone);
+      S.msgs = S.msgs.filter((m) => !ids.has(m.id));
+      try { render(); } catch (e) {}
+    }
+    S.meta = { ...S.meta, ctxClean: CTX_CLEAN };
+    try { await setDoc(doc(S.db, ...msgPath()), { ctxClean: CTX_CLEAN }, { merge: true }); } catch (e) {}
+    diagAdd("cleanup", "hidden-context", "شال " + removed + " من " + gone.length, "");
+    // One line, and only when something was actually removed: his history changed under him.
+    if (removed) sysSay("شلت " + removed + " رسالة قديمة كانت متسجلة باسمك من غير ما تكتبها.");
+  } catch (e) {
+    diagAdd("cleanup", "hidden-context", "فشل: " + String((e && e.message) || e).slice(0, 120), "");
+  }
+}

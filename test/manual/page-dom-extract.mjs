@@ -1,6 +1,6 @@
 // Pull the exact click/type scripts out of Page.java so the test runs the shipped code.
 import fs from 'node:fs';
-const SRC = fs.readFileSync('new URL('../android/page/Page.java', import.meta.url).pathname', 'utf8');
+const SRC = fs.readFileSync(new URL('../../android/page/Page.java', import.meta.url), 'utf8');
 
 function decode(lit) {
   let out = '';
