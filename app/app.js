@@ -4293,6 +4293,24 @@ function maybeSiteSignInNow(text) {
       aiSay("فيه حساب محفوظ لـ " + (e.site || site) + " على الموبايل. افتح الخزنة بالـPIN وأنا أسجّل دخولك على طول.");
       return true;
     }
+    // He asked for this plainly: the app signs in by itself, not him. A saved login that is not
+    // locked goes straight to the site, filled and submitted, and the app reports the result.
+    if (e && !e.locked && e.user && e.pass) {
+      const url2 = /^https?:\/\//.test(e.site) ? e.site : "https://" + e.site;
+      const host2 = String(e.site).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+      if (N && N.signIn) {
+        // Nothing opens on his screen: the login is typed into the site in the background, and the
+        // app says what came back. He asked for exactly this.
+        if (typeof sysSay === "function") sysSay("بسجّل الدخول على " + host2 + " في الخلفية بالحساب المحفوظ. مش هيفتح عندك حاجة، وهقولك النتيجة من الموقع نفسه.");
+        const r = N.signIn(url2, e.user, e.pass, host2);
+        if (r !== "started" && typeof sysSay === "function") sysSay("معرفتش أبدأ الدخول في الخلفية على " + host2 + ". لو الموقع ده محتاج صفحة ظاهرة، قولّي وأنا أفتحه لك.");
+        return true;
+      }
+      // An older wrapper has no background sign-in: open it visibly rather than do nothing.
+      if (typeof sysSay === "function") sysSay("النسخة اللي على الموبايل لسه مش بتسجّل في الخلفية، فهفتح " + host2 + " وأنا أكمّل.");
+      N.openSite(url2, e.user, e.pass, host2);
+      return true;
+    }
     maybeSiteSignIn(text);
     const ov = document.getElementById("ov");
     const opened = !!(ov && ov.classList.contains("on"));
@@ -6466,7 +6484,38 @@ try { applyLang(); } catch (e) {}
    conversation as the app's own line. The assistant relays that; with no report it has to say it
    does not know yet. */
 
+/* The close check sends host|what it saw|path: the sentence says what was seen, and only then
+   what it means. Nothing here upgrades a guess into a result. */
+function factParts(d) {
+  const a = String(d || "").split("|");
+  return { host: (a[0] || "").trim(), seen: (a[1] || "").trim(), path: (a[2] || "").trim() };
+}
+
 const SITE_FACTS = {
+  signedin: (d) => {
+    const p = factParts(d);
+    return "فحصت " + p.host + " بنفس الجلسة: الصفحة فيها " + (p.seen || "زرار خروج") + "، يعني الدخول شغال.";
+  },
+  needslogin: (d) => {
+    const p = factParts(d);
+    return "فحصت " + p.host + " بنفس الجلسة: الصفحة فيها " + (p.seen || "خانة كلمة سر") + "، يعني لسه محتاج تسجيل دخول.";
+  },
+  unknown: (d) => {
+    const p = factParts(d);
+    return "فحصت " + p.host + " بنفس الجلسة: " + (p.seen || "الصفحة مش واضحة") + ". مش قادر أقول إن الدخول نجح، ومش قادر أنفيه.";
+  },
+  googleonly: (d) => {
+    const p = factParts(d);
+    return "الموقع " + p.host + " بيسجّل الدخول بجوجل، وده محتاج صفحة ظاهرة، فمش هقدر أسجّله في الخلفية. لو عايز، افتحه بنفسك من المتصفح.";
+  },
+  nocreds: (d) => {
+    const p = factParts(d);
+    return "مفيش بيانات دخول محفوظة لـ " + (p.host || "الموقع") + "، فمش هفتح حاجة. ضيف الحساب في الخزنة مرة واحدة وأنا أسجّله لوحدي.";
+  },
+  checkfail: (d) => {
+    const p = factParts(d);
+    return "حاولت أفحص " + (p.host || "الموقع") + " بعد ما قفلت المتصفح ومعرفتش: " + (p.seen || String(d || "").slice(0, 120));
+  },
   opened: (d) => "فتحت " + d + " في المتصفح.",
   filled: (d) => "لقيت خانة الإيميل في " + d + " وكتبت اللي محفوظ، وبستنى الخطوة اللي بعدها.",
   submitted: (d) => "كتبت بيانات الدخول في " + d + " ودوست دخول. مش معايا أي تأكيد من الموقع إن الدخول نجح.",
