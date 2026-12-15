@@ -2172,6 +2172,17 @@ vaultUse = async function (id) {
   if (!e) return;
   vaultTouch();
   const url = /^https?:\/\//.test(e.site) ? e.site : "https://" + e.site;
+  // In the app, tapping a saved site signs in inside the hidden browser and reports what it saw.
+  // A new tab and a copied password is the browser fallback, never what the app does.
+  const NB = window.Native;
+  if (isWrapper && NB && NB.signIn) {
+    let r = "";
+    try { r = String(NB.signIn(url, e.user, e.pass, e.site) || ""); } catch (err) { r = "err:" + err; }
+    try { closeSheet(); } catch (err) {}
+    if (r.indexOf("started") === 0) sysSay("بسجّل الدخول على " + e.site + " في الخلفية من غير ما أفتح حاجة قدامك. النتيجة هتوصلك هنا من التطبيق نفسه.");
+    else sysSay("حاولت أبدأ الدخول على " + e.site + " ومعرفتش: " + String(r).replace(/^err:/, "").slice(0, 140));
+    return;
+  }
   try { await navigator.clipboard.writeText(e.pass); setTimeout(() => { navigator.clipboard.writeText("").catch(() => {}); }, 25000); } catch (err) {}
   window.open(url, "_blank", "noopener");
   sheetPage("الدخول",
@@ -6528,8 +6539,15 @@ const SITE_FACTS = {
   },
   unknown: (d) => {
     const e = evidence(d);
-    return "فحصت " + e.host + ": الصفحة " + (e.kv.url || "/") + "، العنوان «" + (e.kv.title || "بدون عنوان") + "»، خانة كلمة سر: " +
-      (e.kv.pw === "1" ? "أيوه" : "لأ") + "، زرار خروج: " + (e.kv.out === "1" ? "أيوه" : "لأ") + "، نص الصفحة " + (e.kv.len || "0") + " حرف، والمسار مش مسار دخول ولا مسار محتاج جلسة. مش قادر أقول إن الدخول نجح.";
+    const len = e.kv.len || "0";
+    const head = "فحصت " + e.host + ": الصفحة " + (e.kv.url || "/") + "، العنوان «" + (e.kv.title || "بدون عنوان") + "»، خانة كلمة سر: " +
+      (e.kv.pw === "1" ? "أيوه" : "لأ") + "، زرار خروج: " + (e.kv.out === "1" ? "أيوه" : "لأ") + "، ";
+    // Zero characters is not a shrug: the page returned no content at all, and that is a fact
+    // about the page, not about whether the sign-in worked.
+    if (len === "0") return head + "ونص الصفحة 0 حرف — يعني الصفحة نفسها مجابتش أي محتوى، مش إني مش عارف الدخول نجح ولا لأ.";
+    return head + "نص الصفحة " + len + " حرف" +
+      (e.kv.ilen === "0" ? " (اللي بيترسم منها على الشاشة: 0 — الصفحة بتحمّل نص بس مش بترسمه)" : "") +
+      "، والمسار مش مسار دخول ولا مسار محتاج جلسة. مش قادر أقول إن الدخول نجح.";
   },
   googleonly: (d) => {
     const p = factParts(d);
@@ -6760,12 +6778,8 @@ async function closeSession(host) {
   const N = window.Native;
   let res = "web";
   try { if (N && N.clearSession) res = N.clearSession(h); } catch (e) {}
-  if (res === "web") {
-    try {
-      const c = await navigator.clipboard.writeText("");
-      res = "web";
-    } catch (e) {}
-  }
+  // Nothing else happens here. An earlier version wrote an empty string to the clipboard on this
+  // path, which wiped whatever he had copied, for no reason and with nothing to show for it.
   const where = h || "كل المواقع";
   if (String(res).indexOf("cleared") === 0) sysSay("قفلت جلسة " + where + " ومسحت الكوكيز بتاعتها. أي دخول عليها بعد كده هيحتاج بيانات من جديد.");
   else if (res === "all") sysSay("قفلت كل الجلسات ومسحت الكوكيز. أي دخول على أي موقع بعد كده هيحتاج بيانات من جديد.");
