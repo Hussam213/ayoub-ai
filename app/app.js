@@ -6010,6 +6010,17 @@ async function reencryptVault(key, extra, drop) {
 openVault = async function () {
   const rec = vaultRec();
   if (!rec) {
+    // A vault is only created once his settings have really arrived, and only after the server
+    // itself says there is none: creating one on a guess is how saved logins disappear.
+    if (!S.ready) {
+      await new Promise((r) => setTimeout(r, 900));
+      if (!S.ready) { toast("بجيب بياناتك… جرّب تاني بعد لحظة"); return; }
+    }
+    try {
+      const fresh = await getDoc(doc(S.db, ...msgPath()));
+      const onServer = fresh && fresh.exists() ? (fresh.data() || {}).vault : null;
+      if (onServer) { S.meta = { ...S.meta, vault: onServer }; return openVault(); }
+    } catch (e) {}
     try { await createDeviceVault(); return vaultListSheet(); }
     catch (e) { return vaultSetupSheet(); } // no local storage: the PIN is the only honest option
   }
@@ -6193,6 +6204,10 @@ try { document.addEventListener("visibilitychange", () => { if (!document.hidden
 
 Object.assign(EN, {
   "PIN للخزنة": "Vault PIN",
+  "الخزنة بتتفتح على طول — حماية الجهاز بس": "The vault opens right away — the phone is the protection",
+  "PIN بيتحول لمفتاح على الجهاز": "The PIN becomes a key on this device",
+  "شيل الـPIN الأول": "Remove the PIN first",
+  "بجيب بياناتك… جرّب تاني بعد لحظة": "Loading your settings — try again in a moment",
   "مفعّل": "On",
   "مطفي": "Off",
   "حدد PIN للخزنة": "Set a vault PIN",
