@@ -7644,22 +7644,31 @@ async function cleanHiddenContextOnce() {
   }
 }
 
+
 /* ---------- part39: the sign-in verdict, from the page itself ----------
    After a sign-in submit the app used to say only that the button was pressed («دوست دخول على X.»),
    which says nothing about whether he is in, and the model filled that gap with a hedge («تمت
    محاولة تسجيل الدخول… وفي انتظار تأكيد النظام»). The app now checks the page it landed on and
-   says the verdict: signed in, not signed in, or honestly unknown. The route, a password field
-   still on the page, and whether the page has real content are the evidence; the detail goes to
-   the log, the verdict goes to him. */
+   says the verdict: signed in, not signed in, or honestly unknown.
 
-const PGV = { on: false, host: "", url: "", timer: 0 };
+   Two rules keep the verdict honest:
+   - if the sign-in path itself reports a verdict, that one wins and this check stands down;
+   - "not signed in" needs a login route to say it. A page with real content that is neither a
+     login route nor a known signed-in route is «مش عارف», because a wrong "failed" makes him act
+     on something that is not true. */
+
+const PGV = { on: false, host: "", url: "", timer: 0, native: null, said: null };
+const VERDICT_KINDS = ["signedin", "needslogin", "unknown", "otherfactor"];
 
 function verdictOf(url, text, els) {
   const r = routeVerdict(url || "");
   const pw = /(^|\n)\s*password:/i.test(String(els || ""));
   const len = String(text || "").length;
-  if (pw || r.login) return "needslogin";
-  if (len >= 250 && r.auth) return "signedin";
+  const content = len >= 250;
+  // A login route that is still asking is the only strong "not signed in".
+  if (r.login && (pw || !content)) return "needslogin";
+  // No password field, real content, and a route the app knows is behind a login.
+  if (!pw && content && r.auth) return "signedin";
   return "unknown";
 }
 
@@ -7672,6 +7681,7 @@ function verdictLine(host, kind) {
 
 function sayVerdict(host, kind, seen) {
   const line = verdictLine(host, kind);
+  PGV.said = { host: host, kind: kind, at: now() };
   try { diagAdd(kind, host, String(seen || "").slice(0, 400), line); } catch (e) {}
   try { siteFactRemember(host, kind, String(seen || "").slice(0, 300)); } catch (e) {}
   try { sysSay(line); } catch (e) {}
@@ -7683,7 +7693,7 @@ function verifySignIn(host, url) {
   const N = window.Native;
   if (!N || !N.pageCmd) return false;
   const target = url && /^https?:\/\//.test(url) ? url : ("https://" + String(host || "").replace(/^https?:\/\//, "") + (url && !/^https?:/.test(url) ? url : ""));
-  PGV.on = true; PGV.host = host || ""; PGV.url = target;
+  PGV.on = true; PGV.host = host || ""; PGV.url = target; PGV.native = null;
   clearTimeout(PGV.timer);
   PGV.timer = setTimeout(function () {
     if (PGV.on) { PGV.on = false; sayVerdict(PGV.host, "unknown", "الصفحة ماردّتش على الفحص"); }
@@ -7697,12 +7707,21 @@ const _onSiteFact39 = window.onSiteFact;
 window.onSiteFact = function (f) {
   try {
     const kind = String((f && f.kind) || "");
+    const detail = String((f && f.detail) || "");
+    const host = detail.split("|")[0].replace(/^www\./, "").trim();
     if (kind === "submitted") {
-      const detail = String((f && f.detail) || "");
-      const host = detail.split("|")[0].replace(/^www\./, "").trim();
       const e = evidence(detail);
       const path = factParts(detail).path || "";
       if (verifySignIn(host, e.kv.url || path)) return;
+    }
+    if (VERDICT_KINDS.indexOf(kind) >= 0) {
+      // The sign-in path answered for itself: its verdict wins, and this check stands down.
+      PGV.native = { host: host, kind: kind, at: now() };
+      if (PGV.on) {
+        PGV.on = false; clearTimeout(PGV.timer);
+        try { window.Native.pageCmd("close", ""); } catch (e) {}
+      }
+      if (PGV.said && PGV.said.host === host && PGV.said.kind === kind && now() - PGV.said.at < 45000) return;
     }
   } catch (err) {}
   return _onSiteFact39.apply(this, arguments);
@@ -7713,6 +7732,11 @@ window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
   try {
     if (PGV.on && !PG.on) {
       PGV.on = false; clearTimeout(PGV.timer);
+      // A verdict from the sign-in path arrived while this page was loading: it is the authority.
+      if (PGV.native && PGV.native.host === PGV.host && now() - PGV.native.at < 60000) {
+        try { window.Native.pageCmd("close", ""); } catch (e) {}
+        return;
+      }
       if (cmd === "open") {
         const pw = /(^|\n)\s*password:/i.test(String(els || ""));
         const seen = "url=" + (href || "") + " title=" + (title || "") + " pw=" + (pw ? "1" : "0") + " len=" + String(text || "").length + (ok ? "" : " why=" + why);

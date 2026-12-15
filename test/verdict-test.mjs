@@ -33,15 +33,17 @@ function harness(opts) {
   const cmds = [];
   const win = {
     Native: { pageCmd(cmd, arg) { cmds.push([cmd, arg]); } },
-    onSiteFact: function () { said.push('SUBMIT-LINE'); }   // the old handler, must not be reached
+    onSiteFact: function () { said.push('SUBMIT-LINE'); },   // the old handler, must not be reached
+    onPageResult: function () { said.push('OLD-PAGE-RESULT'); }
   };
   const factory = new Function(
-    'window', 'sysSay', 'diagAdd', 'siteFactRemember', 'PG', 'routeVerdict',
+    'window', 'sysSay', 'diagAdd', 'siteFactRemember', 'PG', 'routeVerdict', 'now',
     SRC.replace(/function verdictOf/, 'function verdictOf') + '\nreturn { onSiteFact: window.onSiteFact, onPageResult: window.onPageResult, verdictOf, verdictLine };'
   );
   const api = factory(
     win, (t) => said.push(t), () => {}, () => {}, { on: false },
-    new Function(grabConst('LOGIN_TOKENS') + grabConst('AUTH_TOKENS') + grabFn('routeVerdict') + ' return routeVerdict;')()
+    new Function(grabConst('LOGIN_TOKENS') + grabConst('AUTH_TOKENS') + grabFn('routeVerdict') + ' return routeVerdict;')(),
+    () => Date.now()
   );
   return { api, win, said, cmds };
 }
@@ -64,6 +66,23 @@ const check = (n, p, x) => cases.push([n, p, x]);
   h.api.onSiteFact({ kind: 'submitted', detail: 'portal.example.com|url=https://portal.example.com/dashboard' });
   h.api.onPageResult('open', true, '', 'https://portal.example.com/dashboard', 'Dashboard', 'y'.repeat(900), 'link: Courses\nbutton: Sign out', '');
   check('a dashboard with content and no password field means signed in', h.said.length === 1 && /شغال\.$/.test(h.said[0]), JSON.stringify(h.said));
+}
+
+// 2b. A password field on a page that is not a login route is not a failure (change-password).
+{
+  const h = harness();
+  h.api.onSiteFact({ kind: 'submitted', detail: 'portal.example.com|url=https://portal.example.com/settings/security' });
+  h.api.onPageResult('open', true, '', 'https://portal.example.com/settings/security', 'Security', 'z'.repeat(900), 'password: Current password\nbutton: Save', '');
+  check('a password field on a settings page is not "failed"', h.said.length === 1 && /مش عارف/.test(h.said[0]), JSON.stringify(h.said));
+}
+
+// 2c. The sign-in path reports its own verdict while our check is loading: it wins.
+{
+  const h = harness();
+  h.api.onSiteFact({ kind: 'submitted', detail: 'portal.example.com|url=https://portal.example.com/login' });
+  h.api.onSiteFact({ kind: 'signedin', detail: 'portal.example.com|url=https://portal.example.com/dashboard' });
+  h.api.onPageResult('open', true, '', 'https://portal.example.com/login', 'Login', 'x'.repeat(300), 'password: pass', '');
+  check('the sign-in path verdict wins over the fresh-load check', h.said.filter((t) => /الدخول على/.test(t)).length === 0, JSON.stringify(h.said));
 }
 
 // 3. Nothing conclusive: say so, do not guess.
