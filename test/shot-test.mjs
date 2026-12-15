@@ -189,5 +189,17 @@ for (const t of no) check("not a screenshot request: " + t, api.shotIntent(t) ==
   check("the link keeps its path", env.log.shots[0] && env.log.shots[0][0] === "https://me-portal.qureo.education/login", JSON.stringify(env.log.shots));
 }
 
+
+// 8) the site's own "just a preview" placeholder is never posted as the page
+{
+  const { env, api: a } = makeEnv({ native: true });
+  await a.onSiteShot("BASE64", "https://me-portal.qureo.education/login", "me-portal.qureo.education", "", "This is just a preview");
+  check("placeholder: nothing posted", env.log.images.length === 0, JSON.stringify(env.log.images));
+  check("placeholder: it asks for another capture", (env.log.shots || []).length === 1, JSON.stringify(env.log.shots));
+  check("placeholder: no model turn yet", (env.log.jobs || []).length === 0);
+  await a.onSiteShot("BASE64", "https://me-portal.qureo.education/login", "me-portal.qureo.education", "", "This is just a preview");
+  check("placeholder twice: one short sentence, still nothing posted", env.log.images.length === 0 && env.log.said[env.log.said.length - 1] === "معرفت أصوّر الصفحة.", JSON.stringify(env.log.said));
+}
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

@@ -93,5 +93,30 @@ const check = (name, ok, extra) => {
   check("a message without an answer still goes through", log.replied === 1, String(log.replied));
 }
 
+
+// ---------- 4) the model's context never reaches the bubble ----------
+{
+  const code = cut("function stripContext(text) {", "function cleanSources(text) {") +
+               cut("function shortReply(text, max) {", "async function aiReply(job)");
+  const { stripContext, shortReply } = new Function(code + "\nreturn { stripContext, shortReply };")();
+  // the exact shape his screenshots showed
+  const echoed = "فتحت اللينك وأهي صورة الصفحة.\n\n(الصورة دي من غير تسجيل دخولك، مش من جلسةك.)" +
+    "[من التطبيق — حقيقة من التطبيق نفسه، مش كلام المستخدم] بصوّر me-portal.qureo.education…" +
+    "[من التطبيق — حقيقة من التطبيق نفسه، مش كلام المستخدم] دي صورة me-portal.qureo.education\n\n" +
+    "ونص الصفحة اللي اتقري منها: «QUREO for SPRIX LEARNING JavaScript 4»";
+  const out = stripContext(echoed);
+  check("no bracketed app annotation survives", out.indexOf("[من التطبيق") < 0, out);
+  check("no 'حقيقة من التطبيق' survives", out.indexOf("حقيقة من التطبيق") < 0, out);
+  check("no page-text marker survives", out.indexOf("ونص الصفحة") < 0, out);
+  check("no picture annotation survives", out.indexOf("دي صورة") < 0, out);
+  check("the answer itself is kept", out.indexOf("فتحت اللينك") === 0, out);
+
+  const para = "الصفحة دي فيها كورس جافاسكريبت كامل. ".repeat(12);
+  const short = shortReply(para, 220);
+  check("a paragraph after a picture is cut to one short line", short.length <= 240, short.length + " chars");
+  check("and it ends like a sentence", /[.؟!…]$/.test(short), short.slice(-12));
+  check("a short answer is left alone", shortReply("الدرس الأول عن المتغيرات.", 220) === "الدرس الأول عن المتغيرات.");
+}
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
