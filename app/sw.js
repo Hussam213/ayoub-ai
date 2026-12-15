@@ -1,5 +1,5 @@
 const CORE = ["./", "./index.html", "./app.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
-const V = "ayoubai-v4";
+const V = "ayoubai-v5";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(V).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -46,10 +46,12 @@ self.addEventListener("fetch", (event) => {
     })());
     return;
   }
-  // network first, cache as a fallback: a new deploy is picked up on the next load
+  // Network first, cache as a fallback: a new deploy is picked up on the next load. no-store
+  // matters: without it the browser's own HTTP cache can hand back the previous app.js, which is
+  // exactly how a shipped fix looked like it had not shipped.
   event.respondWith((async () => {
     try {
-      const r = await fetch(req);
+      const r = await fetch(req, { cache: "no-store" });
       if (r && r.ok) { const c = await caches.open(V); c.put(req, r.clone()); }
       return r;
     } catch (e) {
