@@ -4362,7 +4362,7 @@ const UPDATE_URLS = [
   "https://raw.githubusercontent.com/Hussam213/ayoub-ai/main/app/version.json",
   "https://cdn.jsdelivr.net/gh/Hussam213/ayoub-ai@main/app/version.json"
 ];
-let updInfo = null, updBusy = false;
+let updInfo = null, updBusy = false, updDownloading = false;
 // Why the last check ended the way it did, so a silent return is never the whole story.
 let updDiag = { why: "لسه ما اتفحصش", at: 0 };
 
@@ -4429,20 +4429,30 @@ function startUpdate() {
   const N = window.Native;
   if (!N || !N.update) { toast("التحديث من جوه التطبيق بيشتغل في نسخة الأندرويد بس"); return; }
   updBusy = true;
+  updDownloading = true;
   const el = updBar();
   el.hidden = false;
   el.innerHTML = '<div class="updgo"><span class="updt">بنزّل النسخة الجديدة…</span><span class="updn" id="updPct">0%</span></div>';
   N.update(updInfo.apk, updInfo.sha256 || "");
+  // A download that never reports back must not keep the bar up for ever: after two minutes the
+  // next check decides again from the real installed code.
+  setTimeout(() => { updDownloading = false; updBusy = false; }, 120000);
 }
 
 window.onUpdateProgress = (pct) => {
   const p = document.getElementById("updPct");
   if (p) p.textContent = pct >= 0 ? pct + "%" : "…";
-  if (pct === 100) { const t = document.querySelector("#updBar .updt"); if (t) t.textContent = "بنفتح المثبّت…"; }
+  if (pct === 100) {
+    const t = document.querySelector("#updBar .updt"); if (t) t.textContent = "بنفتح المثبّت…";
+    // Once the installer is up, this bar has done its job. The new code is read after the install.
+    updDownloading = false; updBusy = false;
+    setTimeout(() => { const b = document.getElementById("updBar"); if (b) b.hidden = true; try { checkUpdate(true); } catch (e) {} }, 6000);
+  }
 };
 
 window.onUpdateFail = (msg) => {
   updBusy = false;
+  updDownloading = false;
   const el = updBar();
   el.hidden = false;
   el.innerHTML = '<button class="updgo"><span class="updt">التحديث مكمّلش</span>' +
@@ -4477,7 +4487,8 @@ async function checkUpdate(quiet) {
       if (!quiet) toast("فيه نسخة جديدة (" + (j.name || seen) + ")");
     } else {
       // nothing newer: clear a bar left over from an earlier check, unless a download is running
-      if (!updBusy) { updInfo = null; const b = document.getElementById("updBar"); if (b) b.hidden = true; }
+      // Nothing newer: the bar goes, unless a download is genuinely running right now.
+      if (!updDownloading) { updInfo = null; const b = document.getElementById("updBar"); if (b) b.hidden = true; }
       if (!quiet) toast("إنت على أحدث نسخة (" + (nativeName() || String(have)) + ")");
     }
   } catch (e) {
@@ -6504,7 +6515,8 @@ function evidence(d) {
 const SITE_FACTS = {
   signedin: (d) => {
     const e = evidence(d);
-    return "فحصت " + e.host + ": الصفحة وصلت لـ " + (e.kv.url || "/") + " والعنوان «" + (e.kv.title || "بدون عنوان") + "»، وفيها " + (e.kv.out === "1" ? "زرار خروج/حساب" : "علامة دخول") + " — يعني الدخول شغال.";
+    const why = { authenticated_route: "الصفحة اللي رجعت صفحة محتاجة تسجيل دخول (مسار " + (e.kv.url || "/") + ")، ومفيش حد يوصلها من غير جلسة", logout_present: "الصفحة فيها زرار خروج/حساب", left_the_login_route: "الموقع ودّاني بعيد عن صفحة الدخول" }[e.kv.why] || "الصفحة مفتوحة من غير طلب دخول";
+    return "فحصت " + e.host + ": " + why + "، والعنوان «" + (e.kv.title || "بدون عنوان") + "» — يعني الدخول شغال.";
   },
   needslogin: (d) => {
     const e = evidence(d);
@@ -6517,7 +6529,7 @@ const SITE_FACTS = {
   unknown: (d) => {
     const e = evidence(d);
     return "فحصت " + e.host + ": الصفحة " + (e.kv.url || "/") + "، العنوان «" + (e.kv.title || "بدون عنوان") + "»، خانة كلمة سر: " +
-      (e.kv.pw === "1" ? "أيوه" : "لأ") + "، زرار خروج: " + (e.kv.out === "1" ? "أيوه" : "لأ") + "، نص الصفحة " + (e.kv.len || "0") + " حرف. مش قادر أقول إن الدخول نجح.";
+      (e.kv.pw === "1" ? "أيوه" : "لأ") + "، زرار خروج: " + (e.kv.out === "1" ? "أيوه" : "لأ") + "، نص الصفحة " + (e.kv.len || "0") + " حرف، والمسار مش مسار دخول ولا مسار محتاج جلسة. مش قادر أقول إن الدخول نجح.";
   },
   googleonly: (d) => {
     const p = factParts(d);
