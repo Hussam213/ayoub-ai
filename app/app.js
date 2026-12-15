@@ -7910,6 +7910,37 @@ const AG = { on: false, seq: 0, goal: "", url: "", label: "", trace: [], i: 0, b
 
 const AG_ACTS = ["click", "type", "press", "scroll", "open", "back", "wait", "finish"];
 
+function agSignature(st) {
+  return String((st && st.href) || "") + "|" + String((st && st.title) || "") + "|" + String((st && st.text) || "").slice(0, 80);
+}
+
+function siteMemoryLine(host) {
+  try {
+    const m = (S.meta && S.meta.siteMemory && S.meta.siteMemory[host]) || null;
+    if (!m) return "";
+    const bits = [];
+    if (m.clicks && Object.keys(m.clicks).length) bits.push("عناصر اشتغلت قبل كده: " + Object.keys(m.clicks).slice(0, 6).join("، "));
+    if (m.fields && Object.keys(m.fields).length) bits.push("خانات اتكتب فيها: " + Object.keys(m.fields).slice(0, 6).join("، "));
+    return bits.join(" | ");
+  } catch (e) { return ""; }
+}
+
+function siteMemoryLearn(host, trace) {
+  try {
+    const map = { ...((S.meta && S.meta.siteMemory) || {}) };
+    const m = { ...(map[host] || {}), clicks: { ...((map[host] || {}).clicks || {}) }, fields: { ...((map[host] || {}).fields || {}) } };
+    for (const row of trace || []) {
+      const ok = /^\[\d+\] click ✔ — /.test(row) || /^\[\d+\] click: /.test(row);
+      if (!ok) continue;
+      const label = String(row).replace(/^\[\d+\] click(: | ✔ — )/, "").slice(0, 40);
+      if (label) m.clicks[label] = (m.clicks[label] || 0) + 1;
+    }
+    map[host] = m;
+    S.meta = { ...S.meta, siteMemory: map };
+    try { setDoc(doc(S.db, ...msgPath()), { siteMemory: map }, { merge: true }).catch(() => {}); } catch (e) {}
+  } catch (e) {}
+}
+
 function agHost(u) {
   return String(u || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase();
 }
@@ -7936,6 +7967,7 @@ function agSay(line) {
   AG.said = { text: AG.goal, at: now() };
   try { sysSay(String(line || "").trim().slice(0, 200) || "خلصت اللي قدرت عليه."); } catch (e) {}
   try { diagAdd("agent", agHost(AG.url), AG.trace.join(" | ").slice(0, 600), String(line || "")); } catch (e) {}
+  try { siteMemoryLearn(AG.label, AG.trace); } catch (e) {}
 }
 
 function agStop(why) {
@@ -7945,7 +7977,10 @@ function agStop(why) {
 
 /* One action, one call. The backend answers a single JSON object and nothing else. */
 async function agAsk() {
+  const mem = siteMemoryLine(AG.label);
   const payload = { action: "act", goal: AG.goal, state: agState(AG.state.href, AG.state.title, AG.state.text, AG.state.els), trace: AG.trace.slice(-8) };
+  if (mem) payload.memory = mem;
+  if (String(AG.state.text || "").length < 400 && AG.shot) payload.shot = AG.shot;
   try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
   const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
     method: "POST", headers: { "content-type": "application/json" },
@@ -8026,9 +8061,12 @@ window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
     if (AG.on && !PG.on && !PGE.on && !PGV.on) {
       if (title) AG.state && (AG.state.title = title);
       if (cmd === "open" || cmd === "click" || cmd === "press" || cmd === "back" || cmd === "scroll" || cmd === "wait" || cmd === "type") {
+        const before = AG.state ? agSignature(AG.state) : "";
         AG.state = { href: href || AG.url, title: title || "", text: text || "", els: els || "" };
+        if (ok && before && before === agSignature(AG.state) && cmd !== "scroll") AG.trace.push("الصفحة مغيرتش بعد الخطوة دي، جرّب حاجة تانية.");
         const rows = String(els || "").split("\n").filter((x) => x.trim()).length;
         AG.trace.push("[" + AG.i + "] " + cmd + (ok ? " ✔" : " ✘ " + String(why || "")) + " — " + String(title || "").slice(0, 40) + " (" + rows + " عنصر)");
+        if (shot) AG.shot = shot;
         if (!ok) {
           // A failed step is an observation for the loop, not a reply to him.
           AG.trace.push("الخطوة دي ماحصلتش، جرّب طريقة تانية.");
