@@ -3583,9 +3583,11 @@ function openMsgMenu(id) {
   const m = S.msgs.find((x) => x.id === id);
   if (!m) return;
   const mine = m.role === "user";
+  // The preview is a preview: no draft markers, no tags the model invented, no raw markup.
+  const plain = stripStrayTags(String(m.text || "").replace(/<draft>[\s\S]*?<\/draft>/i, (x) => x.replace(/<\/?draft>/gi, ""))).trim();
   const lines = [
     mine ? "رسالتك" : "رد المساعد",
-    (m.text || "").trim() ? (m.text || "").trim().slice(0, 120) : (m.media ? "مرفق" : ""),
+    plain ? plain.slice(0, 120) : (m.media ? "مرفق" : ""),
   ].filter(Boolean);
   // Reactions belong here: the older menu had them and this one lost them, which left the
   // quick row and the emoji picker reachable only through a hidden pill.
