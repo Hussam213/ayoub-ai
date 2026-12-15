@@ -3,13 +3,14 @@
 ## Live right now
 
 - Site: https://hussam213.github.io/ayoub-ai/ → forwards to `/app/`.
-- Published build: **1.60, code 61**, sha256 `a3b3f9c9…9dd1`, 330,222 bytes.
+- Published build: **1.61, code 62**, sha256 `ad93aefdc0726f6e35de2795e28fe0e2755d313833f2f484f56ac5218a6f9a37`,
+  330,168 bytes, live since 15 Dec 2026 13:00 EET, signed with the key in SIGNING.md.
 - Chat data lives in Firestore (`ayoub-ai-chat`), so history survives an app reinstall.
 - The APK is a WebView that loads the bundled `assets/` (origin `https://app.local/`), so **no web
   change reaches his phone without a new APK**. The site and the APK must always carry the same
   `app.js` and `index.html`; BUILD-NOTES.md says how to check.
 
-## Built but not published
+## The 1.61 release (published 15 Dec 2026 13:00 EET)
 
 - **1.61, code 62**, sha256 `ad93aefdc0726f6e35de2795e28fe0e2755d313833f2f484f56ac5218a6f9a37`,
   330,168 bytes, committed locally in the repo working tree.
@@ -24,8 +25,8 @@
   - The vault row now carries the last thing the app saw on that site ("داخل ✓ · ١٢:٤٠").
   - Long site names and sub-lines wrap inside the row instead of spilling out of it.
   - Landing, privacy and terms pages are brown/off-white/white.
-- Why it is held: it is signed with a **new** key (see SIGNING.md), so his phone needs one
-  uninstall + reinstall to take it. Waiting on his yes.
+- It carries a new signing key, so it needed one uninstall + reinstall on his phone; he approved
+  that, and from 1.61 on updates install in-app again.
 
 ## What has never been tested on his phone
 
