@@ -6489,18 +6489,35 @@ function factParts(d) {
   return { host: (a[0] || "").trim(), seen: (a[1] || "").trim(), path: (a[2] || "").trim() };
 }
 
+/* The check sends host|pw=..;out=..;len=..;url=..;title=..: the sentence carries that evidence, so
+   "could not tell" says what it saw instead of standing alone. */
+function evidence(d) {
+  const a = String(d || "").split("|");
+  const kv = {};
+  for (const part of a.slice(1).join("|").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0) kv[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+  }
+  return { host: (a[0] || "").trim(), kv };
+}
+
 const SITE_FACTS = {
   signedin: (d) => {
-    const p = factParts(d);
-    return "فحصت " + p.host + " بنفس الجلسة: الصفحة فيها " + (p.seen || "زرار خروج") + "، يعني الدخول شغال.";
+    const e = evidence(d);
+    return "فحصت " + e.host + ": الصفحة وصلت لـ " + (e.kv.url || "/") + " والعنوان «" + (e.kv.title || "بدون عنوان") + "»، وفيها " + (e.kv.out === "1" ? "زرار خروج/حساب" : "علامة دخول") + " — يعني الدخول شغال.";
   },
   needslogin: (d) => {
-    const p = factParts(d);
-    return "فحصت " + p.host + " بنفس الجلسة: الصفحة فيها " + (p.seen || "خانة كلمة سر") + "، يعني لسه محتاج تسجيل دخول.";
+    const e = evidence(d);
+    return "بعد ما دوست دخول، " + e.host + " رجّع صفحة " + (e.kv.url || "/") + " («" + (e.kv.title || "بدون عنوان") + "») وفيها خانة كلمة سر — يعني الدخول مانجحش.";
+  },
+  otherfactor: (d) => {
+    const e = evidence(d);
+    return e.host + " بيسأل على خطوة تانية غير الإيميل والباسورد (كود تحقق أو تأكيد) — مش هقدر أكمّلها لوحدي.";
   },
   unknown: (d) => {
-    const p = factParts(d);
-    return "فحصت " + p.host + " بنفس الجلسة: " + (p.seen || "الصفحة مش واضحة") + ". مش قادر أقول إن الدخول نجح، ومش قادر أنفيه.";
+    const e = evidence(d);
+    return "فحصت " + e.host + ": الصفحة " + (e.kv.url || "/") + "، العنوان «" + (e.kv.title || "بدون عنوان") + "»، خانة كلمة سر: " +
+      (e.kv.pw === "1" ? "أيوه" : "لأ") + "، زرار خروج: " + (e.kv.out === "1" ? "أيوه" : "لأ") + "، نص الصفحة " + (e.kv.len || "0") + " حرف. مش قادر أقول إن الدخول نجح.";
   },
   googleonly: (d) => {
     const p = factParts(d);
