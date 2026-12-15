@@ -6524,6 +6524,23 @@ function evidence(d) {
   return { host: (a[0] || "").trim(), kv };
 }
 
+/* A path segment is what decides whether a page is a signed-in page. Whole-path substring tests
+   miss real routes: /course/javascript_ar/ is a course page, and /ar/dashboard/ is a dashboard.
+   Tokens are matched after splitting on - and _, so "javascript_ar" never counts as "auth". */
+const AUTH_TOKENS = ["course", "courses", "dashboard", "portal", "home", "student", "profile", "account",
+  "learn", "lesson", "class", "subject", "unit", "exam", "result", "certificate", "content"];
+const LOGIN_TOKENS = ["login", "signin", "signup", "register", "auth", "logout", "password", "forgot", "reset"];
+
+function routeVerdict(u) {
+  const segs = String(u || "").toLowerCase().split(/[?#]/)[0].split("/").map((x) => x.trim()).filter(Boolean);
+  const toks = [];
+  for (const seg of segs) for (const t of seg.split(/[-_.]/)) if (t) toks.push(t);
+  const login = toks.some((t) => LOGIN_TOKENS.indexOf(t) >= 0 || (t.indexOf("auth") === 0 && t.indexOf("author") !== 0));
+  let auth = "";
+  for (const t of toks) if (!auth && AUTH_TOKENS.indexOf(t) >= 0) auth = t;
+  return { login, auth, path: "/" + segs.join("/") };
+}
+
 const SITE_FACTS = {
   signedin: (d) => {
     const e = evidence(d);
@@ -6546,9 +6563,14 @@ const SITE_FACTS = {
     // Zero characters is not a shrug: the page returned no content at all, and that is a fact
     // about the page, not about whether the sign-in worked.
     if (len === "0") return head + "ونص الصفحة 0 حرف — يعني الصفحة نفسها مجابتش أي محتوى، مش إني مش عارف الدخول نجح ولا لأ.";
+    // The evidence in hand already answers it when the page read as a real, non-login route.
+    const r = routeVerdict(e.kv.url || "");
+    if (e.kv.pw !== "1" && Number(len) >= 250 && !r.login && r.auth) {
+      return head + "نص الصفحة " + len + " حرف، والمسار فيه «" + r.auth + "» ومفيش خانة كلمة سر — يعني الدخول شغال.";
+    }
     return head + "نص الصفحة " + len + " حرف" +
       (e.kv.ilen === "0" ? " (اللي بيترسم منها على الشاشة: 0 — الصفحة بتحمّل نص بس مش بترسمه)" : "") +
-      "، والمسار مش مسار دخول ولا مسار محتاج جلسة. مش قادر أقول إن الدخول نجح.";
+      (r.login ? "، والمسار مسار دخول — يعني مش داخل." : "، والمسار مش مسار معروف — عشان كده مش قادر أقول إن الدخول نجح.");
   },
   googleonly: (d) => {
     const p = factParts(d);

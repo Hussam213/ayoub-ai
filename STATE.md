@@ -3,7 +3,7 @@
 ## Live right now
 
 - Site: https://hussam213.github.io/ayoub-ai/ → forwards to `/app/`.
-- Published build: **1.62, code 63**, sha256 `1ea4e0a1281d094f9e8e62fa5fc2038f3abf406926c590bbe1e52783bebb32fc`,
+- Published build: **1.63, code 64**, sha256 `b88c7a0a6507539fc5cad8a718a30125a3a2eb6329be6a5c578a9fe9ff1c5c3c`,
   330,168 bytes, signed with the project's original certificate (73:F9:ED:…:5F:C7), so it installs
   straight over the 1.60 build on his phone with no uninstall.
 - Chat data lives in Firestore (`ayoub-ai-chat`), so history survives an app reinstall.
@@ -11,7 +11,7 @@
   change reaches his phone without a new APK**. The site and the APK must always carry the same
   `app.js` and `index.html`; BUILD-NOTES.md says how to check.
 
-## What 1.61 and 1.62 contain
+## What 1.61, 1.62 and 1.63 contain
 
 - **1.61, code 62**, sha256 `ad93aefdc0726f6e35de2795e28fe0e2755d313833f2f484f56ac5218a6f9a37`,
   330,168 bytes, built and signed here; this section is the record of what it contains.
@@ -23,7 +23,11 @@
   - A 0-character page is reported as a page with no content, not as "I cannot tell".
   - Tapping a saved login in the vault signs in inside the hidden browser instead of opening a tab.
   - Closing a session no longer wipes the clipboard.
-  - The vault row now carries the last thing the app saw on that site ("داخل ✓ · ١٢:٤٠").
+  - 1.63 decides a signed-in page from the route it actually read: a path token like course, dashboard,
+  portal, student, profile, learn, lesson, class, subject, exam, result or certificate with no
+  password field means signed in, and the line says which token decided it. A login token always
+  wins, and an unknown route says so in one clause.
+- The vault row now carries the last thing the app saw on that site ("داخل ✓ · ١٢:٤٠").
   - Long site names and sub-lines wrap inside the row instead of spilling out of it.
   - Landing, privacy and terms pages are brown/off-white/white.
 - 1.62 re-signed the same work with the original certificate and went out as code 63; the 1.61
