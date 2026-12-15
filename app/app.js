@@ -281,7 +281,8 @@ function threadLabel(id) {
 }
 
 function visibleMsgs() {
-  const shown = S.msgs.filter((m) => !m.hidden);
+  // A message with no words and no picture is not a message: it draws an empty box.
+  const shown = S.msgs.filter((m) => !m.hidden && (String(m.text || "").trim() || m.media));
   if (!S.thread) return shown;
   return shown.filter((m) => m.id === S.thread || m.threadId === S.thread);
 }
@@ -422,7 +423,14 @@ async function hydrateMedia(root) {
   for (const el of root.querySelectorAll("[data-mid]")) {
     const id = el.dataset.mid;
     const blob = await idb.get(id);
-    if (!blob) continue;
+    if (!blob) {
+      const src = el.tagName === "IMG" ? String(el.getAttribute("src") || "") : "";
+      if (el.tagName === "IMG" && !/^data:image\/|^blob:/.test(src)) {
+        const row = el.closest ? el.closest(".row") : null;
+        if (row) row.remove();
+      }
+      continue;
+    }
     const url = URL.createObjectURL(blob);
     if (el.tagName === "IMG") el.src = url; else el.src = url;
   }
@@ -620,14 +628,47 @@ async function aiSay(text, media) {
   return id;
 }
 
+/* A picture of nothing is not a picture: a page that never painted comes back as one flat colour.
+   Same rule the phone's own capture uses, applied to every image that reaches the chat. */
+async function shotHasContent(dataUrl) {
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dataUrl; });
+    const w = Math.min(160, img.width || 160), h = Math.min(200, img.height || 200);
+    if (!w || !h) return false;
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext("2d");
+    ctx.drawImage(img, 0, 0, w, h);
+    const d = ctx.getImageData(0, 0, w, h).data;
+    const base = [d[0], d[1], d[2]];
+    let total = 0, diff = 0;
+    for (let i = 0; i < d.length; i += 4 * 7) {
+      total++;
+      if (Math.abs(d[i] - base[0]) + Math.abs(d[i + 1] - base[1]) + Math.abs(d[i + 2] - base[2]) > 18) diff++;
+    }
+    return total > 0 && (diff * 100 / total) >= 3;
+  } catch (e) { return true; }   // cannot decode it here: do not throw away a real picture
+}
+
 async function addShot(b64) {
   try {
-    const bin = atob(b64);
-    const arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const s0 = String(b64 || "");
+    // Nothing worth a bubble: an empty string, a stub, or bytes that are not an image at all.
+    if (s0.length < 2000) return "";
+    const bin = atob(s0);
+    if (bin.length < 1500) return "";
+    const b0 = bin.charCodeAt(0), b1 = bin.charCodeAt(1);
+    const jpeg = b0 === 0xff && b1 === 0xd8;
+    const png = b0 === 0x89 && b1 === 0x50;
+    if (!jpeg && !png) return "";
+    // A frame with nothing in it (a page that never painted) is not a picture of anything.
+    if (!(await shotHasContent("data:image/jpeg;base64," + s0))) return "";
+    const bin2 = atob(s0);
+    const arr = new Uint8Array(bin2.length);
+    for (let i = 0; i < bin2.length; i++) arr[i] = bin2.charCodeAt(i);
     const blob = new Blob([arr], { type: "image/jpeg" });
     const id = nid();
-    const rec = { id, role: "ai", ts: now(), text: "", threadId: S.thread || null, media: { kind: "image", mime: "image/jpeg", size: blob.size, thumb: "data:image/jpeg;base64," + b64 } };
+    const rec = { id, role: "ai", ts: now(), text: "", threadId: S.thread || null, media: { kind: "image", mime: "image/jpeg", size: blob.size, thumb: "data:image/jpeg;base64," + s0 } };
     await idb.put(id, blob);
     S.msgs.push(rec);
     render();
@@ -761,6 +802,8 @@ async function aiReply(job) {
       };
       // Model-only context for this turn: sent with it, never stored, never drawn, never exported.
       if (job.context) payload.messages.push({ role: "user", text: String(job.context) });
+      // The app already opened the page and acted on it: the server has nothing to do on the web.
+      if (job.paged) payload.paged = true;
       try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
       if (job.imgId) {
         const blob = await idb.get(job.imgId);
@@ -792,7 +835,7 @@ async function aiReply(job) {
             try {
               const j = JSON.parse(l.slice(5));
               if (j.t) { acc += j.t; rec.text = stripContext(acc); render(); flush(false); }
-              if (j.shot) addShot(j.shot);
+              if (j.shot && !job.paged) addShot(j.shot);
               if (j.done) ok = true;
               if (j.error) err = j.msg || "خطأ";
             } catch (e) {}
@@ -832,7 +875,7 @@ async function aiReply(job) {
                     try {
                       const jj = JSON.parse(l.slice(5));
                       if (jj.t) { acc += jj.t; rec.text = stripContext(acc); render(); flush(false); }
-                      if (jj.shot) addShot(jj.shot);
+                      if (jj.shot && !job.paged) addShot(jj.shot);
                       if (jj.done) ok = true;
                       if (jj.error) err = jj.msg || "خطأ";
                     } catch (e) {}
@@ -866,7 +909,7 @@ async function aiReply(job) {
   acc = cleanSources(acc);
   acc = stripContext(acc);
   if (job.imgId) acc = shortReply(acc, 220);
-  if (!acc.trim()) acc = "دي الصورة اللي وصلتني.";
+  if (!acc.trim()) acc = job.imgId ? "دي الصورة اللي وصلتني." : "مفيش رد جاي. جرّب تبعتها تاني.";
   // One answer, one bubble: an identical reply right after another is the same answer arriving
   // twice, not a second thought.
   const prevAi = [...S.msgs].reverse().find((m) => m.role === "ai" && m.id !== aiId && String(m.text || "").trim());
@@ -7055,7 +7098,7 @@ window.onSiteShot = async (b64, url, label, why, text) => {
     // and never shown in the export as if he had typed it.
     const anchor = nid();
     const N = window.Native;
-    if (shotId && typeof aiReply === "function") aiReply({ msgId: anchor, text: ask, context: ask, threadId: S.thread || null, imgId: shotId });
+    if (shotId && typeof aiReply === "function") aiReply({ msgId: anchor, text: ask, context: ask, paged: true, threadId: S.thread || null, imgId: shotId });
     else sysSay("وصلت الصورة بس مش قادر أبعت المساعد يشوفها دلوقتي. جرّب تسألني عنها في رسالة لو محتاج.");
   } catch (e) {
     sysSay("معرفت أعرض الصورة.");
@@ -7454,7 +7497,7 @@ function pgDone(seq) {
   PG.on = false; clearTimeout(PG.timer);
   const ctx = pgContext();
   try {
-    if (typeof aiReply === "function") aiReply({ msgId: nid(), text: ctx, context: ctx, threadId: S.thread || null });
+    if (typeof aiReply === "function") aiReply({ msgId: nid(), text: ctx, context: ctx, paged: true, threadId: S.thread || null });
     else sysSay("خلصت الخطوات.");
   } catch (e) { sysSay("خلصت الخطوات."); }
 }
