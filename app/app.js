@@ -57,6 +57,31 @@ function toast(t) {
 }
 
 /* ---------- tiny markdown (bold, inline code, code blocks, bullets) ---------- */
+/* ---------- links ----------
+   A raw address in a reply is unreadable, and the worst ones are long and percent-encoded. A
+   link becomes a small chip with the site's name: tapping it opens the page, and the small copy
+   mark beside it copies the address. The address itself is never shown in the words. */
+function linkHost(u) {
+  try {
+    const h = new URL(u).hostname.replace(/^www\./, "");
+    return h;
+  } catch (e) { return String(u || "").replace(/^https?:\/\//, "").split("/")[0] || "link"; }
+}
+function linkChip(url, label) {
+  const u = String(url || "").trim();
+  if (!/^https?:\/\//i.test(u)) return esc(label || u);
+  const name = String(label || "").trim() || linkHost(u);
+  const shown = name.length > 28 ? name.slice(0, 27) + "…" : name;
+  return '<span class="lchip"><a class="lopen" data-href="' + esc(u) + '" href="' + esc(u) + '" target="_blank" rel="noopener">🔗 ' + esc(shown) +
+    '</a><button class="lcopy" data-copy="' + esc(u) + '" aria-label="Copy the link" title="Copy the link">⧉</button></span>';
+}
+function linkify(t) {
+  // markdown links first, then any bare address left in the text
+  let s = t.replace(/\[([^\]]{1,80})\]\((https?:\/\/[^\s)]+)\)/g, (m, label, url) => linkChip(url, label));
+  s = s.replace(/(^|[\s(«"])((?:https?:\/\/)[^\s<>"'«»]+)/g, (m, pre, url) => pre + linkChip(url, ""));
+  return s;
+}
+
 function md(src) {
   const parts = String(src).split(/```/);
   let out = "";
@@ -69,6 +94,7 @@ function md(src) {
       t = t.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
       t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
       t = t.replace(/^\s*[*\-]\s+/gm, "• ");
+      t = linkify(t);
       out += t;
     }
   }
@@ -3597,6 +3623,8 @@ function openMsgMenu(id) {
   if ((m.text || "").trim()) acts.push(row2({ icon: "📋", label: "انسخ النص", id: "mmCopy" }));
   acts.push(row2({ icon: "🙂", label: "أي إيموجي", id: "mmEmoji" }));
   if ((m.text || "").trim()) acts.push(row2({ icon: "↗️", label: "شارك", id: "mmShare" }));
+  const firstLink = (String(m.text || "").match(/https?:\/\/[^\s<>"'«»)]+/) || [""])[0];
+  if (firstLink) acts.push(row2({ icon: "🔗", label: "انسخ اللينك", id: "mmLink" }));
   acts.push(row2({ icon: "💬", label: "رد في ثريد", id: "mmThread" }));
   if (m.role === "ai") acts.push(row2({ icon: "📝", label: "استخدمها كمسودة", id: "mmDraft" }));
   if (m.role === "user" && !hasAnswer(m.id)) acts.push(row2({ icon: "🔁", label: "ابعت تاني", id: "mmRetry" }));
@@ -3612,6 +3640,8 @@ function openMsgMenu(id) {
   for (const b of $("sheet").querySelectorAll("[data-r]")) b.onclick = () => { toggleReaction(id, b.dataset.r); closeSheet(); };
   const em = document.getElementById("mmEmoji");
   if (em) em.onclick = () => { closeSheet(); pickEmoji(id); };
+  const lk = document.getElementById("mmLink");
+  if (lk) lk.onclick = () => { closeSheet(); navigator.clipboard.writeText(firstLink).then(() => toast("اتنسخ اللينك")).catch(() => toast("مش قادر أنسخ هنا")); };
   const sh = document.getElementById("mmShare");
   if (sh) sh.onclick = () => { closeSheet(); shareMsg(m); };
   const dr = document.getElementById("mmDraft");
@@ -4814,6 +4844,34 @@ window.onTtsAudio = async (b64, why) => {
     try { await setDoc(doc(S.db, ...msgPath(), "messages", id), m); } catch (e) {}
   } catch (e) {}
 };
+/* ---------- links inside a reply ----------
+   Tapping a chip opens the page in the phone's browser (inside the app when it can), never in the
+   chat view itself. The copy mark copies the real address, which is the only place it is visible. */
+document.addEventListener("click", (e) => {
+  const t = e.target && e.target.closest ? e.target : null;
+  if (!t) return;
+  const cp = t.closest(".lcopy");
+  if (cp) {
+    e.preventDefault();
+    e.stopPropagation();
+    const u = cp.dataset.copy || "";
+    navigator.clipboard.writeText(u).then(() => toast("اتنسخ اللينك")).catch(() => toast("مش قادر أنسخ هنا"));
+    return;
+  }
+  const op = t.closest(".lopen");
+  if (op) {
+    e.preventDefault();
+    e.stopPropagation();
+    const u = op.dataset.href || op.getAttribute("href") || "";
+    if (!u) return;
+    const N = window.Native;
+    try {
+      if (N && N.openInBrowser) { N.openInBrowser(u); return; }
+    } catch (x) {}
+    window.open(u, "_blank", "noopener");
+  }
+}, true);
+
 /* ---------- language: عربي / English ----------
    The choice lives in the person's own settings, so it survives every launch and follows him to
    any device he signs in on. Arabic is the default. English flips the layout to LTR and swaps the
@@ -5128,6 +5186,7 @@ const EN = {
   "حدث": "Refresh",
   "سلام": "Hello",
   "شارك": "Share",
+  "انسخ اللينك": "Copy the link",
   "بحث في الرسايل": "Search messages",
   "اكتب اللي بتدور عليه": "Type what you are looking for",
   "امبارح": "Yesterday",

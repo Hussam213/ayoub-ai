@@ -68,6 +68,13 @@ main{flex:1;overflow-y:auto;padding:12px 10px 4px;display:flex;flex-direction:co
 .row.me .meta{color:#dbe9ff}
 .meta .retry{color:var(--bad);text-decoration:underline;background:none;padding:0}
 .threadline{font-size:11.5px;color:var(--accent);margin-top:4px;display:flex;align-items:center;gap:4px}
+/* a link inside a reply: a small chip with the site's name, and a copy mark beside it */
+.lchip{display:inline-flex;align-items:center;gap:2px;max-width:100%;vertical-align:baseline;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:0 2px 0 6px;margin:1px 0;font-size:13.5px;line-height:1.5;white-space:nowrap;overflow:hidden}
+.lchip .lopen{color:var(--accent);text-decoration:none;font-weight:600;overflow:hidden;text-overflow:ellipsis;max-width:58vw}
+.lchip .lcopy{border:0;background:transparent;color:var(--dim);font-size:13px;padding:0 4px;cursor:pointer;line-height:1.4}
+.lchip .lcopy:active{color:var(--accent)}
+.row.me .lchip{background:#ffffff22;border-color:#ffffff33}
+.row.me .lchip .lopen{color:#fff}
 .draftcard{border:1px dashed var(--line);border-radius:12px;padding:8px;margin-top:6px;background:var(--card2);font-size:14px}
 .draftcard .dbtns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .draftcard .dbtns button{background:var(--me);color:#fff;border-radius:999px;padding:5px 12px;font-size:12.5px}
