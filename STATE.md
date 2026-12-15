@@ -3,15 +3,15 @@
 ## Live right now
 
 - Site: https://hussam213.github.io/ayoub-ai/ → forwards to `/app/`.
-- Published build: **1.64, code 65**, sha256 `1a86e5ece9107feb96604c8e613d68103900146c146c4336a205697a284164ee`,
-  334,264 bytes, signed with the project's original certificate (73:F9:ED:…:5F:C7), so it installs
+- Published build: **1.65, code 66**, sha256 `3337fd5f6f5c3cac663081eab36d69589f9f69e7adb6f1eef6edba6cec6c8231`,
+  338,360 bytes, signed with the project's original certificate (73:F9:ED:…:5F:C7), so it installs
   straight over the 1.60 build on his phone with no uninstall.
 - Chat data lives in Firestore (`ayoub-ai-chat`), so history survives an app reinstall.
 - The APK is a WebView that loads the bundled `assets/` (origin `https://app.local/`), so **no web
   change reaches his phone without a new APK**. The site and the APK must always carry the same
   `app.js` and `index.html`; BUILD-NOTES.md says how to check.
 
-## What 1.61 to 1.64 contain
+## What 1.61 to 1.65 contain
 
 - **1.61, code 62**, sha256 `ad93aefdc0726f6e35de2795e28fe0e2755d313833f2f484f56ac5218a6f9a37`,
   330,168 bytes, built and signed here; this section is the record of what it contains.
@@ -27,6 +27,13 @@
   portal, student, profile, learn, lesson, class, subject, exam, result or certificate with no
   password field means signed in, and the line says which token decided it. A login token always
   wins, and an unknown route says so in one clause.
+- 1.65 answers his chat log: identical app fact lines inside 90s are dropped; a queued message that
+  already has an answer is never re-sent (that replay is what opened WhatsApp twice and repeated the
+  "no saved login" line six times); "ابعت صورة من الموقع" counts as a screenshot request and a link
+  sent right after "أي موقع أصوّره؟" is the capture target, not a sign-in; a capture that never
+  reports back gets a sentence after 50s; "اشرح الدرس الأول" with a page open reads that page and
+  answers from it; the prompt forbids claiming an action no app line reported and forbids citing a
+  feed, and `cleanSources()` strips Google News RSS links from replies.
 - 1.64 adds the screenshot: "ابعت سكرين" / "صوّر الصفحة" loads the site in a hidden WebView added to
   the activity at real screen size (transparent, moved offscreen, software layer so it draws), waits,
   draws it into a bitmap, and posts the JPEG into the chat; the same picture and the page's own text

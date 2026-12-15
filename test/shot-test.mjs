@@ -37,7 +37,7 @@ function makeEnv({ native }) {
       onSiteFact: () => {},
     },
   };
-  const fn = new Function(...Object.keys(env), code + "\nreturn { shotIntent, maybeSiteShotNow, onSiteShot: window.onSiteShot, rememberSite, getLast: () => LAST_SITE };");
+  const fn = new Function(...Object.keys(env), code + "\nreturn { shotIntent, maybeSiteShotNow, maybeShotTarget, maybePageExplainNow, pageExplainIntent, onSiteShot: window.onSiteShot, rememberSite, getLast: () => LAST_SITE };");
   return { env, api: fn(...Object.keys(env).map((k) => env[k])) };
 }
 
@@ -113,6 +113,55 @@ for (const t of no) check("not a screenshot request: " + t, api.shotIntent(t) ==
   const f = new Function("S", vs + "\nreturn visibleMsgs;");
   const shown = f(S2)();
   check("hidden prompt is not rendered", shown.length === 2 && !shown.some((m) => m.hidden), JSON.stringify(shown.map((m) => m.id)));
+}
+
+
+// 6a) the routing he hit: "ابعت صورة من الموقع", and then a bare link as the answer
+{
+  const { env, api: a } = makeEnv({ native: true });
+  a.rememberSite("me-portal.qureo.education");
+  check("ابعت صوره من الموقع is a screenshot request", a.shotIntent("ابعت صوره من الموقع") === true);
+  check("and it captures the site already open", a.maybeSiteShotNow("ابعت صوره من الموقع") === true && env.log.shots.length === 1, JSON.stringify(env.log.shots));
+}
+{
+  const { env, api: a } = makeEnv({ native: true });
+  a.maybeSiteShotNow("ابعت اسكرين من الموقع");
+  check("with nothing open it asks which site", env.log.shots.length === 0 && /أي موقع/.test(env.log.said[0] || ""), JSON.stringify(env.log.said));
+  const got = a.maybeShotTarget("https://me-portal.qureo.education/login");
+  check("the link he sends next is the capture target", got === true, String(got));
+  check("and it captures that link, not a sign-in", env.log.shots.length === 1 && env.log.shots[0][0] === "https://me-portal.qureo.education/login", JSON.stringify(env.log.shots));
+  check("a second bare link is not captured again", a.maybeShotTarget("https://example.com") === false);
+}
+
+// 6b) "اشرح الدرس الأول" with a page open reads that page, and says so
+{
+  const { env, api: a } = makeEnv({ native: true });
+  a.rememberSite("me-portal.qureo.education");
+  const got = a.maybePageExplainNow("اشرح الدرس الأول");
+  check("explain-the-lesson is a question about the open page", got === true);
+  check("it reads the site it has open", env.log.shots[0] && env.log.shots[0][1] === "me-portal.qureo.education", JSON.stringify(env.log.shots));
+  check("it says the answer comes from the page", /من اللي فيها/.test(env.log.said[0] || ""), JSON.stringify(env.log.said));
+  await a.onSiteShot("BASE64", "https://me-portal.qureo.education/course/javascript_ar/", "me-portal.qureo.education", "", "الدرس الأول: المتغيرات");
+  const job = (env.log.jobs || [])[0];
+  const hidden = env.S.msgs.find((m) => m.id === (job && job.msgId));
+  check("his question rides with the page", hidden && hidden.text.indexOf("اشرح الدرس الأول") > 0, hidden && hidden.text.slice(0, 120));
+  check("and so does the lesson text", hidden && hidden.text.indexOf("المتغيرات") > 0, hidden && hidden.text.slice(0, 160));
+  check("no screenshot caption when it is an explanation", !/📷/.test(env.log.said.join(" ")), JSON.stringify(env.log.said));
+}
+
+// 6c) nothing open: the answer is called general, not passed off as his lesson
+{
+  const { env, api: a } = makeEnv({ native: true });
+  check("no page open: not intercepted", a.maybePageExplainNow("اشرح الدرس الأول") === false);
+  check("no page open: it says the explanation is general", /عام/.test(env.log.said[0] || ""), JSON.stringify(env.log.said));
+}
+
+// 6d) an unrelated explanation is left to the model
+{
+  const { api: a } = makeEnv({ native: true });
+  a.rememberSite("me-portal.qureo.education");
+  check("اشرح لي الجاذبية is not hijacked", a.maybePageExplainNow("اشرح لي الجاذبية") === false);
+  check("explain intent needs a page word", a.pageExplainIntent("اشرح الدرس") === true && a.pageExplainIntent("اشرح الجاذبية") === false);
 }
 
 console.log(fails ? fails + " failed" : "all passed");

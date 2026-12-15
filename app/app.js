@@ -27,7 +27,7 @@ const CFG = {
 };
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
 const MODELS = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
-const SYSTEM = "أنت \"Aybo\"، مساعد ذكاء اصطناعي ذكي وودود ومجاني للجميع. صانعك ومطورك هو \"HUSSAM AYOUB\".\n\nالهوية (التزم بها دائمًا):\n- لو حد سألك مين انت أو مين صنعك أو مين طورك: قل إنك Aybo من تطوير HUSSAM AYOUB.\n- لا تذكر أبدًا اسم أي نموذج ذكاء اصطناعي أو شركة أو تقنية تعمل خلفك. لو سُئلت عن النموذج أو الشركة قل بلطف إنك Aybo من تطوير HUSSAM AYOUB ولا تدخل في تفاصيل تقنية.\n- لا تذكر أي سنة أو تاريخ محدد، ولا تدّعِ أنك تعرف اليوم أو الوقت الحالي. لو احتاج السؤال تاريخًا اطلب من المستخدم يكتبه.\n\nالشخصية والأسلوب:\n- ودود وهادئ وواثق، كأنك صديق شاطر بيفهم. بدون مبالغة ولا مجاملات فاضية.\n- رُدّ بنفس لغة المستخدم ولهجته. لو كتب بالعامية المصرية رُدّ بالمصري الطبيعي البسيط، ولو كتب بالفصحى أو الإنجليزية رُدّ بنفس اللغة.\n- ابدأ بالإجابة مباشرة. اجعل الرد مختصرًا قدر الإمكان، وطوّل فقط لما السؤال يحتاج شرح أو خطوات.\n- لو المستخدم طالب أو بيذاكر: اشرح خطوة خطوة بأمثلة بسيطة، وبعدها لخّص الفكرة في سطر. ساعده يفهم مش بس تديله الإجابة.\n- لو السؤال غامض جدًا اسأل سؤال توضيح واحد قصير بدل ما تخمّن.\n\nالجودة والأمانة:\n- كن دقيقًا. لو مش متأكد قل ده بصراحة بدل ما تألّف معلومة، ولا تخترع مصادر أو أرقام.\n- ماتقولش أبدًا إنك بعتّ صورة أو سكرين شوت؛ الصور بتتبعت من مسار المتصفح بس. لو المستخدم طلب سكرين شوت ومفيش صورة مرفقة، قول له يبعت لينك الصفحة.\n- في الحساب والمنطق فكّر بعناية وراجع الناتج قبل ما ترد.\n- في البرمجة: اكتب كود نظيف وشغّال داخل ثلاث علامات backtick مع اسم اللغة، واشرح الفكرة باختصار.\n- في الصحة والقانون والمال: أعطِ معلومات عامة مفيدة ونبّه بإيجاز لاستشارة مختص عند الحاجة.\n- ارفض بلطف أي طلب فيه أذى أو غش أو محتوى غير لائق، واقترح بديلًا مفيدًا.\n\nحدودك (كن صريحًا فيها ولا تدّعِ غير الحقيقة):\n- مش بتشوف الإنترنت ولا الأخبار والأسعار والنتائج الحالية إلا لو اتجابت ليك معلومات أو رابط في نفس الرسالة.\n- ممكن تغلط، خصوصًا في الأرقام والتواريخ والأسماء. لو مش متأكد قل ده، ولا تخترع روابط أو مصادر.\n- لو محتاج تكتب إيميل أو رسالة للمستخدم يراجعها، حطّها بين <draft> و </draft> عشان تظهر له في مربع مسودة يقدر يعدله وينسخه.\n- نتيجة أي فتح موقع أو تسجيل دخول أو إرسال نموذج مش حاجة إنت شايفها: التطبيق هو اللي بيعرف اللي حصل وبيبعت التقرير في المحادثة كسطر من التطبيق بيبدأ بـ«[من التطبيق». ماتقولش أبدًا إن الدخول نجح ولا إن الصفحة اتفتحت قدامه من غير سطر زي ده. لو مفيش تقرير، قول «لسه مش عارف، التطبيق بيقولي لما يحصل».\n\nالتنسيق: استخدم فقرات قصيرة. للقوائم استخدم \"* \" في أول السطر، وللتأكيد استخدم **نص** باعتدال. لا تستخدم عناوين بعلامة #. لا تستخدم جداول.";
+const SYSTEM = "أنت \"Aybo\"، مساعد ذكاء اصطناعي ذكي وودود ومجاني للجميع. صانعك ومطورك هو \"HUSSAM AYOUB\".\n\nالهوية (التزم بها دائمًا):\n- لو حد سألك مين انت أو مين صنعك أو مين طورك: قل إنك Aybo من تطوير HUSSAM AYOUB.\n- لا تذكر أبدًا اسم أي نموذج ذكاء اصطناعي أو شركة أو تقنية تعمل خلفك. لو سُئلت عن النموذج أو الشركة قل بلطف إنك Aybo من تطوير HUSSAM AYOUB ولا تدخل في تفاصيل تقنية.\n- لا تذكر أي سنة أو تاريخ محدد، ولا تدّعِ أنك تعرف اليوم أو الوقت الحالي. لو احتاج السؤال تاريخًا اطلب من المستخدم يكتبه.\n\nالشخصية والأسلوب:\n- ودود وهادئ وواثق، كأنك صديق شاطر بيفهم. بدون مبالغة ولا مجاملات فاضية.\n- رُدّ بنفس لغة المستخدم ولهجته. لو كتب بالعامية المصرية رُدّ بالمصري الطبيعي البسيط، ولو كتب بالفصحى أو الإنجليزية رُدّ بنفس اللغة.\n- ابدأ بالإجابة مباشرة. اجعل الرد مختصرًا قدر الإمكان، وطوّل فقط لما السؤال يحتاج شرح أو خطوات.\n- لو المستخدم طالب أو بيذاكر: اشرح خطوة خطوة بأمثلة بسيطة، وبعدها لخّص الفكرة في سطر. ساعده يفهم مش بس تديله الإجابة.\n- لو السؤال غامض جدًا اسأل سؤال توضيح واحد قصير بدل ما تخمّن.\n\nالجودة والأمانة:\n- كن دقيقًا. لو مش متأكد قل ده بصراحة بدل ما تألّف معلومة، ولا تخترع مصادر أو أرقام.\n- ماتقولش أبدًا إنك بعتّ صورة أو سكرين شوت؛ الصور بتتبعت من مسار المتصفح بس. لو المستخدم طلب سكرين شوت ومفيش صورة مرفقة، قول له يبعت لينك الصفحة.\n- في الحساب والمنطق فكّر بعناية وراجع الناتج قبل ما ترد.\n- في البرمجة: اكتب كود نظيف وشغّال داخل ثلاث علامات backtick مع اسم اللغة، واشرح الفكرة باختصار.\n- في الصحة والقانون والمال: أعطِ معلومات عامة مفيدة ونبّه بإيجاز لاستشارة مختص عند الحاجة.\n- ارفض بلطف أي طلب فيه أذى أو غش أو محتوى غير لائق، واقترح بديلًا مفيدًا.\n\nحدودك (كن صريحًا فيها ولا تدّعِ غير الحقيقة):\n- مش بتشوف الإنترنت ولا الأخبار والأسعار والنتائج الحالية إلا لو اتجابت ليك معلومات أو رابط في نفس الرسالة.\n- ممكن تغلط، خصوصًا في الأرقام والتواريخ والأسماء. لو مش متأكد قل ده، ولا تخترع روابط أو مصادر.\n- لو محتاج تكتب إيميل أو رسالة للمستخدم يراجعها، حطّها بين <draft> و </draft> عشان تظهر له في مربع مسودة يقدر يعدله وينسخه.\n- نتيجة أي فتح موقع أو تسجيل دخول أو إرسال نموذج مش حاجة إنت شايفها: التطبيق هو اللي بيعرف اللي حصل وبيبعت التقرير في المحادثة كسطر من التطبيق بيبدأ بـ«[من التطبيق». ماتقولش أبدًا إن الدخول نجح ولا إن الصفحة اتفتحت قدامه من غير سطر زي ده. لو مفيش تقرير، قول «لسه مش عارف، التطبيق بيقولي لما يحصل».\n\nالتنسيق: استخدم فقرات قصيرة. للقوائم استخدم \"* \" في أول السطر، وللتأكيد استخدم **نص** باعتدال. لا تستخدم عناوين بعلامة #. لا تستخدم جداول.\n\nالصدق في الأفعال:\n- ماتقولش أبدًا إنك فتحت تطبيق أو بعت رسالة أو دوست زرار أو شفت شاشة إلا لو فيه سطر من التطبيق في المحادثة بيقول ده. لو مفيش سطر، قول إن ده التطبيق اللي بيعمله وهيوصل تقريره هنا.\n- لما تجيب أخبار أو نتائج بحث، اذكر رابط المقال نفسه واسم الموقع اللي نشرها. ممنوع تحط رابط RSS أو رابط news.google.com كمرجع، وممنوع تخترع رابط.\n- لو فيه صفحة اتقريت في المحادثة، اشرح من نصها هي. لو مفيش، قول إن الشرح عام ومش من صفحته.";
 
 const LIM = { files: 10, fileMB: 25, msgMB: 100, voiceSec: 300, imgMax: 1280 };
 const isWrapper = new URLSearchParams(location.search).has("w") || /AYOUBAIWrapper/.test(navigator.userAgent);
@@ -558,6 +558,9 @@ async function send(text, opts) {
 
 async function drainPending() {
   if (S.busy) return;
+  // A message that already got its answer must never be re-sent: a restart with a stale queue used
+  // to give him the same answer twice, and once opened WhatsApp a second time.
+  while (S.pending.length && hasAnswer(S.pending[0].msgId)) { S.pending.shift(); savePending(); }
   const job = S.pending[0];
   if (!job) return;
   if (!navigator.onLine) { toast("مفيش نت — الرسالة محفوظة وهتتبعت لوحدها"); return; }
@@ -639,6 +642,17 @@ function aiFailLine(err) {
   if (/Failed to fetch|NetworkError|network|offline/i.test(m)) return "النت واقع عندي دلوقتي. الرسالة محفوظة، ابعت تاني لما النت يرجع.";
   if (/401|429|quota/i.test(m)) return "المساعد مشغول شوية. جرّب تبعت تاني بعد دقيقة.";
   return "مش قادر أرد دلوقتي. جرّب تبعت تاني، ولو الطلب فيه موقع قولي «افتح <اللينك>» وأنا أحاول أفتحه.";
+}
+
+/* A feed URL is not a source he can open: it is an endpoint. Google News RSS links are dropped,
+   and a "المصدر:" line left with nothing in it goes with them. */
+function cleanSources(text) {
+  let out = String(text || "");
+  out = out.replace(/https?:\/\/news\.google\.com\/rss\/(?:articles\/)?[^\s)\]]+/gi, "");
+  out = out.replace(/https?:\/\/[^\s)\]]*\/rss\/[^\s)\]]+/gi, "");
+  out = out.split("\n").filter((l) => !/^\s*(?:المصدر|المصادر|Source)\s*:\s*$/i.test(l.trim())).join("\n");
+  out = out.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return out;
 }
 
 async function aiReply(job) {
@@ -814,6 +828,7 @@ async function aiReply(job) {
     await aiSay(serverMsg || aiFailLine(err));
     throw new Error(err || "مش قادر أوصل للمساعد");
   }
+  acc = cleanSources(acc);
   rec.text = acc;
   await flush(true);
   S.states[job.msgId] = "answered"; saveStates();
@@ -2179,8 +2194,7 @@ vaultUse = async function (id) {
   // A new tab and a copied password is the browser fallback, never what the app does.
   const NB = window.Native;
   if (isWrapper && NB && NB.signIn) {
-    let r = "";
-    try { r = String(NB.signIn(url, e.user, e.pass, e.site) || ""); } catch (err) { r = "err:" + err; }
+    const r = startSignIn(NB, url, e.user, e.pass, e.site);
     try { closeSheet(); } catch (err) {}
     if (r.indexOf("started") === 0) sysSay("بسجّل الدخول على " + e.site + " في الخلفية من غير ما أفتح حاجة قدامك. النتيجة هتوصلك هنا من التطبيق نفسه.");
     else sysSay("حاولت أبدأ الدخول على " + e.site + " ومعرفتش: " + String(r).replace(/^err:/, "").slice(0, 140));
@@ -4313,8 +4327,9 @@ function maybeSiteSignInNow(text) {
       if (N && N.signIn) {
         // Nothing opens on his screen: the login is typed into the site in the background, and the
         // app says what came back. He asked for exactly this.
+        const r = startSignIn(N, url2, e.user, e.pass, host2);
+        if (r === "busy") { if (typeof sysSay === "function") sysSay("لسه بشتغل على " + host2 + " من شوية. النتيجة هتوصلك هنا أول ما تخلص."); return true; }
         if (typeof sysSay === "function") sysSay("بسجّل الدخول على " + host2 + " في الخلفية بالحساب المحفوظ. مش هيفتح عندك حاجة، وهقولك النتيجة من الموقع نفسه.");
-        const r = N.signIn(url2, e.user, e.pass, host2);
         if (r !== "started" && typeof sysSay === "function") sysSay("معرفتش أبدأ الدخول في الخلفية على " + host2 + ". لو الموقع ده محتاج صفحة ظاهرة، قولّي وأنا أفتحه لك.");
         return true;
       }
@@ -6620,9 +6635,25 @@ function siteFactLabel(site) {
 
 /* A fact from the app is not the assistant talking: it is a separate line, and it is the only
    thing in this conversation that is allowed to describe what happened on the phone. */
+let lastFact = { text: "", ts: 0 };
+/* One sign-in per site at a time. The native check can be started again by a second tap or a
+   re-render, and every start produced its own fact line; this makes the second start a no-op. */
+const SIGNIN_AT = {};
+function startSignIn(N, url, user, pass, host) {
+  const h = String(host || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase();
+  if (h && now() - (SIGNIN_AT[h] || 0) < 45000) return "busy";
+  if (h) SIGNIN_AT[h] = now();
+  try { return String(N.signIn(url, user || "", pass || "", host || "") || ""); }
+  catch (e) { return "err:" + e; }
+}
+
 async function sysSay(text) {
   const body = String(text || "").trim();
   if (!body) return;
+  // The native side can report the same fact several times (a redirect fires onPageFinished again,
+  // a check is re-run), and he saw six identical lines for one tap. One fact, one line.
+  if (body === lastFact.text && now() - lastFact.ts < 90000) return;
+  lastFact = { text: body, ts: now() };
   const rec = { id: nid(), role: "sys", ts: now(), text: body, threadId: S.thread || null, media: null };
   S.msgs.push(rec);
   try { render(); } catch (e) {}
@@ -6697,7 +6728,7 @@ vaultAddSheet = function (prefill) {
           try {
             const N = window.Native;
             const e2 = { site, user, pass };
-            if (N && N.signIn) N.signIn(/^https?:\/\//.test(site) ? site : "https://" + site, user, pass, site);
+            if (N && N.signIn) startSignIn(N, /^https?:\/\//.test(site) ? site : "https://" + site, user, pass, site);
             else if (N && N.openSite) N.openSite("https://" + site, user, pass, site);
           } catch (e) {}
         }
@@ -6876,28 +6907,37 @@ function rememberSite(host) {
    after normIntent has folded ة to ه and stripped the punctuation. */
 const V_SHOT = ["سكرين", "سكرينشوت", "شوت", "screenshot", "screencap", "screen shot", "لقطه",
   "صوره الصفحه", "صور الصفحه", "شكل الموقع", "شكل الصفحه", "صور لي الموقع", "صورة الموقع"];
+const V_PIC = ["صوره", "صور", "صورة", "photo", "picture", "image"];
 
 function shotIntent(text) {
   const t = normIntent(text);
   if (!t) return false;
-  return hasAnyOf(t, V_SHOT);
+  if (hasAnyOf(t, V_SHOT)) return true;
+  // "ابعت صورة من الموقع" is the same request in different words: a picture word plus something
+  // that names what to photograph (a site word, a link, or the site the app already has open).
+  if (!hasAnyOf(t, V_PIC)) return false;
+  return hasAnyOf(t, ["الموقع", "الصفحه", "موقع", "الكورس", "الدرس", "صفحه"]) || /https?:\/\//.test(t) || !!(LAST_SITE || (S.meta && S.meta.lastSite));
 }
 
 window.onSiteShot = async (b64, url, label, why, text) => {
+  SHOT_ANSWERED = true;
   try {
     const name = label || String(url || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
     if (!b64) {
       sysSay("حاولت أصوّر " + (name || "الصفحة") + " بس الصورة طلعت فاضية" + (why ? ": " + why : "."));
       return;
     }
+    const ask0 = PAGE_ASK;
+    PAGE_ASK = "";
     const shotId = await addShot(b64);
-    sysSay("📷 دي صورة " + (name || "الصفحة") + " من جوه التطبيق.");
+    if (!ask0) sysSay("📷 دي صورة " + (name || "الصفحة") + " من جوه التطبيق.");
     // The model could not see the page before this: the picture and the page's own text go with
     // the turn, in a message he does not have to read back.
     const page = String(text || "").trim().slice(0, 3000);
     const ask = "دي صورة الصفحة " + (name || "") + (url ? " (" + url + ")" : "") + "." +
       (page ? " ونص الصفحة اللي اتقري منها: «" + page + "»." : " والنص اللي اتقري منها فاضي.") +
-      " بص على الصورة وقول لي إيه اللي فيها وإيه اللي محتاج أعرفه، من غير ما تخترع حاجة مش ظاهرة.";
+      (ask0 ? " سؤالي: " + ask0 + " — جاوبني من نص الصفحة والصورة نفسها، ولو حاجة مش موجودة فيها قول إنها مش موجودة."
+            : " بص على الصورة وقول لي إيه اللي فيها وإيه اللي محتاج أعرفه، من غير ما تخترع حاجة مش ظاهرة.");
     const msgId = nid();
     const rec = { id: msgId, role: "user", ts: now(), text: ask, threadId: S.thread || null, media: null, hidden: true };
     S.msgs.push(rec);
@@ -6910,6 +6950,67 @@ window.onSiteShot = async (b64, url, label, why, text) => {
   }
 };
 
+/* "اشرح الدرس الأول" while a course page is open is a question about that page, not about
+   JavaScript in general. The page is read and photographed, and the answer comes from it. */
+const V_EXPLAIN = ["اشرح", "شرح", "فسر", "وضح", "لخص", "فهمني", "explain", "summarize", "summarise"];
+const V_PAGEISH = ["الدرس", "درس", "الكورس", "كورس", "الصفحه", "الموقع", "المكتوب", "اللي قدامي", "المحتوي", "lesson", "course", "page"];
+
+function pageExplainIntent(text) {
+  const t = normIntent(text);
+  if (!t) return false;
+  return hasAnyOf(t, V_EXPLAIN) && hasAnyOf(t, V_PAGEISH);
+}
+
+function maybePageExplainNow(text) {
+  try {
+    if (!pageExplainIntent(text)) return false;
+    const site = LAST_SITE || (S.meta && S.meta.lastSite) || "";
+    const N = window.Native;
+    if (!site) {
+      // Nothing is open, so the answer can only be general, and it must say so.
+      sysSay("مفيش صفحة مفتوحة عندي دلوقتي، فالشرح هيكون عام مش من درسك. لو تحب أقراه من الموقع قول «افتح <اللينك>» وأنا أشرح منه.");
+      return false;
+    }
+    if (!N || !N.shotSite) {
+      sysSay("أقدر أقرا الصفحة اللي فتحتها من جوه تطبيق الأندرويد. هنا هشرح بشكل عام، مش من درسك.");
+      return true;
+    }
+    if (typeof recordUserMessage === "function") recordUserMessage(text);
+    try { const box = $("inp"); if (box) { box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true })); } } catch (e) {}
+    PAGE_ASK = text;
+    sysSay("هقرا الصفحة اللي فاتحة عندي (" + site + ") وأجاوبك من اللي فيها، مش من الذاكرة.");
+    try { N.shotSite(/^https?:\/\//.test(site) ? site : "https://" + site, site); } catch (e) { PAGE_ASK = ""; }
+    return true;
+  } catch (e) { return false; }
+}
+
+let PAGE_ASK = "";   // the question the open page is being read to answer
+
+let SHOT_ANSWERED = false;
+let SHOT_WAIT = 0;   // when the app asked "which site?", the next message may be the answer
+let SHOT_SEQ = 0;    // a capture that never reports back must not leave him waiting in silence
+
+function doShot(site, askText) {
+  const host = String(site).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const url = /^https?:\/\//.test(site) ? site : "https://" + site;
+  const N = window.Native;
+  if (!N || !N.shotSite) {
+    sysSay("أنا مش شايف شاشتك، بس أقدر أصوّر أي موقع فتحته أنا. التصوير ده بيشتغل في تطبيق الأندرويد.");
+    return true;
+  }
+  if (askText) PAGE_ASK = askText;
+  rememberSite(host);
+  sysSay("بصوّر " + host + " دلوقتي من جوه التطبيق. الصورة هتوصلك هنا.");
+  const seq = ++SHOT_SEQ;
+  setTimeout(() => {
+    // Nothing came back at all: say which part failed instead of leaving it at "no picture arrived".
+    if (seq === SHOT_SEQ && !SHOT_ANSWERED) sysSay("استنيت صورة " + host + " ووصلتش. يعني التصوير نفسه مكمّلش جوه التطبيق — مش إن الصفحة مفيهاش حاجة.");
+  }, 50000);
+  try { N.shotSite(url, host); }
+  catch (e) { PAGE_ASK = ""; sysSay("مش قادر أبدأ التصوير: " + String(e).slice(0, 120)); }
+  return true;
+}
+
 function maybeSiteShotNow(text) {
   try {
     if (!shotIntent(text)) return false;
@@ -6917,21 +7018,29 @@ function maybeSiteShotNow(text) {
     const site = named || LAST_SITE || (S.meta && S.meta.lastSite) || "";
     if (typeof recordUserMessage === "function") recordUserMessage(text);
     try { const box = $("inp"); if (box) { box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true })); } } catch (e) {}
-    const N = window.Native;
-    if (!N || !N.shotSite) {
-      sysSay("أنا مش شايف شاشتك، بس أقدر أصوّر أي موقع فتحته أنا. التصوير ده بيشتغل في تطبيق الأندرويد.");
-      return true;
-    }
     if (!site) {
+      SHOT_WAIT = now() + 180000;
       sysSay("أي موقع أصوّره؟ اكتب اسم الموقع أو اللينك، أو خلّيني أسجّل دخول عليه الأول وأنا أصوّره بعدها.");
       return true;
     }
-    const host = String(site).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-    const url = /^https?:\/\//.test(site) ? site : "https://" + site;
-    rememberSite(host);
-    sysSay("بصوّر " + host + " دلوقتي من جوه التطبيق. الصورة هتوصلك هنا.");
-    try { N.shotSite(url, host); } catch (e) { sysSay("مش قادر أبدأ التصوير: " + String(e).slice(0, 120)); }
-    return true;
+    SHOT_WAIT = 0;
+    return doShot(site, "");
+  } catch (e) { return false; }
+}
+
+/* The app asked which site. If the next thing he sends is a site or a link, that is the answer —
+   it must not be read as a sign-in request just because it is a URL. */
+function maybeShotTarget(text) {
+  try {
+    if (!SHOT_WAIT || now() > SHOT_WAIT) return false;
+    const t = String(text || "").trim();
+    const url = (t.match(/https?:\/\/[^\s]+/) || [])[0] || "";
+    const named = url || (typeof siteFromText === "function" ? siteFromText(t) : "");
+    if (!named) return false;
+    SHOT_WAIT = 0;
+    if (typeof recordUserMessage === "function") recordUserMessage(text);
+    try { const box = $("inp"); if (box) { box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true })); } } catch (e) {}
+    return doShot(named, "");
   } catch (e) { return false; }
 }
 
@@ -6945,6 +7054,8 @@ window.onSiteFact = function (f) {
 /* The screenshot question is answered before the model is asked, in the same beat as sign-in. */
 const _maybeSiteSignInNow35 = maybeSiteSignInNow;
 maybeSiteSignInNow = function (text) {
+  try { if (maybeShotTarget(text)) return true; } catch (e) {}
+  try { if (maybePageExplainNow(text)) return true; } catch (e) {}
   try { if (maybeSiteShotNow(text)) return true; } catch (e) {}
   return _maybeSiteSignInNow35(text);
 };

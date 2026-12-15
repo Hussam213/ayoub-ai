@@ -20,6 +20,7 @@ function makeEnv({ wrapper, native }) {
     closeSheet: () => { log.sheetClosed++; },
     sysSay: (t) => { log.said.push(String(t)); },
     toast: () => {},
+    startSignIn: (N, url, u, p, site) => { log.signInArgs = [url, u, p, site]; return "started"; },
     esc: (s) => String(s),
     sheetPage: () => {},
     grp: () => "",
