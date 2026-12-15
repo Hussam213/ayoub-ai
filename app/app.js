@@ -4924,6 +4924,56 @@ const EN = {
   "اتنسخ بدل المشاركة": "Copied instead of shared",
   "انت في ثريد الرسالة. اقفل الـ✕ ترجع للشات.": "You are inside the message's thread. Close it with ✕ to go back to the chat.",
   "الملفات": "Files",
+  "الإشعارات مقفولة.": "Notifications are off.",
+  "شغّل الإشعارات": "Turn on notifications",
+  "إخفاء": "Hide",
+  "خيارات الرسالة": "Message options",
+  "حسابك والإعدادات": "Your account and settings",
+  "ابعت تاني": "Send again",
+  "تعديل": "Edit",
+  "انسخ المسودة": "Copy draft",
+  "استخدمها كمسودة": "Use as draft",
+  "اتقرت": "Read",
+  "وصلت": "Delivered",
+  "بيتبعت…": "Sending…",
+  "مفيش ملفات لسه.": "No files yet.",
+  "مفيش حسابات محفوظة.": "No saved accounts.",
+  "مفيش رسايل": "No messages",
+  "دخول": "Sign in",
+  "ابعتلي كود": "Send me a code",
+  "اسمك": "Your name",
+  "إيميلك": "Your email",
+  "الكود": "Code",
+  "كلمة السر": "Password",
+  "الموقع": "Website",
+  "اسم المستخدم": "Username",
+  "تأكيد الـPIN": "Confirm PIN",
+  "الكلمة أو الجملة": "Word or sentence",
+  "ابحث في الموصلات": "Search connectors",
+  "الاسم": "Name",
+  "دي في نسخة الأندرويد بس": "This is in the Android app only",
+  "مش قادر أرد دلوقتي. جرّب تاني.": "I cannot answer right now. Try again.",
+  "مش قادر أوصل للمساعد": "I cannot reach the assistant",
+  "خطأ": "Error",
+  "لسه ما اتفحصش": "Not checked yet",
+  "اضغط للتحديث": "Tap to refresh",
+  "الفيديو لوحده وفي رسالة واحدة، لحد": "The video goes on its own, in one message, up to",
+  "مش شغال": "Not working",
+  "صوت الجهاز مش متاح:": "The phone voice is not available:",
+  "وضع الكلام مش شغال على الجهاز ده": "Voice mode does not work on this device",
+  "معلومات الحساب": "Account details",
+  "البيانات والخصوصية": "Data and privacy",
+  "طرق التواصل": "Contact methods",
+  "من غير حساب في نسخة الأندرويد": "Without an account, in the Android app",
+  "من الموصلات": "From connectors",
+  "فويس نوت": "Voice note",
+  "فيديو": "Video",
+  "ابدأ الكلام": "Start talking",
+  "افصل": "Disconnect",
+  "اربط": "Link",
+  "جهات الاتصال": "Contacts",
+  "حدث": "Refresh",
+  "سلام": "Hello",
 };
 
 function lang() {
@@ -4937,6 +4987,38 @@ function tr(s) {
   return EN[k] || s;
 }
 
+/* Openers that carry a name, a number or a file size after them: the words are translated and
+   whatever follows stays exactly as the app wrote it. */
+const PREFIX = [
+  ["الرقم: ", "Number: "],
+  ["فيه نسخة جديدة (", "A new version is out ("],
+  ["الرسالة أكبر من ", "The message is bigger than "],
+  ["الملف أكبر من ", "The file is bigger than "],
+  ["مفيش جهة اتصال اسمها «", "No contact named \u00ab"],
+  ["مفيش رسالة فيها «", "No message with \u00ab"],
+  ["بعتنا لينك على ", "We sent a link to "],
+  ["هيتمسح الموضوع و", "The topic and "],
+  ["الفويس جاهز — دوس إرسال", "The voice note is ready - tap send"],
+  ["جبت ", "Found "],
+  ["قريت ", "Read "],
+  ["بدور في ", "Searching in "],
+  ["فتحت ", "Opened "],
+  ["بنك بنوك حسابات bank", "bank banks accounts"],
+  ["تقويم كالندر calendar", "calendar calendars"],
+  ["جوجل قوقل google", "google"],
+  ["تيليجرام تلجرام تليجرام telegram", "telegram"],
+  ["جيت هاب github", "github"],
+  ["سلاك سلاك slack", "slack"],
+  ["نوشن نوتيون notion", "notion"],
+  ["لينير linear", "linear"],
+  ["شوب باي shoppay shop pay", "shop pay"],
+  ["ون باسورد 1password", "1password"],
+  ["جرانولا granola", "granola"],
+  ["اوتلوك أوتلوك outlook", "outlook"],
+  ["لينك link", "link"],
+  ["جهات الاتصال contacts", "contacts"],
+];
+
 // Swap the visible words in place. Only exact matches from the dictionary are touched, so a
 // sentence we have not translated stays readable instead of turning into blanks.
 function trNode(root) {
@@ -4949,7 +5031,9 @@ function trNode(root) {
       const v = n.nodeValue;
       if (!v) continue;
       const k = v.trim();
-      if (EN[k]) hits.push([n, v.replace(k, EN[k])]);
+      if (EN[k]) { hits.push([n, v.replace(k, EN[k])]); continue; }
+      const pf = PREFIX.find(([a]) => k.startsWith(a));
+      if (pf) hits.push([n, v.replace(pf[0], pf[1])]);
     }
     for (const [node, val] of hits) node.nodeValue = val;
     for (const el of root.querySelectorAll("[placeholder],[aria-label],[title]")) {
@@ -4971,6 +5055,35 @@ function applyLang() {
     trNode(document.body);
   } catch (e) {}
 }
+
+// One text node on its own: used while a line is still being written, so the swap costs nothing.
+function trText(n) {
+  if (lang() !== "en" || !n) return;
+  try {
+    const v = n.nodeValue;
+    if (!v) return;
+    const k = v.trim();
+    if (EN[k]) { n.nodeValue = v.replace(k, EN[k]); return; }
+    const pf = PREFIX.find(([a]) => k.startsWith(a));
+    if (pf) n.nodeValue = v.replace(pf[0], pf[1]);
+  } catch (e) {}
+}
+
+/* Screens that draw themselves later - a banner, a status line, a list that arrives after the
+   first paint - get the same swap, so English mode never leaves a piece of Arabic behind. */
+try {
+  const obs = new MutationObserver((list) => {
+    if (lang() !== "en") return;
+    for (const m of list) {
+      for (const node of m.addedNodes) {
+        if (node.nodeType === 1) trNode(node);
+        else if (node.nodeType === 3 && node.parentNode) trNode(node.parentNode);
+      }
+      if (m.type === "characterData" && m.target) trText(m.target);
+    }
+  });
+  obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+} catch (e) {}
 
 async function setLang(l) {
   await saveMeta({ settings: { ...settings(), lang: l } });
