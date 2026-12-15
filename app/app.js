@@ -36,9 +36,16 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const now = () => Date.now();
 const nid = () => "m" + now().toString(36) + Math.random().toString(36).slice(2, 8);
-const fmtT = (ts) => new Date(ts).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-const fmtD = (ts) => new Date(ts).toLocaleDateString("ar-EG", { day: "2-digit", month: "short" });
-const bytes = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " ميجا" : Math.max(1, Math.round(n / 1024)) + " كيلو");
+// Dates, times and sizes follow the language switch: an English screen with Arabic dates and
+// "ميجا" reads like two languages at once.
+const LOC = () => (typeof lang === "function" && lang() === "en" ? "en-GB" : "ar-EG");
+const fmtT = (ts) => new Date(ts).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" });
+const fmtD = (ts) => new Date(ts).toLocaleDateString(LOC(), { day: "2-digit", month: "short" });
+const bytes = (n) => {
+  const en = LOC() === "en-GB";
+  if (n > 1048576) return (n / 1048576).toFixed(1) + (en ? " MB" : " ميجا");
+  return Math.max(1, Math.round(n / 1024)) + (en ? " KB" : " كيلو");
+};
 
 let toastTimer = 0;
 function toast(t) {
@@ -1200,7 +1207,9 @@ function openPlus() {
     '<button data-p="voice"><svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg>تسجيل صوتي</button>' +
     (LIVE_VOICE ? '<button data-p="talk"><svg viewBox="0 0 24 24"><path d="M4.5 9.5a7.5 7.5 0 0 1 15 0v5a3 3 0 0 1-3 3h-1.5"/><path d="M9 20.5h4"/><path d="M12 7.5v6"/></svg>وضع الكلام</button>' : "") +
     "</div>" +
-    '<div class="empty">لحد ' + LIM.files + ' عناصر في الرسالة · الملف لحد ' + LIM.fileMB + ' ميجا · الرسالة لحد ' + LIM.msgMB + ' ميجا · الفويس لحد 5 دقايق.</div>';
+    '<div class="empty">' + (typeof lang === "function" && lang() === "en"
+      ? 'Up to ' + LIM.files + ' items per message · a file up to ' + LIM.fileMB + ' MB · a message up to ' + LIM.msgMB + ' MB · a voice note up to 5 minutes.'
+      : 'لحد ' + LIM.files + ' عناصر في الرسالة · الملف لحد ' + LIM.fileMB + ' ميجا · الرسالة لحد ' + LIM.msgMB + ' ميجا · الفويس لحد 5 دقايق.') + '</div>';
   sheet("إرفاق", body);
   for (const b of $("sheet").querySelectorAll("[data-p]")) b.onclick = () => {
     const k = b.dataset.p;
@@ -2247,7 +2256,7 @@ openNetChat = async function (id, name) {
     msgs = all;
     const rows = msgs.length
       ? all.map((m) => '<div class="row ' + (m.from === id ? "ai" : "me") + '"><div class="bub">' + esc(m.text) +
-          '<div class="ps">' + new Date(m.at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }) + "</div></div></div>").join("")
+          '<div class="ps">' + new Date(m.at).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" }) + "</div></div></div>").join("")
       : '<div class="row ai"><div class="bub">مفيش رسايل لسه. اكتب أول واحدة.</div></div>';
     $("sheet").innerHTML =
       '<div class="top"><button class="xbtn" data-close aria-label="إغلاق">✕</button><h3>' + esc(name) + '</h3><span class="xsp"></span></div>' +
@@ -2349,10 +2358,10 @@ const whenAr = (ts) => {
   if (!ts) return "";
   const d = new Date(ts);
   const days = Math.floor((Date.now() - ts) / 86400000);
-  if (days <= 0) return d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+  if (days <= 0) return d.toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" });
   if (days === 1) return "امبارح";
   if (days < 30) return "من " + days + " يوم";
-  return d.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" });
+  return d.toLocaleDateString(LOC(), { day: "numeric", month: "long", year: "numeric" });
 };
 
 openSearch = function () {
@@ -4010,7 +4019,7 @@ function maybeRemind(text) {
   const id = "rm" + r.at;
   let res = "";
   try { res = String(N.remindAt(r.at, id, r.text, !!r.everyDay)); } catch (e) { res = "fail"; }
-  const when = new Date(r.at).toLocaleString("ar-EG", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric" });
+  const when = new Date(r.at).toLocaleString(LOC(), { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric" });
   if (res === "fail") { aiSay("مش قادر أحجز التذكير ده على الجهاز. جرّب وقت تاني."); return true; }
   const late = res === "window" ? " (أندرويد ممكن يأخره دقايق لو مش مديني إذن التذكيرات الدقيقة)" : "";
   aiSay("تمام، هفكرك " + (r.everyDay ? "كل يوم" : "") + " الساعة " + when + ": " + r.text + late);
@@ -5002,6 +5011,17 @@ const EN = {
   "جهات الاتصال": "Contacts",
   "حدث": "Refresh",
   "سلام": "Hello",
+  "أنشئ خزنة": "Create vault",
+  "PIN بين ٦ و٨ أرقام. المفتاح بيتولد على الجهاز.": "A PIN between 6 and 8 digits. The key is generated on the device.",
+  "لو نسيت الـPIN مفيش استرجاع، والباسوردات مش بتخرج من الجهاز غير مشفّرة.": "If you forget the PIN there is no recovery, and passwords never leave the device unencrypted.",
+  "الرقم": "Number",
+  "الإيميل": "Email",
+  "مفعّل": "On",
+  "الاسم": "Name",
+  "البريد": "Email",
+  "مقفول": "Off",
+  "مسح": "Delete",
+  "رجوع": "Back",
   "إشعارات والتطبيق مقفول": "Notifications with the app closed",
   "بيسأل السيرفر كل ربع ساعة تقريبًا": "asks the server about every 15 minutes",
   "سجّل دخول تاني عشان تشتغل": "sign in again to turn it on",
