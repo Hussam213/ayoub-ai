@@ -5905,6 +5905,17 @@ try {
   for (const b of document.querySelectorAll("button.brand")) b.onclick = openSettings;
 } catch (e) {}
 
+/* The size lives in the person's own settings, and those arrive from the database a moment after
+   the first paint. Re-applying on every redraw and once the settings land means a chosen size is
+   never lost to the timing of a page load. */
+const _renderFs = render;
+render = function () {
+  const r = _renderFs.apply(this, arguments);
+  try { applyFs(); } catch (e) {}
+  return r;
+};
 applyFs();
+for (const d of [700, 1800, 4000]) setTimeout(applyFs, d);
+try { document.addEventListener("visibilitychange", () => { try { applyFs(); } catch (e) {} }); } catch (e) {}
 try { applyLang(); } catch (e) {}
 try { paintQuoteBar(); } catch (e) {}
