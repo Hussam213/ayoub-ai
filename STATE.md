@@ -13,7 +13,7 @@
 ## The 1.61 release (published 15 Dec 2026 13:00 EET)
 
 - **1.61, code 62**, sha256 `ad93aefdc0726f6e35de2795e28fe0e2755d313833f2f484f56ac5218a6f9a37`,
-  330,168 bytes, committed locally in the repo working tree.
+  330,168 bytes, built and signed here; this section is the record of what it contains.
   - Reads the page's real text (TreeWalker over text nodes) instead of `body.innerText`, which is
     empty in an unattached WebView, and reports `len`, `ilen`, `rs`, url, title, password field,
     logout element.
