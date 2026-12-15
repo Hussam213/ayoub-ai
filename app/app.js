@@ -5896,6 +5896,15 @@ Object.assign(EN, {
   "الرسالة دي مش موجودة": "That message is gone"
 });
 
+/* The header button keeps a reference to whichever copy of openSettings existed when it was
+   bound, so the newest one (this file's) has to be attached to it again, or the two new rows
+   silently disappear the moment the allowance is already cached. */
+try {
+  const avb = document.getElementById("av");
+  if (avb) avb.onclick = openSettings;
+  for (const b of document.querySelectorAll("button.brand")) b.onclick = openSettings;
+} catch (e) {}
+
 applyFs();
 try { applyLang(); } catch (e) {}
 try { paintQuoteBar(); } catch (e) {}
