@@ -617,101 +617,113 @@ async function aiReply(job) {
   };
 
   let ok = false, err = "", serverMsg = "";
-  // First choice: the bot's own backend, so app and Telegram share one assistant and one key.
-  try {
-    const payload = {
-      client: "app",
-      messages: hist.map((m) => ({ role: m.role === "user" ? "user" : "ai", text: m.text || "" }))
-    };
-    try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
-    if (job.imgId) {
-      const blob = await idb.get(job.imgId);
-      if (blob) {
-        const d = await downscale(new File([blob], "i.jpg", { type: blob.type || "image/jpeg" }), 1024).catch(() => null);
-        if (d) { payload.image = d.b64; payload.imageMime = "image/jpeg"; }
-      }
+  // One quiet retry before he ever sees a failure line: a deploy in the middle of the day or a
+  // dropped connection should cost him a second, not the answer. Two attempts, then the truth.
+  for (let attempt = 0; attempt < 2 && !ok; attempt++) {
+    if (attempt) {
+      acc = ""; rec.text = ""; err = ""; serverMsg = ""; created = false;
+      try { render(); } catch (e) {}
+      await new Promise((r) => setTimeout(r, 900));
     }
-    if (job.audioId) {
-      const ab = await idb.get(job.audioId);
-      if (ab) { payload.audio = await blobToB64(ab); payload.audioMime = (ab.type || "audio/webm").split(";")[0]; }
-    }
-    const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload), signal: AbortSignal.timeout(45000)
-    });
-    if (r.ok && r.body) {
-      const reader = r.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() || "";
-        for (const l of lines) {
-          if (!l.startsWith("data:")) continue;
-          try {
-            const j = JSON.parse(l.slice(5));
-            if (j.t) { acc += j.t; rec.text = acc; render(); flush(false); }
-            if (j.shot) addShot(j.shot);
-            if (j.done) ok = true;
-            if (j.error) err = j.msg || "خطأ";
-          } catch (e) {}
+    // First choice: the bot's own backend, so app and Telegram share one assistant and one key.
+    try {
+      const payload = {
+        client: "app",
+        messages: hist.map((m) => ({ role: m.role === "user" ? "user" : "ai", text: m.text || "" }))
+      };
+      try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
+      if (job.imgId) {
+        const blob = await idb.get(job.imgId);
+        if (blob) {
+          const d = await downscale(new File([blob], "i.jpg", { type: blob.type || "image/jpeg" }), 1024).catch(() => null);
+          if (d) { payload.image = d.b64; payload.imageMime = "image/jpeg"; }
         }
       }
-      if (!acc.trim()) ok = false;
-    } else {
-      let j = null;
-      try { j = await r.json(); } catch (e) {}
-      const code = (j && j.error) || "";
-      serverMsg = (j && j.msg) || "";
-      err = serverMsg || ("HTTP " + r.status);
-      // The session ran out, not the account: refresh the token once and try again, and if that
-      // still fails, put the sign-in screen back instead of leaving him stuck in a dead chat.
-      if ((r.status === 401 || code === "auth") && S.user) {
-        let fresh = "";
-        try { fresh = await S.user.getIdToken(true); } catch (e) {}
-        if (fresh) {
-          payload.token = fresh;
-          try {
-            const r2 = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
-              method: "POST", headers: { "content-type": "application/json" },
-              body: JSON.stringify(payload), signal: AbortSignal.timeout(45000)
-            });
-            if (r2.ok && r2.body) {
-              const rd = r2.body.getReader();
-              const dec2 = new TextDecoder();
-              let buf2 = "";
-              while (true) {
-                const { done, value } = await rd.read();
-                if (done) break;
-                buf2 += dec2.decode(value, { stream: true });
-                const lines = buf2.split("\n");
-                buf2 = lines.pop() || "";
-                for (const l of lines) {
-                  if (!l.startsWith("data:")) continue;
-                  try {
-                    const jj = JSON.parse(l.slice(5));
-                    if (jj.t) { acc += jj.t; rec.text = acc; render(); flush(false); }
-                    if (jj.shot) addShot(jj.shot);
-                    if (jj.done) ok = true;
-                    if (jj.error) err = jj.msg || "خطأ";
-                  } catch (e) {}
+      if (job.audioId) {
+        const ab = await idb.get(job.audioId);
+        if (ab) { payload.audio = await blobToB64(ab); payload.audioMime = (ab.type || "audio/webm").split(";")[0]; }
+      }
+      const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload), signal: AbortSignal.timeout(45000)
+      });
+      if (r.ok && r.body) {
+        const reader = r.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split("\n");
+          buf = lines.pop() || "";
+          for (const l of lines) {
+            if (!l.startsWith("data:")) continue;
+            try {
+              const j = JSON.parse(l.slice(5));
+              if (j.t) { acc += j.t; rec.text = acc; render(); flush(false); }
+              if (j.shot) addShot(j.shot);
+              if (j.done) ok = true;
+              if (j.error) err = j.msg || "خطأ";
+            } catch (e) {}
+          }
+        }
+        if (!acc.trim()) ok = false;
+      } else {
+        let j = null;
+        try { j = await r.json(); } catch (e) {}
+        const code = (j && j.error) || "";
+        serverMsg = (j && j.msg) || "";
+        err = serverMsg || ("HTTP " + r.status);
+        // The session ran out, not the account: refresh the token once and try again, and if that
+        // still fails, put the sign-in screen back instead of leaving him stuck in a dead chat.
+        if ((r.status === 401 || code === "auth") && S.user) {
+          let fresh = "";
+          try { fresh = await S.user.getIdToken(true); } catch (e) {}
+          if (fresh) {
+            payload.token = fresh;
+            try {
+              const r2 = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
+                method: "POST", headers: { "content-type": "application/json" },
+                body: JSON.stringify(payload), signal: AbortSignal.timeout(45000)
+              });
+              if (r2.ok && r2.body) {
+                const rd = r2.body.getReader();
+                const dec2 = new TextDecoder();
+                let buf2 = "";
+                while (true) {
+                  const { done, value } = await rd.read();
+                  if (done) break;
+                  buf2 += dec2.decode(value, { stream: true });
+                  const lines = buf2.split("\n");
+                  buf2 = lines.pop() || "";
+                  for (const l of lines) {
+                    if (!l.startsWith("data:")) continue;
+                    try {
+                      const jj = JSON.parse(l.slice(5));
+                      if (jj.t) { acc += jj.t; rec.text = acc; render(); flush(false); }
+                      if (jj.shot) addShot(jj.shot);
+                      if (jj.done) ok = true;
+                      if (jj.error) err = jj.msg || "خطأ";
+                    } catch (e) {}
+                  }
                 }
+                if (!acc.trim()) ok = false;
+                if (ok) serverMsg = "";
               }
-              if (!acc.trim()) ok = false;
-              if (ok) serverMsg = "";
-            }
-          } catch (e) {}
+            } catch (e) {}
+          }
         }
+        if (!ok && (r.status === 401 || code === "auth")) {
+          try { $("gate").hidden = false; } catch (e) {}
+        }
+        // A refusal or a limit is the server's final word: do not fall back to the key path.
       }
-      if (!ok && (r.status === 401 || code === "auth")) {
-        try { $("gate").hidden = false; } catch (e) {}
-      }
-      // A refusal or a limit is the server's final word: do not fall back to the key path.
-    }
-  } catch (e) { err = e.message || String(e); }
+    } catch (e) { err = e.message || String(e); }
+    if (ok || (acc && acc.trim())) break;
+    // A refusal, a spent limit or a sign-in problem is final: do not hammer it a second time.
+    if (/403|forbidden|401|429|quota/i.test(String(err || serverMsg || ""))) break;
+  }
 
   // The assistant answers only through the backend now: the app carries no model key, so
   // nothing a signed-in person can read leads to one. A dead backend is visible; a stolen key is not.
