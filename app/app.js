@@ -5002,6 +5002,11 @@ const EN = {
   "جهات الاتصال": "Contacts",
   "حدث": "Refresh",
   "سلام": "Hello",
+  "إشعارات والتطبيق مقفول": "Notifications with the app closed",
+  "بيسأل السيرفر كل ربع ساعة تقريبًا": "asks the server about every 15 minutes",
+  "سجّل دخول تاني عشان تشتغل": "sign in again to turn it on",
+  "شغالة": "On",
+  "مقفولة": "Off",
 };
 
 function lang() {
@@ -5218,6 +5223,28 @@ openSettings = function () {
   loadQuota().then(() => { if (!had && $("quotaRow")) openSettings(); });
 };
 
+
+/* Is the phone's own check armed? On Android the app keeps the sign-in and an alarm, so reminders
+   can arrive with the app closed. This row reports the real state instead of a promise. */
+const _openSettingsBg = openSettings;
+openSettings = function () {
+  _openSettingsBg();
+  try {
+    const nat = window.Native;
+    if (!nat || !nat.bgPollReady) return;
+    const on = !!nat.bgPollReady();
+    const g = document.createElement("div");
+    g.className = "grp";
+    g.innerHTML = '<div class="card">' + row2({
+      icon: setIcon("bell"),
+      label: tr("إشعارات والتطبيق مقفول"),
+      sub: on ? tr("بيسأل السيرفر كل ربع ساعة تقريبًا") : tr("سجّل دخول تاني عشان تشتغل"),
+      value: on ? tr("شغالة") : tr("مقفولة")
+    }) + "</div>";
+    $("sheet").appendChild(g);
+    trNode(g);
+  } catch (e) {}
+};
 
 /* The settings button was bound to an earlier copy of openSettings, so wrapping the function is
    not enough: listen for the button itself and refresh the allowance once the server answers. */
