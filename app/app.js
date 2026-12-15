@@ -739,9 +739,9 @@ async function aiReply(job) {
   // He asked for a voice note, so the same answer also arrives as audio he can play, with the
   // words underneath. Made by the phone itself, so nothing is paid and nothing leaves the device.
   maybeSpeakReply(acc, aiId, outText);
-  // He asked to sign in somewhere: nothing happens until he says yes to a prompt that names the
-  // site and the login. The password never goes to the server or to the model.
-  maybeSiteSignIn(outText);
+  // Signing in is handled before the model is asked (see maybeSiteSignInNow), so nothing here
+  // touches it. This line used to read a variable that only exists in send(), which threw after
+  // every single answer: the bubble said "not delivered" and a retry gave him a second answer.
   const th = job.threadId;
   if (th) {
     const t = { ...(threadMeta(th) || { anchorId: th, count: 0, createdTs: now() }) };
