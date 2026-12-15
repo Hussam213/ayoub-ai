@@ -757,6 +757,8 @@ async function aiReply(job) {
           };
         })
       };
+      // Model-only context for this turn: sent with it, never stored, never drawn, never exported.
+      if (job.context) payload.messages.push({ role: "user", text: String(job.context) });
       try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
       if (job.imgId) {
         const blob = await idb.get(job.imgId);
@@ -7018,7 +7020,7 @@ window.onSiteShot = async (b64, url, label, why, text) => {
   try {
     const name = label || String(url || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
     if (!b64) {
-      sysSay("معرفت أصوّر الصفحة.");
+      sysSay(why === "nomatch" ? "مفيش حاجة على الصفحة بالاسم ده." : "معرفت أصوّر الصفحة.");
       diagAdd("shot", name || "", "الصورة طلعت فاضية: " + (why || ""), "");
       return;
     }
@@ -7047,12 +7049,11 @@ window.onSiteShot = async (b64, url, label, why, text) => {
       (ask0 ? " سؤالي: " + ask0 + " — جاوبني من نص الصفحة والصورة نفسها، ولو حاجة مش موجودة فيها قول إنها مش موجودة."
             : " بص على الصورة وقول لي إيه اللي فيها في سطرين بالكتير.") +
       " ماتشرحش ليه الصورة شكلها كذا، وماتقولش إن الصورة ناقصة أو إن الصفحة لسه بتحمّل.";
-    const msgId = nid();
-    const rec = { id: msgId, role: "user", ts: now(), text: ask, threadId: S.thread || null, media: null, hidden: true };
-    S.msgs.push(rec);
-    try { await setDoc(doc(S.db, ...msgPath(), "messages", msgId), rec); } catch (e) {}
+    // What the model is told about the page is model input only: never stored, never drawn,
+    // and never shown in the export as if he had typed it.
+    const anchor = nid();
     const N = window.Native;
-    if (shotId && typeof aiReply === "function") aiReply({ msgId, text: ask, threadId: S.thread || null, imgId: shotId });
+    if (shotId && typeof aiReply === "function") aiReply({ msgId: anchor, text: ask, context: ask, threadId: S.thread || null, imgId: shotId });
     else sysSay("وصلت الصورة بس مش قادر أبعت المساعد يشوفها دلوقتي. جرّب تسألني عنها في رسالة لو محتاج.");
   } catch (e) {
     sysSay("معرفت أعرض الصورة.");
@@ -7348,3 +7349,193 @@ document.addEventListener("click", (ev) => {
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && IV.on) closeImage(); });
 
 Object.assign(EN, { "إغلاق": "Close" });
+
+/* ---------- part37: page actions ----------
+   Until now the app could read a page and photograph it, but not act on it: "دوس على ابدأ" was
+   answered with words. One hidden browser now stays open while a short list of steps runs, in
+   order, and every step reports what actually happened. A missing element is one sentence, never
+   silence, and an instruction with four steps is one turn, not four. */
+
+const PG = { on: false, seq: 0, steps: [], i: 0, shot: false, ask: "", url: "", label: "", text: "", els: "", timer: 0 };
+
+const PG_V = {
+  open: ["افتح", "روح", "ادخل", "open", "visit", "go to"],
+  click: ["دوس", "اضغط", "اختار", "اختر", "click", "press", "tap"],
+  type: ["اكتب", "type", "fill"],
+  press: ["ابعت", "ارسال", "إرسال", "submit", "سجل", "sign in", "login", "enter"],
+  scroll: ["انزل", "اطلع", "scroll", "نزل"],
+  back: ["ارجع", "رجوع", "back"],
+  wait: ["استنى", "انتظر", "wait"],
+  shot: ["صورة", "صور", "سكرين", "screenshot", "capture"]
+};
+
+/* One instruction, several clauses: "افتح ... ودوس على ابدأ وابعت صورة". */
+function pgClauses(text) {
+  return String(text || "")
+    .split(/\s+و(?=[\u0600-\u06FF])|\s+ثم\s+|\s+بعدين\s+|\s+بعد كده\s+|[,،\n]+/g)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/* The name he used for the element, without the verb or the filler around it. */
+function pgTarget(clause) {
+  let s = String(clause || "");
+  s = s.replace(/(?:^|\s)(?:دوس(?:ي)?|اضغط(?:ي)?|اختار|اختر|click|press|tap|كليك|استنى|انتظر|wait)(?=\s|$)/i, " ");
+  s = s.replace(/^\s*(?:علي|على|علا|في|فوق|on|the|at)\s+/i, " ");
+  s = s.replace(/^["'«»\u201c\u201d]+|["'«»\u201c\u201d]+$/g, "").replace(/[.،,!؟?]+$/g, "").trim();
+  return s.slice(0, 60);
+}
+
+function pgTypeStep(clause) {
+  const s = String(clause || "").replace(/^\s*(?:اكتب(?:ي)?|type|fill)\s*/i, "").trim();
+  let field = "", value = "";
+  let m = /^["'«]?(.+?)["'»]?\s+(?:في|in|جوه|داخل)\s+(.+)$/i.exec(s);
+  if (m) { value = m[1].trim(); field = m[2].trim(); }
+  if (!value) {
+    m = /^(?:في|in|جوه|داخل)\s+(.+?)\s*[:=]\s*(.+)$/i.exec(s);
+    if (m) { field = m[1].trim(); value = m[2].trim(); }
+  }
+  if (!value && !field) value = s;
+  if (!value) return null;
+  return { a: "type", field: field, value: value };
+}
+
+function pgStepOf(clause) {
+  const t = normIntent(clause);
+  if (!t) return null;
+  if (hasAnyOf(t, PG_V.back)) return { a: "back" };
+  if (hasAnyOf(t, PG_V.scroll)) return { a: "scroll", dir: /فوق|up|اطلع/.test(t) ? "up" : "down" };
+  if (hasAnyOf(t, PG_V.open)) {
+    const u = urlFromText(clause) || (typeof siteFromText === "function" ? siteFromText(clause) : "");
+    if (u) return { a: "open", url: u };
+  }
+  if (hasAnyOf(t, PG_V.type)) { const st = pgTypeStep(clause); if (st) return st; }
+  if (hasAnyOf(t, PG_V.click)) { const n = pgTarget(clause); if (n) return { a: "click", text: n }; }
+  if (hasAnyOf(t, PG_V.wait)) { const n = pgTarget(clause); if (n) return { a: "wait", text: n }; }
+  if (hasAnyOf(t, PG_V.press)) return { a: "press" };
+  return null;
+}
+
+function pgSend(seq, cmd, arg) {
+  const N = window.Native;
+  if (!N || !N.pageCmd) { PG.on = false; clearTimeout(PG.timer); sysSay("التحكم في الصفحة محتاج تحديث التطبيق."); return; }
+  try { N.pageCmd(cmd, String(arg == null ? "" : arg)); }
+  catch (e) { PG.on = false; clearTimeout(PG.timer); sysSay("معرفت أكمل على الصفحة."); }
+}
+
+function pgStep(seq) {
+  if (seq !== PG.seq || !PG.on) return;
+  if (PG.i >= PG.steps.length) { if (PG.shot) { pgSend(seq, "shot", ""); return; } pgDone(seq); return; }
+  const st = PG.steps[PG.i++];
+  if (st.a === "type") pgSend(seq, "type", JSON.stringify({ field: st.field || "", value: st.value || "" }));
+  else if (st.a === "scroll") pgSend(seq, "scroll", st.dir || "down");
+  else if (st.a === "wait") pgSend(seq, "wait", st.text || "");
+  else if (st.a === "back") pgSend(seq, "back", "");
+  else if (st.a === "press") pgSend(seq, "press", "");
+  else if (st.a === "click") pgSend(seq, "click", st.text || "");
+  else if (st.a === "open") pgSend(seq, "open", st.url || "");
+  else pgStep(seq);
+}
+
+/* What the model sees after the steps: the page it ended on, its controls, and what was asked.
+   Model input only, never a bubble and never in the export. */
+function pgContext() {
+  const bits = ["دي صفحة " + (PG.label || PG.url) + (PG.url ? " (" + PG.url + ")" : "") + "."];
+  if (PG.els) bits.push("العناصر اللي تقدر تدوس عليها: " + PG.els.replace(/\n/g, " | ").slice(0, 1200) + ".");
+  if (PG.text) bits.push("ونص الصفحة: «" + PG.text.slice(0, 2500) + "».");
+  if (PG.ask) bits.push("سؤالي: " + PG.ask + ".");
+  bits.push("قول لي في سطر أو سطرين اللي حصل والنتيجة، من غير ما تحكي خطوات.");
+  return bits.join(" ");
+}
+
+function pgDone(seq) {
+  PG.on = false; clearTimeout(PG.timer);
+  const ctx = pgContext();
+  try {
+    if (typeof aiReply === "function") aiReply({ msgId: nid(), text: ctx, context: ctx, threadId: S.thread || null });
+    else sysSay("خلصت الخطوات.");
+  } catch (e) { sysSay("خلصت الخطوات."); }
+}
+
+function pgShow(shot, href, title, text) {
+  PG.on = false; clearTimeout(PG.timer);
+  if (!shot) { pgDone(PG.seq); return; }
+  try { window.onSiteShot(shot, href || PG.url, PG.label, "", text || PG.text || ""); }
+  catch (e) { sysSay("وصلت لآخر خطوة بس مش قادر أعرض الصورة."); }
+}
+
+window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
+  try {
+    if (!PG.on) return;
+    if (text) PG.text = text;
+    if (els) PG.els = els;
+    if (href) PG.url = href;
+    if (cmd === "shot") {
+      if (ok && shot) { pgShow(shot, href, title, text); }
+      else { PG.on = false; clearTimeout(PG.timer); sysSay("معرفت أصوّر الصفحة."); }
+      return;
+    }
+    if (!ok) { PG.on = false; clearTimeout(PG.timer); sysSay(why || "الخطوة مكمّلتش."); return; }
+    pgStep(PG.seq);
+  } catch (e) { PG.on = false; }
+};
+
+function pgRun(steps, shot, ask, url, label) {
+  PG.on = true; PG.seq++; PG.steps = steps; PG.i = 0; PG.shot = !!shot;
+  PG.ask = ask || ""; PG.url = url || ""; PG.label = label || ""; PG.text = ""; PG.els = "";
+  const seq = PG.seq;
+  clearTimeout(PG.timer);
+  PG.timer = setTimeout(function () {
+    if (seq === PG.seq && PG.on) { PG.on = false; try { window.Native.pageCmd("close", ""); } catch (e) {} sysSay("الصفحة ماردّتش."); }
+  }, 90000);
+  pgStep(seq);
+}
+
+/* "دوس على ابدأ": an action on the page, executed rather than described. */
+function maybePageActNow(text) {
+  try {
+    const t = normIntent(text);
+    if (!t) return false;
+    const N = window.Native;
+    if (!N || !N.pageCmd) return false;
+    // A sign-in request with no element named belongs to the vault path. "دوس على تسجيل الدخول"
+    // names the element, so it is an action even though it says sign-in.
+    const named = hasAnyOf(t, PG_V.click) || hasAnyOf(t, PG_V.type);
+    if (!named && typeof signInIntent === "function" && signInIntent(text)) return false;
+    const actish = ["click", "type", "press", "scroll", "back", "wait", "open"].some(function (k) { return hasAnyOf(t, PG_V[k]); });
+    if (!actish) return false;
+    const steps = [];
+    let shot = false, ask = "", site = "";
+    const clauses = pgClauses(text);
+    for (let i = 0; i < clauses.length; i++) {
+      const c = clauses[i];
+      const ct = normIntent(c);
+      const isShot = hasAnyOf(ct, PG_V.shot);
+      const st = pgStepOf(c);
+      if (isShot) shot = true;
+      // "ابعت صورة" is a picture, not a submit: the shot word wins over the press verb.
+      if (st && !(isShot && st.a === "press")) { if (st.a === "open") site = st.url; steps.push(st); }
+      else if (!isShot) ask += (ask ? " " : "") + c;
+    }
+    // "ابعت صورة" alone is a photograph, not an action: the older path owns it.
+    if (!steps.length) return false;
+    const last = LAST_SITE || (S.meta && S.meta.lastSite) || "";
+    const target = site || last;
+    if (!steps.some(function (s) { return s.a === "open"; })) {
+      if (!target) { sysSay("أي موقع أشتغل عليه؟"); return true; }
+      steps.unshift({ a: "open", url: target });
+    }
+    if (typeof recordUserMessage === "function") recordUserMessage(text);
+    try { const box = $("inp"); if (box) { box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true })); } } catch (e) {}
+    const host = String(target || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    rememberSite(host);
+    pgRun(steps, shot, ask, target, host);
+    return true;
+  } catch (e) { return false; }
+}
+
+const _maybeSiteSignInNow37 = (typeof maybeSiteSignInNow === "function") ? maybeSiteSignInNow : function () { return false; };
+maybeSiteSignInNow = function (text) {
+  try { if (maybePageActNow(text)) return true; } catch (e) {}
+  return _maybeSiteSignInNow37(text);
+};

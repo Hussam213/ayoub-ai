@@ -96,9 +96,9 @@ for (const t of no) check("not a screenshot request: " + t, api.shotIntent(t) ==
   const job = (env.log.jobs || [])[0];
   check("asks the model in the same turn", !!job, JSON.stringify(env.log.jobs));
   check("the picture goes with the turn", job && job.imgId === "shot1", JSON.stringify(job));
-  const hiddenMsg = env.S.msgs.find((m) => m.id === (job && job.msgId));
-  check("the page text rides along", hiddenMsg && hiddenMsg.text.indexOf("كورس جافاسكريبت") > 0, hiddenMsg && hiddenMsg.text.slice(0, 80));
-  check("the prompt is not shown as his words", hiddenMsg && hiddenMsg.hidden === true);
+  const ctx = String((job && job.context) || "");
+  check("the page text rides along", ctx.indexOf("كورس جافاسكريبت") > 0, ctx.slice(0, 80));
+  check("the context is model input, not a message of his", env.S.msgs.length === 0, JSON.stringify(env.S.msgs.map((m) => m.role)));
 
   const { env: env2, api: a2 } = makeEnv({ native: true });
   await a2.onSiteShot("", "", "me-portal.qureo.education", "الصورة طلعت فاضية");
@@ -143,9 +143,10 @@ for (const t of no) check("not a screenshot request: " + t, api.shotIntent(t) ==
   check("it says it is reading the page, without a lecture", String(env.log.said[0] || "").indexOf("بقرا") === 0 && env.log.said[0].length < 40, JSON.stringify(env.log.said));
   await a.onSiteShot("BASE64", "https://me-portal.qureo.education/course/javascript_ar/", "me-portal.qureo.education", "", "الدرس الأول: المتغيرات");
   const job = (env.log.jobs || [])[0];
-  const hidden = env.S.msgs.find((m) => m.id === (job && job.msgId));
-  check("his question rides with the page", hidden && hidden.text.indexOf("اشرح الدرس الأول") > 0, hidden && hidden.text.slice(0, 120));
-  check("and so does the lesson text", hidden && hidden.text.indexOf("المتغيرات") > 0, hidden && hidden.text.slice(0, 160));
+  const ctx2 = String((job && job.context) || "");
+  check("his question rides with the page", ctx2.indexOf("اشرح الدرس الأول") > 0, ctx2.slice(0, 120));
+  check("and so does the lesson text", ctx2.indexOf("المتغيرات") > 0, ctx2.slice(0, 160));
+  check("still nothing of it is stored as his message", env.S.msgs.length === 0, JSON.stringify(env.S.msgs.map((m) => m.role)));
   check("no screenshot caption when it is an explanation", !/📷/.test(env.log.said.join(" ")), JSON.stringify(env.log.said));
 }
 
