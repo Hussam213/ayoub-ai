@@ -3,7 +3,7 @@
 ## Live right now
 
 - Site: https://hussam213.github.io/ayoub-ai/ → forwards to `/app/`.
-- Published build: **1.69, code 70**, sha256 `d020aa21a9e7565c5035ad1473ec7a88800678504f8613ab2f1cf0a0fddc9e7e`,
+- Published build: **1.70, code 71**, sha256 `92c7f6c481d6794553b94cc4759a0bb17fedf21514dfc4331c2f120b35c5ad83`,
   342,456 bytes, signed with the project's original certificate (73:F9:ED:…:5F:C7), so it installs
   straight over the 1.60 build on his phone with no uninstall.
 - Chat data lives in Firestore (`ayoub-ai-chat`), so history survives an app reinstall.
@@ -11,7 +11,7 @@
   change reaches his phone without a new APK**. The site and the APK must always carry the same
   `app.js` and `index.html`; BUILD-NOTES.md says how to check.
 
-## What 1.61 to 1.69 contain
+## What 1.61 to 1.70 contain
 
 - **1.61, code 62**, sha256 `ad93aefdc0726f6e35de2795e28fe0e2755d313833f2f484f56ac5218a6f9a37`,
   330,168 bytes, built and signed here; this section is the record of what it contains.
@@ -27,6 +27,12 @@
   portal, student, profile, learn, lesson, class, subject, exam, result or certificate with no
   password field means signed in, and the line says which token decided it. A login token always
   wins, and an unknown route says so in one clause.
+- 1.70 strips by shape, not by a list of strings: any line carrying an app annotation (بسجّل، بصوّر،
+  جاري الضغط/الفتح، دي صورة، فحصت، ونص الصفحة, bracketed blocks, 📷/📱) is removed from every reply
+  and from every streamed chunk, and a reply that was only annotations becomes «دي الصورة.». The
+  picture has no caption line of its own any more, and the native capture checks the page's own text
+  immediately before drawing so a redirect into the site's "just a preview" page is retried, not
+  posted.
 - 1.69 keeps the model's context out of the chat: `stripContext()` removes the bracketed app lines,
   the picture annotation and the page text if the model quotes them, `shortReply()` cuts the answer
   after a picture to one line, and a capture whose page text says "just a preview" is retried once

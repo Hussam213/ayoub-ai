@@ -118,5 +118,23 @@ const check = (name, ok, extra) => {
   check("a short answer is left alone", shortReply("الدرس الأول عن المتغيرات.", 220) === "الدرس الأول عن المتغيرات.");
 }
 
+
+// ---------- 5) the 1:51 bubble: app lines and progress text mixed into one reply ----------
+{
+  const code = cut("function stripContext(text) {", "function shortReply(text, max) {") +
+               cut("function shortReply(text, max) {", "async function aiReply(job)");
+  const { stripContext } = new Function(code + "\nreturn { stripContext };")();
+  const bubble = "بسجّل الدخول على me-portal.qureo.education\n" +
+    "الدخول على me-portal.qureo.education شغال.\n" +
+    "جاري الضغط على زر ابدأ…📷 دي صورة me-portal.qureo.education دي صورة الصفحة (me-portal.qureo.education)\n" +
+    "دخلت الحساب وضغطت على ابدأ، وادي الصورة قدامك.";
+  const out = stripContext(bubble);
+  check("app lines are gone from the bubble", !/بسجّل|الدخول على .*شغال|جاري الضغط|دي صورة/.test(out), out);
+  check("what the assistant actually said survives", out === "دخلت الحساب وضغطت على ابدأ، وادي الصورة قدامك.", out);
+
+  const onlyAnnotations = "جاري الفتح…\nدي صورة الموقع";
+  check("a bubble of nothing but annotations becomes one short line", stripContext(onlyAnnotations) === "دي الصورة.", stripContext(onlyAnnotations));
+}
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

@@ -92,7 +92,7 @@ for (const t of no) check("not a screenshot request: " + t, api.shotIntent(t) ==
   const { env, api: a } = makeEnv({ native: true });
   await a.onSiteShot("BASE64", "https://me-portal.qureo.education/course/javascript_ar/", "me-portal.qureo.education", "", "كورس جافاسكريبت الدرس الأول");
   check("posts the image", env.log.images.length === 1 && env.log.images[0] === "BASE64");
-  check("captions it", /📷/.test(env.log.said[0] || "") && /qureo/.test(env.log.said[0] || ""), JSON.stringify(env.log.said));
+  check("the picture needs no caption line of its own", env.log.said.length === 0, JSON.stringify(env.log.said));
   const job = (env.log.jobs || [])[0];
   check("asks the model in the same turn", !!job, JSON.stringify(env.log.jobs));
   check("the picture goes with the turn", job && job.imgId === "shot1", JSON.stringify(job));

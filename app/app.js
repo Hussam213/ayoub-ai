@@ -650,17 +650,24 @@ function aiFailLine(err) {
    text and the picture annotation are model input only: if the model quotes them back, they are
    cut before the bubble is written. */
 function stripContext(text) {
-  let out = String(text || "");
-  out = out.replace(/\[\s*من التطبيق[^\]]*\]/g, " ");
-  out = out.replace(/(?:📷\s*)?دي صورة [^\n]{0,140}(?:\n|$)/g, " ");
-  out = out.replace(/ونص الصفحة اللي اتقري منها\s*[:：]?\s*«[^»]*»/g, " ");
-  out = out.replace(/[^\n]*حقيقة من التطبيق[^\n]*/g, " ");
-  out = out.replace(/بصوّر [^\n]*…/g, " ");
-  out = out.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  const raw = String(text || "");
+  const drop = (line) => {
+    const l = String(line || "");
+    if (!l.trim()) return false;
+    if (/\[\s*من التطبيق/.test(l) || /حقيقة من التطبيق/.test(l)) return true;
+    if (/^\s*\[[^\]]*\]\s*$/.test(l)) return true;
+    if (/دي صورة|بصوّر|بصور |جاري الضغط|جاري الفتح|جاري التنفيذ|بسجّل|بسجل الدخول|فحصت |ونص الصفحة|دي صورة الصفحة/.test(l)) return true;
+    if (/^\s*(?:📷|📱)/.test(l)) return true;
+    if (/^\s*الدخول على .+(?:شغال|مانجحش)\.?\s*$/.test(l)) return true;
+    return false;
+  };
+  const kept = raw.split("\n").filter((l) => !drop(l)).join("\n");
+  const out = kept.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  // If the model had nothing of its own to say, do not leave an empty bubble.
+  if (!out) return raw.trim() ? "دي الصورة." : "";
   return out;
 }
 
-/* After a picture, one short line. A paragraph about the picture is not an answer. */
 function shortReply(text, max) {
   const t = String(text || "").trim();
   const n = max || 220;
@@ -780,7 +787,7 @@ async function aiReply(job) {
             if (!l.startsWith("data:")) continue;
             try {
               const j = JSON.parse(l.slice(5));
-              if (j.t) { acc += j.t; rec.text = acc; render(); flush(false); }
+              if (j.t) { acc += j.t; rec.text = stripContext(acc); render(); flush(false); }
               if (j.shot) addShot(j.shot);
               if (j.done) ok = true;
               if (j.error) err = j.msg || "خطأ";
@@ -820,7 +827,7 @@ async function aiReply(job) {
                     if (!l.startsWith("data:")) continue;
                     try {
                       const jj = JSON.parse(l.slice(5));
-                      if (jj.t) { acc += jj.t; rec.text = acc; render(); flush(false); }
+                      if (jj.t) { acc += jj.t; rec.text = stripContext(acc); render(); flush(false); }
                       if (jj.shot) addShot(jj.shot);
                       if (jj.done) ok = true;
                       if (jj.error) err = jj.msg || "خطأ";
@@ -7032,7 +7039,6 @@ window.onSiteShot = async (b64, url, label, why, text) => {
     }
     SHOT_RETRY = 0;
     const shotId = await addShot(b64);
-    if (!ask0) sysSay("📷 دي صورة " + (name || "الصفحة") + ".");
     // The model could not see the page before this: the picture and the page's own text go with
     // the turn, in a message he does not have to read back.
     const page = String(text || "").trim().slice(0, 3000);
