@@ -158,6 +158,15 @@ S.db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager:
 
 onAuthStateChanged(S.auth, async (u) => {
   S.user = u;
+  // Hand the phone the sign-in it needs for its own background check. The refresh token is the
+  // only thing kept, and signing out clears it, so the alarm never runs for nobody.
+  try {
+    const nat = window.Native;
+    if (nat && nat.saveAuth) {
+      const rt = u ? String((u.stsTokenManager && u.stsTokenManager.refreshToken) || u.refreshToken || "") : "";
+      nat.saveAuth(rt);
+    }
+  } catch (e) {}
   if (!u) {
     $("gate").hidden = false;
     const sp = $("splash");
