@@ -103,7 +103,7 @@ for (const t of no) check("not a screenshot request: " + t, api.shotIntent(t) ==
   const { env: env2, api: a2 } = makeEnv({ native: true });
   await a2.onSiteShot("", "", "me-portal.qureo.education", "الصورة طلعت فاضية");
   check("empty capture posts no image", env2.log.images.length === 0);
-  check("empty capture says why", /فاضية/.test(env2.log.said[0] || ""), JSON.stringify(env2.log.said));
+  check("empty capture is one short sentence", env2.log.said[0] === "معرفت أصوّر الصفحة.", JSON.stringify(env2.log.said));
 }
 
 // 7) a hidden prompt never shows up in the chat, and normal messages still do
@@ -140,7 +140,7 @@ for (const t of no) check("not a screenshot request: " + t, api.shotIntent(t) ==
   const got = a.maybePageExplainNow("اشرح الدرس الأول");
   check("explain-the-lesson is a question about the open page", got === true);
   check("it reads the site it has open", env.log.shots[0] && env.log.shots[0][1] === "me-portal.qureo.education", JSON.stringify(env.log.shots));
-  check("it says the answer comes from the page", /من اللي فيها/.test(env.log.said[0] || ""), JSON.stringify(env.log.said));
+  check("it says it is reading the page, without a lecture", String(env.log.said[0] || "").indexOf("بقرا") === 0 && env.log.said[0].length < 40, JSON.stringify(env.log.said));
   await a.onSiteShot("BASE64", "https://me-portal.qureo.education/course/javascript_ar/", "me-portal.qureo.education", "", "الدرس الأول: المتغيرات");
   const job = (env.log.jobs || [])[0];
   const hidden = env.S.msgs.find((m) => m.id === (job && job.msgId));
@@ -153,7 +153,7 @@ for (const t of no) check("not a screenshot request: " + t, api.shotIntent(t) ==
 {
   const { env, api: a } = makeEnv({ native: true });
   check("no page open: not intercepted", a.maybePageExplainNow("اشرح الدرس الأول") === false);
-  check("no page open: it says the explanation is general", /عام/.test(env.log.said[0] || ""), JSON.stringify(env.log.said));
+  check("no page open: it says the explanation is general, in one line", env.log.said[0] === "مفيش صفحة مفتوحة عندي، فالشرح ده عام.", JSON.stringify(env.log.said));
 }
 
 // 6d) an unrelated explanation is left to the model

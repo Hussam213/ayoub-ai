@@ -16,8 +16,8 @@ const code =
   cut("const AUTH_TOKENS", "/* A fact from the app is not the assistant talking") + "\n";
 
 const env = {};
-const fn = new Function(...Object.keys(env), code + "\nreturn { routeVerdict, SITE_FACTS };");
-const { routeVerdict, SITE_FACTS } = fn();
+const fn = new Function(...Object.keys(env), code + "\nreturn { routeVerdict, SITE_FACTS, SITE_DETAIL };");
+const { routeVerdict, SITE_FACTS, SITE_DETAIL } = fn();
 
 let fails = 0;
 const check = (name, ok, extra) => {
@@ -48,24 +48,26 @@ for (const [url, auth, login] of cases) {
 // the line his phone produced, verbatim in shape: host|pw=0;out=0;otp=0;len=516;ilen=..;rs=..;url=..;title=..
 const hisLine = "me-portal.qureo.education|pw=0;out=0;otp=0;len=516;ilen=0;rs=complete;url=/course/javascript_ar/;title=QUREO";
 const said = SITE_FACTS.unknown(hisLine);
-check("his course page now reads as signed in", said.indexOf("الدخول شغال") > 0, said);
-check("it names the segment that decided", said.indexOf("«course»") > 0, said);
-check("it still carries the evidence", said.indexOf("516") > 0 && said.indexOf("خانة كلمة سر: لأ") > 0, said);
+check("his course page now reads as signed in", said === "الدخول على me-portal.qureo.education شغال.", said);
+check("the chat line carries no diagnostics", said.indexOf("516") < 0 && said.indexOf("course") < 0 && said.length < 60, said);
+const detail = SITE_DETAIL.unknown(hisLine);
+check("the log keeps the segment that decided", detail.indexOf("«course»") > 0, detail);
+check("the log keeps the evidence", detail.indexOf("516") > 0 && detail.indexOf("خانة كلمة سر: لأ") > 0, detail);
 
 const loginPage = "site.example|pw=0;out=0;otp=0;len=800;ilen=800;rs=complete;url=/login;title=Sign in";
 const saidLogin = SITE_FACTS.unknown(loginPage);
-check("a login route with no password field says not signed in", saidLogin.indexOf("مسار دخول") > 0, saidLogin);
+check("a login route with no password field says not signed in", saidLogin.indexOf("مانجحش") > 0, saidLogin);
 
 const rootPage = "site.example|pw=0;out=0;otp=0;len=800;ilen=800;rs=complete;url=/;title=Home";
 const saidRoot = SITE_FACTS.unknown(rootPage);
-check("an unknown route stays honest", saidRoot.indexOf("مش قادر أقول") > 0, saidRoot);
-check("the honest line is one clause, not a paragraph", saidRoot.length < 400, saidRoot.length + " chars");
+check("an unknown route stays honest", saidRoot.indexOf("مش عارف") === 0, saidRoot);
+check("the honest line is one sentence", saidRoot.length < 70, saidRoot.length + " chars");
 
 const emptyPage = "site.example|pw=0;out=0;otp=0;len=0;ilen=0;rs=complete;url=/;title=QUREO";
-check("an empty page still says the page brought nothing", SITE_FACTS.unknown(emptyPage).indexOf("0 حرف") > 0, SITE_FACTS.unknown(emptyPage));
+check("an empty page is not called signed in", SITE_FACTS.unknown(emptyPage).indexOf("شغال") < 0, SITE_FACTS.unknown(emptyPage));
 
 const pwPage = "site.example|pw=1;out=0;otp=0;len=900;ilen=900;rs=complete;url=/course/x;title=T";
-check("a password field on a course route is not called signed in", SITE_FACTS.unknown(pwPage).indexOf("الدخول شغال") < 0, SITE_FACTS.unknown(pwPage));
+check("a password field on a course route is not called signed in", SITE_FACTS.unknown(pwPage).indexOf("شغال") < 0, SITE_FACTS.unknown(pwPage));
 
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
