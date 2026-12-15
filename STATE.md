@@ -11,7 +11,7 @@
 
 ## Built but not published
 
-- **1.61, code 62**, sha256 `c27d518c9b61bc33056b5a2aba7b230a134abd5a3341409d9cd5dc5089839714`,
+- **1.61, code 62**, sha256 `ad93aefdc0726f6e35de2795e28fe0e2755d313833f2f484f56ac5218a6f9a37`,
   330,168 bytes, committed locally in the repo working tree.
   - Reads the page's real text (TreeWalker over text nodes) instead of `body.innerText`, which is
     empty in an unattached WebView, and reports `len`, `ilen`, `rs`, url, title, password field,
@@ -21,6 +21,8 @@
   - A 0-character page is reported as a page with no content, not as "I cannot tell".
   - Tapping a saved login in the vault signs in inside the hidden browser instead of opening a tab.
   - Closing a session no longer wipes the clipboard.
+  - The vault row now carries the last thing the app saw on that site ("داخل ✓ · ١٢:٤٠").
+  - Long site names and sub-lines wrap inside the row instead of spilling out of it.
   - Landing, privacy and terms pages are brown/off-white/white.
 - Why it is held: it is signed with a **new** key (see SIGNING.md), so his phone needs one
   uninstall + reinstall to take it. Waiting on his yes.
