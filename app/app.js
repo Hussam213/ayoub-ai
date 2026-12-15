@@ -3197,7 +3197,7 @@ const CN_ICONS = {
   link: '<svg viewBox="0 0 24 24"><path d="M10 13.8a3.6 3.6 0 0 0 5.1 0l2.3-2.3a3.6 3.6 0 0 0-5.1-5.1L11 7.7"/><path d="M14 10.2a3.6 3.6 0 0 0-5.1 0l-2.3 2.3a3.6 3.6 0 0 0 5.1 5.1l1.3-1.3"/></svg>',
   onepassword: '<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="4.2"/><path d="M12.2 12.2 19 19"/><path d="M15.6 15.6 14 17.2"/><path d="M18 18 16.4 19.6"/></svg>',
   calendar: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3.5v4M16 3.5v4"/></svg>',
-  google: '<svg class="brand" viewBox="0 0 24 24"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.7 4.7 0 0 1-2 3.1v2.6h3.2c1.9-1.7 3-4.3 3-7.6z"/><path fill="#34A853" d="M12 22c2.6 0 4.8-.9 6.4-2.3l-3.2-2.5c-.9.6-2 .9-3.2.9-2.5 0-4.6-1.7-5.4-3.9H3.3v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.6 14.2a6 6 0 0 1 0-3.8V7.8H3.3a10 10 0 0 0 0 8.9l3.3-2.5z"/><path fill="#EA4335" d="M12 6.1c1.4 0 2.7.5 3.7 1.4l2.8-2.8A10 10 0 0 0 3.3 7.8l3.3 2.6C7.4 7.8 9.5 6.1 12 6.1z"/></svg>',
+  google: '<svg class="brand" viewBox="0 0 24 24"><path fill="#8a5a34" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.7 4.7 0 0 1-2 3.1v2.6h3.2c1.9-1.7 3-4.3 3-7.6z"/><path fill="#6b4a35" d="M12 22c2.6 0 4.8-.9 6.4-2.3l-3.2-2.5c-.9.6-2 .9-3.2.9-2.5 0-4.6-1.7-5.4-3.9H3.3v2.6A10 10 0 0 0 12 22z"/><path fill="#a06a3e" d="M6.6 14.2a6 6 0 0 1 0-3.8V7.8H3.3a10 10 0 0 0 0 8.9l3.3-2.5z"/><path fill="#7a3b22" d="M12 6.1c1.4 0 2.7.5 3.7 1.4l2.8-2.8A10 10 0 0 0 3.3 7.8l3.3 2.6C7.4 7.8 9.5 6.1 12 6.1z"/></svg>',
   telegram: '<svg viewBox="0 0 24 24"><path d="M20.4 4.6 3.9 10.9c-.8.3-.8 1.3.1 1.6l4 1.2 1.5 4.5c.2.7 1.1.9 1.6.3l2.2-2.3 3.9 2.8c.6.4 1.4.1 1.6-.6l2.5-12.5c.2-.9-.6-1.6-1.4-1.3z"/><path d="M8 13.7 16.7 8"/></svg>',
   contacts: '<svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><circle cx="12" cy="10" r="2.5"/><path d="M8.3 17.2c.7-1.7 2.1-2.6 3.7-2.6s3 .9 3.7 2.6"/></svg>',
   outlook: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5 12 13l7.5-5.5"/></svg>',
@@ -5902,13 +5902,13 @@ try {
   const st = document.createElement("style");
   st.textContent = [
     ".row .bub{font-size:var(--bfs,16.5px)!important}",
-    ".qstrip{display:block;margin:0 0 7px;padding:5px 9px;border-inline-start:3px solid #b07a4e;background:#0000000a;border-radius:8px;font-size:calc(var(--bfs,16.5px) - 4px);color:#7a6a5d;cursor:pointer;white-space:normal;line-height:1.45}",
+    ".qstrip{display:block;margin:0 0 7px;padding:5px 9px;border-inline-start:3px solid #a06a3e;background:#221a150a;border-radius:8px;font-size:calc(var(--bfs,16.5px) - 4px);color:#6b5f57;cursor:pointer;white-space:normal;line-height:1.45}",
     ".row.me .qstrip{background:#ffffff1f;color:#f3e7dd;border-inline-start-color:#f0d3bb}",
-    "html.dark .qstrip,body.dark .qstrip{background:#ffffff12;color:#c9bdb1}",
+    "html.dark .qstrip,body.dark .qstrip{background:#ffffff12;color:#bdb2a3}",
     "#quoteBar{display:flex;gap:8px;align-items:center;padding:7px 12px;background:var(--card2);border-top:1px solid var(--line);font-size:13px}",
     "#quoteBar .qtx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}",
     "#quoteBar button{font-size:12.5px;padding:4px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line)}",
-    "#jumpBtn{position:fixed;inset-inline-end:14px;bottom:92px;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);box-shadow:0 2px 8px #00000022;font-size:15px;z-index:45;display:flex;align-items:center;justify-content:center;color:var(--txt)}"
+    "#jumpBtn{position:fixed;inset-inline-end:14px;bottom:92px;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);box-shadow:0 2px 8px #221a1522;font-size:15px;z-index:45;display:flex;align-items:center;justify-content:center;color:var(--txt)}"
   ].join("");
   document.head.appendChild(st);
 } catch (e) {}
