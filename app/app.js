@@ -7949,7 +7949,9 @@ function agHost(u) {
    anything that did not fit instead of a silent trim. */
 function agState(href, title, text, els) {
   const raw = String(els || "");
-  const scroll = (/^scroll=([^\n]*)$/m.exec(raw) || [])[1] || "";
+  const scrollRaw = (/^scroll=([^\n]*)$/m.exec(raw) || [])[1] || "";
+  const cropped = /full=1/.test(scrollRaw);
+  const scroll = scrollRaw.replace(/\s*full=\d+/, "");
   const rows = raw.split("\n").map((x) => x.trim()).filter((x) => x && !/^scroll=/.test(x));
   const groups = { button: [], link: [], field: [], other: [] };
   const seen = {};
@@ -7978,6 +7980,7 @@ function agState(href, title, text, els) {
   const cut = body.length > CAP;
   return "الرابط: " + (href || "") + "\nالعنوان: " + (title || "") +
     (scroll ? "\nالتمرير: " + scroll : "") +
+    (cropped ? "\nالصورة: الصفحة أطول من آخر مدى التصوير، فالصورة مقطوعة من تحت" : "") +
     "\nنص الصفحة (" + body.length + " حرف)" + (cut ? " — أول " + CAP + " حرف، وفيه " + (body.length - CAP) + " حرف كمان مش مبعوتين" : "") +
     ":\n«" + body.slice(0, CAP) + "»" +
     "\nالعناصر (" + (shown + left) + ")" + (left ? " — أول " + shown + "، وفيه " + left + " كمان مش مبعوتين" : "") +
@@ -8002,7 +8005,7 @@ async function agAsk() {
   const mem = siteMemoryLine(AG.label);
   const payload = { action: "act", goal: AG.goal, state: agState(AG.state.href, AG.state.title, AG.state.text, AG.state.els), trace: AG.trace.slice(-8) };
   if (mem) payload.memory = mem;
-  if (String(AG.state.text || "").length < 400 && AG.shot) payload.shot = AG.shot;
+  if (AG.shot) payload.shot = AG.shot;
   try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
   const r = await fetch("https://ayoub-ai-wa.vercel.app/api/appchat", {
     method: "POST", headers: { "content-type": "application/json" },

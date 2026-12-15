@@ -39,14 +39,14 @@ function harness(opts) {
       pageCmd(cmd, arg) {
         cmds.push([cmd, arg]);
         setTimeout(() => {
-          if (cmd === 'open') { win.onPageResult('open', true, '', page.href, page.title, page.text, page.els, ''); return; }
+          if (cmd === 'open') { win.onPageResult('open', true, '', page.href, page.title, page.text, page.els, 'JPEGDATA'); return; }
           if (cmd === 'click') {
             const hit = page.els.indexOf(String(arg)) >= 0;
-            if (hit) { page = PAGE1; win.onPageResult('click', true, String(arg), page.href, page.title, page.text, page.els, ''); }
+            if (hit) { page = PAGE1; win.onPageResult('click', true, String(arg), page.href, page.title, page.text, page.els, 'JPEGDATA'); }
             else win.onPageResult('click', false, 'مفيش حاجة على الصفحة بالاسم ده', page.href, page.title, page.text, page.els, '');
             return;
           }
-          win.onPageResult(cmd, true, '', page.href, page.title, page.text, page.els, '');
+          win.onPageResult(cmd, true, '', page.href, page.title, page.text, page.els, 'JPEGDATA');
         }, 0);
       }
     },
@@ -128,7 +128,7 @@ const check = (n, p, x) => cases.push([n, p, x]);
 // 3b. The whole page, grouped, with an honest line about what did not fit.
 {
   const longText = 'سطر في الصفحة. '.repeat(900);
-  const manyEls = 'scroll=0/3200 view=800\n' + Array.from({ length: 100 }, (_, i) => 'link: رابط رقم ' + i).join('\n') + '\nbutton: ابدأ [تحت الشاشة]';
+  const manyEls = 'scroll=0/3200 view=800 full=1\n' + Array.from({ length: 100 }, (_, i) => 'link: رابط رقم ' + i).join('\n') + '\nbutton: ابدأ [تحت الشاشة]';
   const h = harness({ script: [{ act: 'finish', say: 'خلصت.' }], page: { href: 'https://x.example/', title: 'X', text: longText, els: manyEls } });
   h.api.agentStart('روح على الموقع ده وشوف الصفحه كامله');
   await wait(40);
@@ -137,7 +137,9 @@ const check = (n, p, x) => cases.push([n, p, x]);
   check('the elements are grouped', /button:/.test(st) && /link:/.test(st), st.slice(0, 160));
   check('offscreen elements are marked', /تحت الشاشة/.test(st), '');
   check('the scroll position is a fact it gets', /التمرير: 0\/3200/.test(st), '');
+  check('the picture rides with every step', !!((h.asked[0] || {}).shot || (h.asked[1] || {}).shot), JSON.stringify(Object.keys(h.asked[0] || {})));
   check('and what was left out is stated', /وفيه \d+ كمان مش مبعوتين/.test(st), '');
+  check('a cropped picture says it is cropped', /الصورة مقطوعة/.test(st), '');
 }
 
 // 4. A message with no site in it is not a browser job.
