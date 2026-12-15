@@ -1790,12 +1790,10 @@ function maybeSiteSignIn(askedText) {
     // Nothing saved for that site: say so and offer to save it now, instead of refusing.
     const site = siteFromText(askedText);
     if (!site) return;
-    sheet("مفيش حساب محفوظ",
-      '<div class="empty">مفيش حساب محفوظ لـ <b>' + esc(site) + '</b> على الموبايل ده. تحب تحفظه مرة واحدة وأنا أسجّل دخولك بعد كده على طول؟</div>' +
-      grp("", row2({ icon: "➕", label: "احفظ حساب لـ " + site, id: "siSave" }) +
-        row2({ icon: "↩️", label: "مش دلوقتي", id: "siLater" })));
-    document.getElementById("siLater").onclick = () => closeSheet();
-    document.getElementById("siSave").onclick = () => { closeSheet(); vaultAddSheet(site); };
+    // Needed and missing: say it and open the entry window in the same beat. He types it once
+    // here, and every sign-in on that site happens invisibly from then on.
+    if (typeof sysSay === "function") sysSay("مفيش بيانات دخول محفوظة لـ " + site + ". اكتبها في الشاشة اللي فتحتها لك مرة واحدة، وأنا أسجّل الدخول لوحدي بعدها.");
+    vaultAddSheet(site);
   } catch (err) {}
 }
 
@@ -6572,3 +6570,133 @@ try {
   ].join("");
   document.head.appendChild(st);
 } catch (e) {}
+/* ---------- part32: needed and missing, ask in the same beat ----------
+   When a sign-in is needed and nothing is stored for that site, the app says so and opens its own
+   entry window right there — no PIN, no detour, no external page. What he types is what gets
+   stored and what the background sign-in uses. When something is stored, no window opens at all. */
+
+let NEED_SITE = "";   // the site whose sign-in is waiting for credentials
+
+const _vaultAddSheet32 = vaultAddSheet;
+vaultAddSheet = function (prefill) {
+  const site0 = String(prefill || "");
+  if (site0) NEED_SITE = site0;
+  const r = _vaultAddSheet32.apply(this, arguments);
+  try {
+    const sv = document.getElementById("vSave");
+    if (sv) {
+      const old = sv.onclick;
+      sv.onclick = async (ev) => {
+        const site = ($("vSite") && $("vSite").value || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+        const user = ($("vUser") && $("vUser").value || "").trim();
+        const pass = ($("vPass") && $("vPass").value) || "";
+        if (old) await old(ev);
+        // Only claim it when the entry really is in the vault now.
+        const stored = (V.entries || []).some((x) => x.site === site && x.user === user);
+        if (!stored) return;
+        try { sysSay("حفظت حساب " + site + (user ? " (" + user + ")" : "") + " على الموبايل. " + (NEED_SITE === site ? "بسجّل الدخول بيه في الخلفية دلوقتي." : "وأي تسجيل دخول عليه بعد كده هيحصل لوحده من غير ما تفتح حاجة.")); } catch (e) {}
+        if (NEED_SITE === site) {
+          NEED_SITE = "";
+          try {
+            const N = window.Native;
+            const e2 = { site, user, pass };
+            if (N && N.signIn) N.signIn(/^https?:\/\//.test(site) ? site : "https://" + site, user, pass, site);
+            else if (N && N.openSite) N.openSite("https://" + site, user, pass, site);
+          } catch (e) {}
+        }
+      };
+    }
+  } catch (e) {}
+};
+
+/* The entry window is the app's own sheet: the words on it say what it is for, and the fields are
+   the ones the vault uses, so what he types is exactly what is stored. */
+const _openVaultEntry = openVault;
+Object.assign(EN, {
+  "بيانات الدخول": "Sign-in details",
+  "احفظ الحساب": "Save the login"
+});
+/* ---------- part33: the meaning, not the words ----------
+   He asked for the intents to be understood in any phrasing: Egyptian and standard Arabic, with or
+   without diacritics, with the misspellings people actually type, and in English. So every message
+   is normalised first (diacritics, tatweel, alef/ya/ta-marbuta, punctuation) and then matched by
+   root and context, never by one literal trigger word. */
+
+/*INTENT-START*/
+function normIntent(text) {
+  return String(text || "").toLowerCase()
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[^\p{L}\p{N} ]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+const hasAnyOf = (t, list) => list.some((w) => t.indexOf(w) >= 0);
+
+const V_SIGNIN = ["دخل", "دخول", "سجل", "تسجيل", "لوج", "لوغ", "ساين", "signin", "sign in", "log in", "login", "loginto", "signinto", "log me into", "sign me into", "sign me in", "دخله", "دخلني", "سجلني", "دخلوني"];
+const V_ADD = ["ضيف", "ضف", "اضف", "زود", "حفظ", "سيف", "خزن", "add", "save", "store", "احفظ", "سجل بيانات"];
+const W_CREDS = ["باسورد", "باسوورد", "باصورد", "بسورد", "كلمه السر", "كلمه سر", "الباس", "بيانات الدخول", "بيانات", "password", "pass", "creds", "credential", "login details"];
+const W_ACCOUNT = ["حساب", "اكاونت", "اكونت", "account"];
+const W_SITE = ["موقع", "الموقع", "منصه", "بورتال", "portal", "site", "website", "لينك", "الرابط", "عليه", "فيه"];
+const V_SIGNUP = ["انشي", "انشا", "اعمل", "عمل", "افتح", "سجل", "create", "make", "open", "register", "signup", "sign up"];
+const W_NEW = ["حساب جديد", "جديد", "جديده", "نيو", "new account", "new"];
+
+function addCredsIntent(text) {
+  const t = normIntent(text);
+  if (!t) return false;
+  if (hasAnyOf(t, V_ADD) && hasAnyOf(t, W_CREDS)) return true;
+  if (hasAnyOf(t, ["خزنه", "vault", "vault"]) && hasAnyOf(t, V_ADD)) return true;
+  return false;
+}
+
+function signupIntent(text) {
+  const t = normIntent(text);
+  if (!t) return false;
+  return hasAnyOf(t, V_SIGNUP) && hasAnyOf(t, W_ACCOUNT) && hasAnyOf(t, W_NEW);
+}
+
+signInIntent = function (text) {
+  const t = normIntent(text);
+  if (!t) return false;
+  if (addCredsIntent(t) || signupIntent(t)) return false;
+  if (!hasAnyOf(t, V_SIGNIN)) return false;
+  // "سجل دخول" on its own is the intent; with a site or an account word it is certain.
+  if (hasAnyOf(t, W_SITE) || hasAnyOf(t, W_ACCOUNT)) return true;
+  const words = t.split(" ").filter(Boolean);
+  return words.length <= 4 && hasAnyOf(t, ["دخول", "دخل", "login", "log in", "sign in", "signin", "لوج", "لوغ", "ساين"]);
+};
+
+function intentOf(text) {
+  if (addCredsIntent(text)) return "add";
+  if (signupIntent(text)) return "signup";
+  if (signInIntent(text)) return "signin";
+  return "none";
+}
+/*INTENT-END*/
+
+Object.assign(EN, {
+  "بيانات الدخول": "Sign-in details"
+});
+
+/* ---------- wiring the two new intents into the same beat ---------- */
+const _maybeSiteSignInNow33 = maybeSiteSignInNow;
+maybeSiteSignInNow = function (text) {
+  try {
+    const it = intentOf(text);
+    if (it === "add") {
+      // "ضيف بيانات الدخول" — the entry window opens right here, for the site if he named one.
+      const site = (typeof siteFromText === "function" ? siteFromText(text) : "") || "";
+      if (typeof recordUserMessage === "function") recordUserMessage(text);
+      try { const box = $("inp"); if (box) { box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true })); } } catch (e) {}
+      sysSay("تمام، اكتب الموقع والحساب وكلمة السر في الشاشة دي وأنا أحفظهم على الموبايل" + (site ? " — بدأت لك بـ " + site : "") + ".");
+      vaultAddSheet(site);
+      return true;
+    }
+    if (it === "signup") return false; // creating accounts is not something the app does; the assistant answers honestly
+  } catch (e) {}
+  return _maybeSiteSignInNow33(text);
+};
