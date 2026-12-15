@@ -5750,6 +5750,15 @@ async function exportShare() {
   const text = chatExportText();
   if (!text) { toast(lang() === "en" ? "Nothing to export yet" : "مفيش رسايل تتصدّر لسه"); return; }
   const name = "aybo-chat-" + new Date().toISOString().slice(0, 10) + ".txt";
+  // Inside the app the phone's own share sheet is the honest route: a browser download from a
+  // WebView lands nowhere, so the wrapper writes the file and opens the chooser itself.
+  try {
+    const N = window.Native;
+    if (N && N.shareChat) {
+      const r = N.shareChat(name, text);
+      if (r === "ok") { toast(lang() === "en" ? "Sharing" : "اتفتحت المشاركة"); return; }
+    }
+  } catch (e) {}
   try {
     const f = new File([text], name, { type: "text/plain" });
     if (navigator.canShare && navigator.canShare({ files: [f] })) {
