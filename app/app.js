@@ -294,6 +294,11 @@ function stateLine(m) {
   if (st === "sending") return '<span>بيتبعت…</span>';
   if (st === "delivered") return '<span>وصلت</span>';
   if (st === "read") return '<span>اتقرت</span>';
+  // The assistant already answered this one: it is delivered, whatever the phone thought of its
+  // own copy. Showing "not delivered" here is what made him send it again and get two answers.
+  if (st === "answered") return '<span>وصلت</span>';
+  // Saved on the phone only, no answer yet: no scary label and no retry button.
+  if (st === "local") return "";
   if (st === "failed") return '<span>مش واصلة</span><button class="retry" data-act="retry" data-i="' + m.id + '">ابعت تاني</button>';
   return "";
 }
@@ -471,7 +476,9 @@ async function send(text, opts) {
       S.states[rec.id] = "delivered"; saveStates(); render();
     } catch (e) {
       console.warn("send", e.message);
-      if (!navigator.onLine) { S.states[rec.id] = "sending"; } else { S.states[rec.id] = "failed"; }
+      // A copy that did not land in the database is not a message that failed to send: the
+      // answer still arrives. Only a failed answer marks the bubble, below.
+      if (!navigator.onLine) { S.states[rec.id] = "sending"; } else { S.states[rec.id] = "local"; }
       saveStates(); render();
     }
     rec._b64 = b64;
@@ -509,6 +516,8 @@ async function drainPending() {
 function retryMsg(id) {
   const m = S.msgs.find((x) => x.id === id);
   if (!m) return;
+  // He already got an answer to this message: sending it again would give him a second one.
+  if (S.states[id] === "answered") { S.states[id] = "delivered"; saveStates(); render(); return; }
   S.states[id] = "sending"; saveStates(); render();
   if (!S.pending.some((p) => p.msgId === id)) {
     S.pending.push({ msgId: id, text: m.text || "", threadId: m.threadId || null, imgId: m.media && m.media.kind === "image" ? id : null, audioId: m.media && m.media.kind === "audio" ? id : null });
@@ -714,6 +723,7 @@ async function aiReply(job) {
   }
   rec.text = acc;
   await flush(true);
+  S.states[job.msgId] = "answered"; saveStates();
   // He asked for a voice note, so the same answer also arrives as audio he can play, with the
   // words underneath. Made by the phone itself, so nothing is paid and nothing leaves the device.
   maybeSpeakReply(acc, aiId, outText);
@@ -4033,6 +4043,43 @@ try {
     return _send1(t, o);
   };
 } catch (e) {}
+/* ---------- signing in is an action, not a sentence ----------
+   He asked to sign in and got a promise instead of a screen: "هفتح الموقع وأسجل… وافق على الإشعار"
+   with nothing behind it. So the app now starts the real flow before the model is asked, and when
+   it cannot start it, it says exactly why instead of narrating a success. */
+function maybeSiteSignInNow(text) {
+  try {
+    if (typeof signInIntent !== "function" || !signInIntent(text)) return false;
+    const e = typeof savedLoginFor === "function" ? savedLoginFor(text) : null;
+    const site = typeof siteFromText === "function" ? siteFromText(text) : "";
+    if (!e && !site) return false; // a general question about logging in: the assistant can answer
+    const N = window.Native;
+    if (!N || !N.openSite) {
+      aiSay("الدخول على المواقع من جوه التطبيق بيشتغل في نسخة الأندرويد بس. من هنا أقدر أفتح اللينك في تاب وأنا معاك.");
+      return true;
+    }
+    maybeSiteSignIn(text);
+    const ov = document.getElementById("ov");
+    const opened = !!(ov && ov.classList.contains("on"));
+    if (opened) {
+      aiSay("فتحت لك شاشة الدخول على " + (site || (e && e.site) || "الموقع") + ". دوس «افتح وسجّل» وأنا أكمّل، وكلمة السر مش بتطلع من الموبايل.");
+      return true;
+    }
+    aiSay("مفيش حساب محفوظ لـ " + (site || "الموقع ده") + " على الموبايل، فمفيش حاجة أقدر أفتحها. ضيفه في الخزنة مرة واحدة، وأنا أسجّل دخولك بعدها على طول.");
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+try {
+  const _send3 = send;
+  send = function (t, o) {
+    try { if (maybeSiteSignInNow(t)) return; } catch (e) {}
+    return _send3(t, o);
+  };
+} catch (e) {}
+
 /* ---------- the Telegram row asks the server, every time the sheet opens ----------
    The bot and the bind screen both read the server's binding, but the connectors row read a
    local setting that only the app's own bind flow ever wrote. So a bind done from the bot showed
