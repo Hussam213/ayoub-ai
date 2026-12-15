@@ -1876,7 +1876,7 @@ openSettings = function () {
       row2({ icon: setIcon("privacy"), label: "الخصوصية", chev: true, data: ' data-s="privacy"' }) +
       row2({ icon: setIcon("connectors"), label: "الموصلات", value: connCount ? connCount + (connCount === 1 ? " موصل" : " موصلين") : "", chev: true, data: ' data-s="connectors"' }) +
       row2({ icon: setIcon("vault"), label: "الخزنة", chev: true, data: ' data-s="vault"' })) +
-    grp("", row2({ icon: setIcon("bell"), label: "الإشعارات", right: sw2(settings().notify !== false && notifAllowed(), "swNotif") }) +
+    grp("", row2({ icon: setIcon("bell"), label: "الإشعارات", right: sw2(settings().notify !== false && notifAllowed(), "swNotif"), id: "notifRow" }) +
       row2({ icon: setIcon("theme"), label: "المظهر", value: THEME_AR[st.theme || "system"], right: '<span class="chev">⌄</span>', data: ' data-s="theme"' })) +
     grp("التطبيق",
       row2({ icon: setIcon("info"), label: "النسخة", value: versionLabel() }) +
@@ -1898,6 +1898,9 @@ openSettings = function () {
     await checkUpdate(false);
     openSettings();
   };
+  // The whole row is the control, not only the small switch: tapping the words did nothing.
+  const nrow = $("notifRow");
+  if (nrow) nrow.onclick = (e) => { const sw0 = $("swNotif"); if (sw0 && e.target !== sw0) sw0.click(); };
   const sw = $("swNotif");
   if (sw) sw.onclick = async (e) => {
     e.stopPropagation();
@@ -2408,8 +2411,9 @@ const whenAr = (ts) => {
   const d = new Date(ts);
   const days = Math.floor((Date.now() - ts) / 86400000);
   if (days <= 0) return d.toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" });
-  if (days === 1) return "امبارح";
-  if (days < 30) return "من " + days + " يوم";
+  const en = typeof lang === "function" && lang() === "en";
+  if (days === 1) return en ? "Yesterday" : "امبارح";
+  if (days < 30) return en ? days + " days ago" : "من " + days + " يوم";
   return d.toLocaleDateString(LOC(), { day: "numeric", month: "long", year: "numeric" });
 };
 
@@ -2422,19 +2426,26 @@ openSearch = function () {
     const v = q.value.trim();
     const { hits, scanned } = searchMsgs(v);
     const box = $("sres");
+    const en = typeof lang === "function" && lang() === "en";
     if (!v) {
-      box.innerHTML = '<div class="note">بدور في ' + scanned + ' رسالة محفوظة على الجهاز. مفيش أي حاجة بتتبعت للسيرفر.</div>';
+      box.innerHTML = '<div class="note">' + (en
+        ? 'Searching ' + scanned + ' messages saved on this phone. Nothing is sent to the server.'
+        : 'بدور في ' + scanned + ' رسالة محفوظة على الجهاز. مفيش أي حاجة بتتبعت للسيرفر.') + '</div>';
       return;
     }
     if (!hits.length) {
-      box.innerHTML = '<div class="note">مفيش رسالة فيها «' + esc(v) + '» بين الـ' + scanned + ' رسالة المحفوظة على الجهاز. لو فاكر إنها قديمة قوي، يمكن تكون اتمسحت من الجهاز.</div>';
+      box.innerHTML = '<div class="note">' + (en
+        ? 'No message contains "' + esc(v) + '" among the ' + scanned + ' saved on this phone. If it is very old it may have been deleted from the device.'
+        : 'مفيش رسالة فيها «' + esc(v) + '» بين الـ' + scanned + ' رسالة المحفوظة على الجهاز. لو فاكر إنها قديمة قوي، يمكن تكون اتمسحت من الجهاز.') + '</div>';
       return;
     }
     const rows = hits.slice(0, 40).map((h) =>
       '<button class="trow" data-jump="' + h.m.id + '"><span class="tico">' + (h.m.role === "ai" ? "🤖" : "👤") + '</span>' +
       '<span class="tt"><span class="tn">' + esc(h.snip) + '</span><span class="td">' + whenAr(h.m.ts) + (Date.now() - (h.m.ts || 0) > 30 * 86400000 ? " · قديمة" : "") + '</span></span></button>').join("");
     box.innerHTML = rows +
-      '<div class="note">' + hits.length + ' نتيجة من ' + scanned + ' رسالة على الجهاز' + (hits.length > 40 ? '، بأول 40' : '') + '.</div>';
+      '<div class="note">' + (en
+        ? hits.length + ' of ' + scanned + ' messages on this phone' + (hits.length > 40 ? ', first 40 shown' : '') + '.'
+        : hits.length + ' نتيجة من ' + scanned + ' رسالة على الجهاز' + (hits.length > 40 ? '، بأول 40' : '') + '.') + '</div>';
     for (const b of box.querySelectorAll("[data-jump]")) b.onclick = () => {
       const id = b.dataset.jump;
       closeSheet();
@@ -3576,18 +3587,35 @@ function openMsgMenu(id) {
     mine ? "رسالتك" : "رد المساعد",
     (m.text || "").trim() ? (m.text || "").trim().slice(0, 120) : (m.media ? "مرفق" : ""),
   ].filter(Boolean);
+  // Reactions belong here: the older menu had them and this one lost them, which left the
+  // quick row and the emoji picker reachable only through a hidden pill.
+  const mineR = m.reactions || {};
+  const reactRow = '<div class="reactrow">' + QUICK.map((e) => '<button data-r="' + e + '">' + (mineR[e] ? "✅" : e) + "</button>").join("") + "</div>";
   const acts = [];
   if ((m.text || "").trim()) acts.push(row2({ icon: "📋", label: "انسخ النص", id: "mmCopy" }));
+  acts.push(row2({ icon: "🙂", label: "أي إيموجي", id: "mmEmoji" }));
+  if ((m.text || "").trim()) acts.push(row2({ icon: "↗️", label: "شارك", id: "mmShare" }));
   acts.push(row2({ icon: "💬", label: "رد في ثريد", id: "mmThread" }));
+  if (m.role === "ai") acts.push(row2({ icon: "📝", label: "استخدمها كمسودة", id: "mmDraft" }));
+  if (m.role === "user" && !hasAnswer(m.id)) acts.push(row2({ icon: "🔁", label: "ابعت تاني", id: "mmRetry" }));
   acts.push(row2({ icon: "🗑️", label: "امسح الرسالة", id: "mmDel", red: true }));
   acts.push(row2({ icon: "↩️", label: "رجوع", id: "mmBack" }));
-  const body = lines.map((l) => '<div class="cnnote">' + esc(l) + "</div>").join("") + grp("", acts.join(""));
+  const body = lines.map((l) => '<div class="cnnote">' + esc(l) + "</div>").join("") + reactRow + grp("", acts.join(""));
   sheet("الرسالة", body);
   const cp = document.getElementById("mmCopy");
   if (cp) cp.onclick = async () => {
     try { await navigator.clipboard.writeText(m.text || ""); toast("اتنسخ"); } catch (e) { toast("مش قادر أنسخ هنا"); }
     closeSheet();
   };
+  for (const b of $("sheet").querySelectorAll("[data-r]")) b.onclick = () => { toggleReaction(id, b.dataset.r); closeSheet(); };
+  const em = document.getElementById("mmEmoji");
+  if (em) em.onclick = () => { closeSheet(); pickEmoji(id); };
+  const sh = document.getElementById("mmShare");
+  if (sh) sh.onclick = () => { closeSheet(); shareMsg(m); };
+  const dr = document.getElementById("mmDraft");
+  if (dr) dr.onclick = () => { closeSheet(); useAsDraft(id); };
+  const rt = document.getElementById("mmRetry");
+  if (rt) rt.onclick = () => { closeSheet(); retryMsg(id); };
   document.getElementById("mmThread").onclick = () => { closeSheet(); startThread(id); };
   document.getElementById("mmDel").onclick = () => deleteOneMsg(id);
   document.getElementById("mmBack").onclick = () => closeSheet();
@@ -5097,6 +5125,11 @@ const EN = {
   "جهات الاتصال": "Contacts",
   "حدث": "Refresh",
   "سلام": "Hello",
+  "شارك": "Share",
+  "بحث في الرسايل": "Search messages",
+  "اكتب اللي بتدور عليه": "Type what you are looking for",
+  "امبارح": "Yesterday",
+  "قديمة": "old",
   "أنشئ خزنة": "Create vault",
   "PIN بين ٦ و٨ أرقام. المفتاح بيتولد على الجهاز.": "A PIN between 6 and 8 digits. The key is generated on the device.",
   "لو نسيت الـPIN مفيش استرجاع، والباسوردات مش بتخرج من الجهاز غير مشفّرة.": "If you forget the PIN there is no recovery, and passwords never leave the device unencrypted.",
