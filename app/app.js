@@ -1695,14 +1695,42 @@ async function vaultDelete(id) {
    the subject of is not a yes. The password comes from this phone's vault, goes straight into
    the page's own form, and is never sent to our server or to the model. */
 
+/* One normal form for a site, used on both sides of every comparison. */
+function normHost(u) {
+  return String(u || "").toLowerCase().trim()
+    .replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0].split("?")[0].split(":")[0];
+}
+
+/* Every saved login, whether the vault is open or not. The site name is stored in the clear, so a
+   locked vault can still say "there is an account for this site, unlock it" instead of pretending
+   there is none — which is exactly what it did to him this morning. */
+function vaultAllLogins() {
+  if (V.entries && V.entries.length) return V.entries;
+  const rec = vaultRec();
+  return ((rec && rec.entries) || []).map((e) => ({ id: e.id, site: e.site, user: "", pass: "", locked: true }));
+}
+
 function savedLoginFor(text) {
   const t = String(text || "").toLowerCase();
-  if (!t || !V.entries.length) return null;
-  for (const e of V.entries) {
-    const host = String(e.site || "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
-    if (host && (t.includes(host) || t.includes(host.split(".")[0]))) return e;
+  if (!t) return null;
+  const list = vaultAllLogins();
+  if (!list.length) return null;
+  const asked = normHost(siteFromText(text) || "");
+  let best = null, bestScore = 0;
+  for (const e of list) {
+    const h = normHost(e.site);
+    if (!h) continue;
+    let score = 0;
+    if (asked && h === asked) score = 100;
+    else if (asked && (h.endsWith("." + asked) || asked.endsWith("." + h))) score = 80;
+    else if (t.includes(h)) score = 70;
+    else if (asked && h.split(".")[0] === asked.split(".")[0]) score = 60;
+    else if (asked && (asked.includes(h) || h.includes(asked))) score = 50;
+    else if (t.includes(h.split(".")[0])) score = 40;
+    if (score > bestScore) { bestScore = score; best = e; }
   }
-  return null;
+  // A near match is offered, not denied: anything that shares the site's first name counts.
+  return bestScore >= 40 ? best : null;
 }
 
 function signInIntent(text) {
@@ -4146,15 +4174,46 @@ try {
    He asked to sign in and got a promise instead of a screen: "هفتح الموقع وأسجل… وافق على الإشعار"
    with nothing behind it. So the app now starts the real flow before the model is asked, and when
    it cannot start it, it says exactly why instead of narrating a success. */
+/* The message belongs in the chat even when the app answers it itself. Three identical replies
+   came from three taps because the first tap left nothing on screen. */
+let lastSiteAsk = { text: "", at: 0 };
+function recordUserMessage(text) {
+  const key = String(text || "").trim();
+  if (lastSiteAsk.text === key && Date.now() - lastSiteAsk.at < 8000) return false;
+  lastSiteAsk = { text: key, at: Date.now() };
+  const rec = { id: nid(), role: "user", ts: now(), text: key, threadId: S.thread || null, media: null };
+  S.msgs.push({ ...rec, state: "delivered" });
+  S.states[rec.id] = "delivered"; saveStates(); render();
+  try { setDoc(doc(S.db, ...msgPath(), "messages", rec.id), rec); } catch (e) {}
+  return true;
+}
+
 function maybeSiteSignInNow(text) {
   try {
     if (typeof signInIntent !== "function" || !signInIntent(text)) return false;
     const e = typeof savedLoginFor === "function" ? savedLoginFor(text) : null;
     const site = typeof siteFromText === "function" ? siteFromText(text) : "";
+    const rec = typeof vaultRec === "function" ? vaultRec() : null;
+    const hasAny = !!(rec && (rec.entries || []).length);
     if (!e && !site) return false; // a general question about logging in: the assistant can answer
+    // The message still belongs in the chat. Without this his words vanished and he sent them
+    // again and again, and got one app line per tap.
+    if (!recordUserMessage(text)) return true;
+    // The composer is cleared here too, or the words stay in the box and invite another tap.
+    try { const box = $("inp"); if (box) { box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true })); } } catch (e) {}
     const N = window.Native;
     if (!N || !N.openSite) {
       aiSay("الدخول على المواقع من جوه التطبيق بيشتغل في نسخة الأندرويد بس. من هنا أقدر أفتح اللينك في تاب وأنا معاك.");
+      return true;
+    }
+    if (e && e.locked) {
+      // A login exists but the vault is locked: offer to open it instead of denying the login.
+      sheet("الخزنة مقفولة",
+        '<div class="empty">فيه حساب محفوظ لـ <b>' + esc(e.site || site) + '</b>، بس الخزنة مقفولة. افتحها بالـPIN وأنا أكمّل الدخول.</div>' +
+        grp("", row2({ icon: "🔒", label: "افتح الخزنة", id: "siUnlock2" })));
+      const u = document.getElementById("siUnlock2");
+      if (u) u.onclick = () => { closeSheet(); openVault(); };
+      aiSay("فيه حساب محفوظ لـ " + (e.site || site) + " على الموبايل. افتح الخزنة بالـPIN وأنا أسجّل دخولك على طول.");
       return true;
     }
     maybeSiteSignIn(text);
@@ -4164,7 +4223,9 @@ function maybeSiteSignInNow(text) {
       aiSay("فتحت لك شاشة الدخول على " + (site || (e && e.site) || "الموقع") + ". دوس «افتح وسجّل» وأنا أكمّل، وكلمة السر مش بتطلع من الموبايل.");
       return true;
     }
-    aiSay("مفيش حساب محفوظ لـ " + (site || "الموقع ده") + " على الموبايل، فمفيش حاجة أقدر أفتحها. ضيفه في الخزنة مرة واحدة، وأنا أسجّل دخولك بعدها على طول.");
+    aiSay(hasAny
+      ? "مفيش حساب محفوظ لـ " + (site || "الموقع ده") + " بالتحديد، وفيه حسابات تانية محفوظة. ضيفه من الخزنة مرة واحدة وأنا أسجّل دخولك بعدها على طول."
+      : "مفيش حساب محفوظ لـ " + (site || "الموقع ده") + " على الموبايل، فمفيش حاجة أقدر أفتحها. ضيفه في الخزنة مرة واحدة، وأنا أسجّل دخولك بعدها على طول.");
     return true;
   } catch (err) {
     return false;
