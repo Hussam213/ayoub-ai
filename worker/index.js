@@ -228,13 +228,14 @@ function cleanSteps(raw) {
   for (const s of list) {
     if (!s || typeof s !== 'object') continue;
     const a = String(s.a || '');
-    if (['type', 'click', 'press', 'wait', 'scroll', 'login'].indexOf(a) < 0) continue;
+    if (['type', 'click', 'clicki', 'press', 'wait', 'scroll', 'login'].indexOf(a) < 0) continue;
     const o = { a };
     if (typeof s.sel === 'string' && s.sel.length && s.sel.length <= 160 && !/['"`\n\\]/.test(s.sel)) o.sel = s.sel;
     if (typeof s.ph === 'string' && s.ph.length) o.ph = plain(s.ph).slice(0, 80);
     if (typeof s.lbl === 'string' && s.lbl.length) o.lbl = plain(s.lbl).slice(0, 80);
     if (typeof s.txt === 'string' && s.txt.length) o.txt = s.txt.slice(0, MAX_TEXT);
     if (typeof s.ms === 'number') o.ms = s.ms;
+    if (typeof s.i === 'number' && s.i >= 0 && s.i < 200) o.i = Math.floor(s.i);
     out.push(o);
   }
   return out;
@@ -252,6 +253,8 @@ function stepCode(steps, cred, shot) {
     'const T=8000;const out={text:"",title:"",url:"",stepError:"",pw:false};',
     'const bad=e=>{out.stepError=out.stepError||String(e&&e.message||e).slice(0,200)};',
     'const pick=c=>c.css?page.locator(c.css):(c.role?page.getByRole(c.role,{name:c.text,exact:false}):page.getByText(c.text,{exact:false}));',
+    'const sig=async()=>{try{return page.url()+"|"+String((await page.innerText("body")).length)}catch(e){return ""}};',
+    'const trace=[];',
     'async function grab(cs){let last;for(const c of cs){try{const b=pick(c);const n=await b.count();for(let i=0;i<Math.min(n,6);i++){const l=b.nth(i);try{if(await l.isVisible())return l}catch(e2){}}last=new Error("not visible: "+String(c.css||c.text||c.role))}catch(e){last=e}}throw last||new Error("no target")}',
   ];
   if (cred && cred.username && cred.password) {
@@ -277,11 +280,20 @@ function stepCode(steps, cred, shot) {
     else if (a === 'click') {
       if (s.txt && s.txt.length <= 80) { cs.push({ role: 'button', text: s.txt }); cs.push({ role: 'link', text: s.txt }); cs.push({ text: s.txt }); }
       if (cs.length) out.push('try{const l=await grab(' + J(cs) + ');await l.click();await page.waitForTimeout(1200)}catch(e){bad(e)}');
+    } else if (a === 'clicki') {
+      // Click by handle: the element the model chose from the list, not a coordinate.
+      const idx = Math.max(0, Math.min(199, Number(s.i) || 0));
+      out.push('try{const b4=await sig();const ok=await page.evaluate(i=>{const sel="a,button,input,select,textarea,[role=button],[role=link],[onclick],[tabindex]";const el=[...document.querySelectorAll(sel)].slice(0,80).filter(e=>String(e.innerText||e.value||e.getAttribute("aria-label")||e.getAttribute("placeholder")||e.getAttribute("title")||"").trim())[i];if(!el)return false;el.scrollIntoView({block:"center"});el.click();return true;},' + idx + ');await page.waitForTimeout(1200);const af=await sig();trace.push({a:"clicki",i:' + idx + ',ok:ok,changed:b4!==af})}catch(e){bad(e);trace.push({a:"clicki",i:' + idx + ',changed:false})}');
     } else if (a === 'press') out.push('try{await page.keyboard.press(' + J(String(s.txt || 'Enter').slice(0, 24)) + ');await page.waitForTimeout(1200)}catch(e){bad(e)}');
     else if (a === 'wait') out.push('await page.waitForTimeout(' + Math.max(300, Math.min(6000, Number(s.ms) || 1500)) + ');');
     else if (a === 'scroll') out.push('await page.mouse.wheel(0,800);await page.waitForTimeout(800);');
   }
   out.push('try{out.pw=[...document.querySelectorAll("input[type=password]")].some(e=>e.offsetParent!==null)}catch(e){}');
+  // The page's actionable elements, each with a stable handle, so the model chooses one by
+  // identifier instead of guessing a selector or a coordinate.
+  out.push('try{out.els=await page.evaluate(()=>{const sel="a,button,input,select,textarea,[role=button],[role=link],[onclick],[tabindex]";return [...document.querySelectorAll(sel)].slice(0,80).map((e,i)=>({i:i,t:String(e.innerText||e.value||e.getAttribute("aria-label")||e.getAttribute("placeholder")||e.getAttribute("title")||"").trim().slice(0,60),tag:e.tagName.toLowerCase(),href:String(e.getAttribute("href")||"").slice(0,120)})).filter(x=>x.t);})}catch(e){out.els=[]}');
+  // Whether a click changed anything: the model needs that answer, not a silent success.
+  out.push('out.trace=trace;');
   out.push('try{out.title=await page.title();out.url=page.url();out.text=(await page.innerText("body")).slice(0,' + MAX_OUT + ')}catch(e){bad(e)}');
   // One screenshot of the page we ended on, taken inside the same interact session
   // (no second browser session, no extra credit). JPEG so the payload stays small.
@@ -538,6 +550,9 @@ export default {
           stepError: (out && out.stepError) || runErr || '',
           shot: (typeof shotOut === 'string' && shotOut.length < 3000000) ? shotOut : '',
           hasPassword: !!(out && out.pw),
+          // The page's actionable elements with handles, and what each click actually did.
+          els: (out && Array.isArray(out.els)) ? out.els : [],
+          trace: (out && Array.isArray(out.trace)) ? out.trace : [],
           fallback: String((sj.data && sj.data.markdown) || '').slice(0, MAX_OUT)
         }, 200, origin);
       }
