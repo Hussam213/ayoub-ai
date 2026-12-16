@@ -7764,6 +7764,12 @@ window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
   return _onPageResult39.apply(this, arguments);
 };
 
+/* Every capture attempt reports itself here, before anything is drawn, so a failure can never be
+   invisible again. */
+window.onDiag = function (kind, detail) {
+  try { diagAdd(String(kind || "diag"), "", String(detail || "").slice(0, 300), ""); } catch (e) {}
+};
+
 /* ---------- part40: the app acts, and says what it did ----------
    The model kept answering action commands with advice («دوس على زرار Login في الصفحة») instead of
    the app doing them. An action command is now executed by the app and answered by the app, in one
