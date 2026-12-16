@@ -7908,7 +7908,7 @@ maybePageActNow = function (text) {
 
 const AG = { on: false, seq: 0, goal: "", url: "", label: "", trace: [], i: 0, budget: 12, timer: 0, state: null, said: null };
 
-const AG_ACTS = ["click", "type", "press", "scroll", "open", "back", "wait", "find", "finish"];
+const AG_ACTS = ["click", "type", "press", "scroll", "open", "back", "forward", "wait", "find", "finish"];
 
 function agSignature(st) {
   return String((st && st.href) || "") + "|" + String((st && st.title) || "") + "|" + String((st && st.text) || "").slice(0, 80);
@@ -8029,6 +8029,7 @@ function agRun(act) {
   if (a === "scroll") return agCmd(seq, "scroll", String(act.dir || "down"));
   if (a === "open") return agCmd(seq, "open", String(act.url || ""));
   if (a === "back") return agCmd(seq, "back", "");
+  if (a === "forward") return agCmd(seq, "forward", "");
   if (a === "wait") return agCmd(seq, "wait", String(act.word || ""));
   if (a === "find") return agCmd(seq, "find", String(act.word || act.label || ""));
   agStop("");
@@ -8086,7 +8087,7 @@ window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
   try {
     if (AG.on && !PG.on && !PGE.on && !PGV.on) {
       if (title) AG.state && (AG.state.title = title);
-      if (cmd === "open" || cmd === "click" || cmd === "press" || cmd === "back" || cmd === "scroll" || cmd === "wait" || cmd === "type") {
+      if (cmd === "open" || cmd === "click" || cmd === "press" || cmd === "back" || cmd === "forward" || cmd === "scroll" || cmd === "wait" || cmd === "type") {
         const before = AG.state ? agSignature(AG.state) : "";
         AG.state = { href: href || AG.url, title: title || "", text: text || "", els: els || "" };
         if (ok && before && before === agSignature(AG.state) && cmd !== "scroll") AG.trace.push("الصفحة مغيرتش بعد الخطوة دي، جرّب حاجة تانية.");

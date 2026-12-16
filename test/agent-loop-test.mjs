@@ -150,6 +150,14 @@ const check = (n, p, x) => cases.push([n, p, x]);
   check('find scrolls to the word', h.cmds.some((c) => c[0] === 'find' && c[1] === 'الكورسات'), JSON.stringify(h.cmds));
 }
 
+// 3d. Going forward again after a back is an action, not a dead end.
+{
+  const h = harness({ script: [{ act: 'back', why: 'رجوع' }, { act: 'forward', why: 'أرجع تاني' }, { act: 'finish', say: 'رجعت.' }] });
+  h.api.agentStart('روح على الموقع وارجع وكمّل');
+  await wait(60);
+  check('forward is in the vocabulary', h.cmds.some((c) => c[0] === 'forward'), JSON.stringify(h.cmds));
+}
+
 // 4. A message with no site in it is not a browser job.
 {
   const h = harness({ script: [] });

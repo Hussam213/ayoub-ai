@@ -227,6 +227,11 @@ public class Page {
                 });
             return;
         }
+        if (cmd.equals("forward")) {
+            try { view.goForward(); } catch (Throwable t) {}
+            h.postDelayed(new Runnable() { public void run() { if (id == seq) settled(id, "forward", ""); } }, 400);
+            return;
+        }
         if (cmd.equals("back")) {
             try { view.goBack(); } catch (Throwable t) {}
             h.postDelayed(new Runnable() { public void run() { if (id == seq) settled(id, "back", ""); } }, 400);
