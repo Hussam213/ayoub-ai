@@ -7419,6 +7419,7 @@ const PG_V = {
   scroll: ["انزل", "اطلع", "scroll", "نزل"],
   back: ["ارجع", "رجوع", "back"],
   wait: ["استنى", "انتظر", "wait"],
+  find: ["دور على", "دور", "فين", "لاقي", "هات لي", "find"],
   shot: ["صورة", "صور", "سكرين", "screenshot", "capture"]
 };
 
@@ -7468,6 +7469,7 @@ function pgStepOf(clause) {
   }
   if (hasAnyOf(t, PG_V.type)) { const st = pgTypeStep(clause); if (st) return st; }
   if (hasAnyOf(t, PG_V.click)) { const n = pgTarget(clause); if (n) return { a: "click", text: n }; }
+  if (hasAnyOf(t, PG_V.find)) { const n = pgTarget(clause.replace(/^.*?(?:دور على|دور|فين|لاقي|هات لي|find)(?=\s|$)/i, " ")); if (n) return { a: "find", text: n }; }
   if (hasAnyOf(t, PG_V.wait)) { const n = pgTarget(clause); if (n) return { a: "wait", text: n }; }
   if (hasAnyOf(t, PG_V.press)) return { a: "press" };
   return null;
@@ -7487,6 +7489,7 @@ function pgStep(seq) {
   if (st.a === "type") pgSend(seq, "type", JSON.stringify({ field: st.field || "", value: st.value || "" }));
   else if (st.a === "scroll") pgSend(seq, "scroll", st.dir || "down");
   else if (st.a === "wait") pgSend(seq, "wait", st.text || "");
+  else if (st.a === "find") pgSend(seq, "find", st.text || "");
   else if (st.a === "back") pgSend(seq, "back", "");
   else if (st.a === "press") pgSend(seq, "press", "");
   else if (st.a === "click") pgSend(seq, "click", st.text || "");
@@ -7569,7 +7572,7 @@ function maybePageActNow(text) {
     // names the element, so it is an action even though it says sign-in.
     const named = hasAnyOf(t, PG_V.click) || hasAnyOf(t, PG_V.type);
     if (!named && typeof signInIntent === "function" && signInIntent(text)) return false;
-    const actish = ["click", "type", "press", "scroll", "back", "wait", "open"].some(function (k) { return hasAnyOf(t, PG_V[k]); });
+    const actish = ["click", "type", "press", "scroll", "back", "wait", "open", "find"].some(function (k) { return hasAnyOf(t, PG_V[k]); });
     if (!actish) return false;
     const steps = [];
     let shot = false, ask = "", site = "";
@@ -7824,7 +7827,8 @@ function pgResultLine() {
   const line = last.replace(/^click «([\s\S]*)»$/, "دوست على «$1»")
     .replace(/^open$/, "فتحت الصفحة")
     .replace(/^type$/, "كتبت في الخانة")
-    .replace(/^press$/, "دوست على زرار الإرسال");
+    .replace(/^press$/, "دوست على زرار الإرسال")
+    .replace(/^find «([\s\S]*)»$/, "نزلت لحد «$1»");
   return line + (title ? ". الصفحة دلوقتي «" + title.slice(0, 40) + "»." : ".");
 }
 

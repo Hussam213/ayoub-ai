@@ -133,6 +133,14 @@ function check(name, pass, extra) { cases.push([name, pass, extra]); }
   check('and sends no command', h.sent.length === 0, JSON.stringify(h.sent));
 }
 
+// 5b. "Find this on the page" is a step, so it needs no model round trip.
+{
+  const h = harness({ lastSite: 'me-portal.qureo.education' });
+  const took = h.api.maybePageActNow('دور على الكورسات');
+  await wait(30);
+  check('find is a fast-path step', took && h.sent.some((c) => c[0] === 'find' && c[1] === 'الكورسات'), JSON.stringify(h.sent));
+}
+
 // 6. A plain picture request is not an action: the older path keeps it.
 {
   const h = harness({ lastSite: 'me-portal.qureo.education' });
