@@ -31,6 +31,40 @@ public class TapSvc extends AccessibilityService {
 
     public static boolean ready() { return live != null; }
 
+    /** Whether the service is on, from what Android recorded — not from one hardcoded string. */
+    public static boolean ready(android.content.Context c) {
+        if (live != null) return true;               // connected at least once: proof it is on
+        String st = status(c);
+        return st.indexOf("list=true") >= 0 || st.indexOf("settings=true") >= 0;
+    }
+
+    /** The exact comparison, for the log: a mismatch must be visible, never silent. */
+    public static String status(android.content.Context c) {
+        boolean isLive = live != null;
+        String pkg = "";
+        try { pkg = c.getPackageName(); } catch (Throwable t) { }
+        String want = pkg + "/com.ayoub.ai.TapSvc";
+        String settings = "";
+        try {
+            settings = android.provider.Settings.Secure.getString(c.getContentResolver(),
+                    android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        } catch (Throwable t) { }
+        boolean inSettings = settings != null && settings.toLowerCase().contains(want.toLowerCase());
+        boolean inList = false;
+        try {
+            android.view.accessibility.AccessibilityManager am =
+                (android.view.accessibility.AccessibilityManager) c.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE);
+            java.util.List<android.accessibilityservice.AccessibilityServiceInfo> on =
+                am.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK);
+            for (int i = 0; i < on.size(); i++) {
+                String id = on.get(i).getId();
+                if (id != null && id.toLowerCase().startsWith((pkg + "/").toLowerCase())) inList = true;
+            }
+        } catch (Throwable t) { }
+        return "live=" + isLive + " list=" + inList + " settings=" + inSettings
+            + " want=" + want + " has=" + (settings == null ? "" : settings.replace('\n', ' '));
+    }
+
     /** Every pressable thing on screen, one per line: index, what it says, and where it is. */
     public static String dump() {
         TapSvc s = live;

@@ -142,7 +142,7 @@ public class Page {
         // The switch he must turn, raised where he will see it: a notification with a button that
         // opens this app's accessibility screen. It clears itself the moment the service is on.
         if (cmd.equals("anotify")) {
-            boolean on = TapSvc.ready();
+            boolean on = (act != null ? TapSvc.ready(act) : TapSvc.ready());
             boolean ok = false;
             try {
                 android.content.Context c = (act != null) ? act : MainActivity.live;
@@ -177,7 +177,11 @@ public class Page {
             return;
         }
         if (cmd.equals("aready")) {
-            out("aready", TapSvc.ready(), TapSvc.ready() ? "" : "خدمة الوصول مقفولة", "", "", "", "", "");
+            android.content.Context c = (act != null) ? act : MainActivity.live;
+            boolean on = c != null && TapSvc.ready(c);
+            String st = c == null ? "no-context" : TapSvc.status(c);
+            diag("aready", st);
+            out("aready", on, on ? "" : "خدمة الوصول مقفولة", "", "", "", "", "");
             return;
         }
         // Straight to this app's accessibility screen, not the top of Settings.
