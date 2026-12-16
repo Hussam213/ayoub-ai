@@ -2160,6 +2160,34 @@ async function pgDo(cmd, arg) {
   return !failed;
 }
 
+/* The accessibility route: read the active window's controls, then tap one for real. A real tap
+   is what a person does, and it is what a page inside a real browser answers to. */
+async function aReady() {
+  try { const N = window.Native; if (!N || !N.pageCmd) return false; PG.on = true; PG.dead = null; N.pageCmd("aready", ""); for (let i = 0; i < 8; i++) { await new Promise((r) => setTimeout(r, 250)); if (!PG.on) break; } PG.on = false; return !PG.dead; } catch (e) { return false; }
+}
+async function aTree() {
+  try { const N = window.Native; if (!N || !N.pageCmd) return ""; PG.on = true; PG.dead = null; PG.text = ""; N.pageCmd("atree", ""); for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 250)); if (!PG.on) break; } PG.on = false; return String(PG.text || ""); } catch (e) { return ""; }
+}
+async function aTap(index) {
+  try { const N = window.Native; if (!N || !N.pageCmd) return false; PG.on = true; PG.dead = null; N.pageCmd("atap", String(index)); for (let i = 0; i < 10; i++) { await new Promise((r) => setTimeout(r, 250)); if (!PG.on) break; } PG.on = false; return !PG.dead; } catch (e) { return false; }
+}
+/* Pick the control whose words best match, from what the screen actually shows. */
+function aPick(tree, words) {
+  const rows = String(tree || "").split("\n").filter((l) => l.indexOf("|") > 0);
+  const want = words.map((w) => String(w).toLowerCase()).filter(Boolean);
+  let best = -1, bestScore = 0;
+  for (const row of rows) {
+    const p = row.split("|");
+    const i = parseInt(p[0], 10);
+    const label = String(p[2] || "").toLowerCase();
+    if (!label || isNaN(i)) continue;
+    let score = 0;
+    for (const w of want) if (label.indexOf(w) >= 0) score += w.length;
+    if (score > bestScore) { bestScore = score; best = i; }
+  }
+  return bestScore >= 4 ? best : -1;
+}
+
 async function runSiteSignIn(e) {
   if (!e) return false;
   let url = /^https?:\/\//.test(e.site) ? e.site : "https://" + e.site;
@@ -2174,6 +2202,25 @@ async function runSiteSignIn(e) {
     if (!PG.url) { const opened = await pgDo("open", url); diagAdd("signin-open", normHost(host), "ok=" + (opened ? "1" : "0") + " url=" + String(PG.url || ""), ""); }
     await pgDo("elements", "");
     diagAdd("els-signin", normHost(host), "url=" + String(PG.url || "") + " pw=" + (/password:/i.test(String(PG.els || "")) ? "1" : "0") + " els=" + String(PG.els || "").length, "");
+    // Accessibility first when it is on: it sees the real window and taps for real.
+    const accOn = await aReady();
+    diagAdd("acc", normHost(host), "ready=" + (accOn ? "1" : "0"), "");
+    if (accOn) {
+      const tree = await aTree();
+      diagAdd("atree", normHost(host), tree.replace(/\n/g, " || ").slice(0, 500), "");
+      if (!/field\|[^|]*password/i.test(tree) && !/\|Password/i.test(tree)) {
+        const idx = aPick(tree, ["learning login", "تسجيل الدخول للتعلم", "login", "دخول"]);
+        diagAdd("apick", normHost(host), "idx=" + idx, "");
+        if (idx >= 0) {
+          const ok = await aTap(idx);
+          await new Promise((r) => setTimeout(r, 2500));
+          const tree2 = await aTree();
+          diagAdd("atree2", normHost(host), tree2.replace(/\n/g, " || ").slice(0, 500), "");
+          diagAdd("atap", normHost(host), "idx=" + idx + " ok=" + (ok ? "1" : "0") + " pw=" + (/\|Password/i.test(tree2) ? "1" : "0"), "");
+        }
+      }
+      return true;
+    }
     if (PG.url && !/password:/i.test(String(PG.els || ""))) {
       // qureo's /login is a stage chooser plus a button: the stage is picked first, then the
       // button that leads to the page with the fields. Both are tried in order, and the fill

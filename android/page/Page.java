@@ -124,6 +124,25 @@ public class Page {
 
     private static void dispatch(final Context ctx, final String cmd, final String arg) {
         final long id = ++seq;
+        // The accessibility route: read the active window's controls, and tap one for real.
+        if (cmd.equals("aready")) {
+            out("aready", TapSvc.ready(), TapSvc.ready() ? "" : "خدمة الوصول مقفولة", "", "", "", "", "");
+            return;
+        }
+        if (cmd.equals("atree")) {
+            String t = TapSvc.dump();
+            diag("atree", t.length() > 500 ? t.substring(0, 500) : t);
+            out("atree", t.indexOf("service=off") < 0, "", url(), title(), t, "", "");
+            return;
+        }
+        if (cmd.equals("atap")) {
+            int idx = 0;
+            try { idx = Integer.parseInt(String.valueOf(arg).trim()); } catch (Throwable x) { idx = 0; }
+            String r = TapSvc.tap(idx);
+            diag("atap", "i=" + idx + " " + r);
+            out("atap", r.startsWith("tapped=1"), r, url(), title(), "", "", "");
+            return;
+        }
         if (cmd.equals("close")) { cleanup(); out("close", true, "", "", "", "", "", ""); return; }
         if (cmd.equals("open")) {
             final String url = arg.startsWith("http") ? arg : "https://" + arg;
