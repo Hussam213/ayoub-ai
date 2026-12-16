@@ -423,13 +423,16 @@ public class Page {
         if (view == null) return null;
         final int[] h = {hei};
         final String[] out = {null};
+        final String[] diag = {""};
         try {
             view.evaluateJavascript("(function(){try{return String(Math.round((document.body?document.body.scrollHeight:0)||0));}catch(e){return '0';}})()",
                 new ValueCallback<String>() {
                     public void onReceiveValue(String v) {
                         int doc = 0;
                         try { doc = Integer.parseInt(unq(v).trim()); } catch (Throwable t) {}
-                        int want = Math.max(hei, Math.min(capPx(), doc > 0 ? doc : hei));
+                        int cap = capPx();
+                        diag[0] = "doc=" + doc + " cap=" + cap + " view=" + hei;
+                        int want = Math.max(hei, Math.min(cap, doc > 0 ? doc : hei));
                         try {
                             ViewGroup.LayoutParams lp = view.getLayoutParams();
                             lp.height = want;
@@ -438,8 +441,11 @@ public class Page {
                             view.layout(0, 0, wid, want);
                             h[0] = want;
                         } catch (Throwable t) {}
-                        try { out[0] = snap(h[0]); } catch (Throwable t) { out[0] = null; }
-                        if (out[0] == null) { try { out[0] = snap(hei); } catch (Throwable t) { out[0] = null; } }
+                        try { out[0] = snap(h[0]); } catch (Throwable t) { diag[0] = diag[0] + " snapfail=" + t.getClass().getSimpleName(); out[0] = null; }
+                        if (out[0] == null) {
+                            diag[0] = diag[0] + " fallback=view";
+                            try { out[0] = snap(hei); } catch (Throwable t) { out[0] = null; }
+                        }
                         try {
                             ViewGroup.LayoutParams lp2 = view.getLayoutParams();
                             lp2.height = hei;
@@ -450,8 +456,11 @@ public class Page {
                     }
                 });
         } catch (Throwable t) { return null; }
+        SNAP_DIAG = diag[0];
         return out[0];
     }
+
+    public static String SNAP_DIAG = "";
 
     private static String snap(int height) {
         if (view == null) return null;
