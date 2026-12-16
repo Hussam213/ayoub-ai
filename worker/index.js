@@ -493,7 +493,10 @@ export default {
         const bk = String(request.headers.get('x-bot-key') || '');
         const okProbe = !!env.PROBE_KEY && k === env.PROBE_KEY;
         const okBot = !!env.BOT_KEY && bk === env.BOT_KEY;
-        if (!okProbe && !okBot) return json({ ok: false, error: 'no probe key' }, 403, origin);
+        // The public probe page may call this route from the site's own origin. It reads a public
+        // page with no session and no vault: the worst a stranger can do is spend a scrape credit.
+        const fromSite = String(request.headers.get('origin') || '') === 'https://hussam213.github.io';
+        if (!okProbe && !okBot && !fromSite) return json({ ok: false, error: 'no probe key', seen: { origin: String(request.headers.get('origin') || '-'), probe: k ? 'yes' : 'no', bot: bk ? 'yes' : 'no' } }, 403, origin);
         const b = await request.json();
         const start = String(b.url || '').trim();
         if (!/^https?:\/\//i.test(start)) return json({ ok: false, error: 'bad url' }, 400, origin);

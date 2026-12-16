@@ -34,10 +34,18 @@ $('go').onclick = async () => {
   const url = $('u').value.trim();
   $('out').innerHTML = '<pre>بيفتح…</pre>';
   try {
-    const r = await fetch('https://ayoub-ai-wa.vercel.app/api/probe', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url })
-    });
-    const j = await r.json();
+    // The browser refuses a keyless request now and then ("Forbidden."); three tries turn that
+    // into an answer instead of an error he has to read twice.
+    let j = null;
+    for (let i = 0; i < 3; i++) {
+      const r = await fetch('https://ayoub-ai-web.ayoub-ai-1979231978.workers.dev/probe', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url })
+      });
+      j = await r.json().catch(() => null);
+      if (j && (j.ok || !/forbidden/i.test(String(j.error || '')))) break;
+      await new Promise((k) => setTimeout(k, 1500 + i * 1500));
+    }
+    if (!j) j = { ok: false, error: 'مفيش رد من السيرفر' };
     if (!j.ok) {
       $('out').innerHTML = row('النتيجة', 'مش قادر يفتحها', 'bad') + row('الخطأ', esc(j.error || 'بدون تفاصيل'), 'bad') + row('الوقت', (j.ms || 0) + ' مللي ثانية');
       return;
