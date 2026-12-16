@@ -107,6 +107,20 @@ public class Page {
         });
     }
 
+    /* An intent is launched from whatever context really exists: the hidden page's Activity is
+       null until that page is opened, and calling startActivity on it is what crashed the
+       settings button. Anything that fails writes a line instead of throwing. */
+    private static boolean launch(android.content.Intent i) {
+        try { i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); } catch (Throwable t) { }
+        android.content.Context c = null;
+        try { if (act != null) c = act; } catch (Throwable t) { }
+        if (c == null) { try { if (MainActivity.live != null) c = MainActivity.live; } catch (Throwable t) { } }
+        if (c == null) { try { if (TapSvc.ready()) { } } catch (Throwable t) { } }
+        if (c == null) { diag("launch-fail", "no context"); return false; }
+        try { c.startActivity(i); diag("launch", String.valueOf(i.getAction())); return true; }
+        catch (Throwable t) { diag("launch-fail", t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage())); return false; }
+    }
+
     private static void diag(String kind, String detail) {
         say("window.onDiag && window.onDiag(" + q(kind) + "," + q(detail) + ")");
     }
@@ -135,10 +149,9 @@ public class Page {
             boolean ok = false;
             try {
                 android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                i.setData(android.net.Uri.parse("package:" + act.getPackageName()));
+                i.setData(android.net.Uri.parse("package:" + (act != null ? act.getPackageName() : "com.ayoub.ai")));
                 i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                act.startActivity(i);
-                ok = true;
+                ok = launch(i);
             } catch (Throwable t) { diag("ainfo-fail", String.valueOf(t.getMessage())); }
             out("ainfo", ok, ok ? "" : "معرفت أفتح صفحة التطبيق", "", "", "", "", "");
             return;
@@ -148,8 +161,7 @@ public class Page {
             try {
                 android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS);
                 i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                act.startActivity(i);
-                ok = true;
+                ok = launch(i);
             } catch (Throwable t) { diag("aset-fail", String.valueOf(t.getMessage())); }
             out("aset", ok, ok ? "" : "معرفت أفتح إعدادات إمكانية الوصول", "", "", "", "", "");
             return;
