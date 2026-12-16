@@ -650,6 +650,21 @@ async function shotHasContent(dataUrl) {
   } catch (e) { return true; }   // cannot decode it here: do not throw away a real picture
 }
 
+/* A capture can arrive as several slices of one page, joined in reading order: a slice can
+   never be too big for the phone, and each slice is its own picture rather than one squashed
+   strip. One slice behaves exactly as before. */
+async function addShots(raw) {
+  const s = String(raw || "");
+  if (!s) return "";
+  const parts = s.indexOf("\u0001") >= 0 ? s.split("\u0001") : [s];
+  let first = "";
+  for (const part of parts) {
+    const id = await addShot(part);
+    if (!first && id) first = id;
+  }
+  return first;
+}
+
 async function addShot(b64) {
   try {
     const s0 = String(b64 || "");
@@ -843,7 +858,7 @@ async function aiReply(job) {
             try {
               const j = JSON.parse(l.slice(5));
               if (j.t) { acc += j.t; rec.text = stripContext(acc); render(); flush(false); }
-              if (j.shot && !job.paged) addShot(j.shot);
+              if (j.shot && !job.paged) addShots(j.shot);
               if (j.done) ok = true;
               if (j.error) err = j.msg || "خطأ";
             } catch (e) {}
@@ -883,7 +898,7 @@ async function aiReply(job) {
                     try {
                       const jj = JSON.parse(l.slice(5));
                       if (jj.t) { acc += jj.t; rec.text = stripContext(acc); render(); flush(false); }
-                      if (jj.shot && !job.paged) addShot(jj.shot);
+                      if (jj.shot && !job.paged) addShots(jj.shot);
                       if (jj.done) ok = true;
                       if (jj.error) err = jj.msg || "خطأ";
                     } catch (e) {}
@@ -7538,8 +7553,15 @@ window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
     if (els) PG.els = els;
     if (href) PG.url = href;
     if (cmd === "shot") {
-      if (ok && shot) { pgShow(shot, href, title, text); }
-      else { PG.on = false; clearTimeout(PG.timer); sysSay("معرفت أصوّر الصفحة."); }
+      const first = String(shot || "").split("\u0001")[0];
+      if (ok && first) { pgShow(first, href, title, text); }
+      else if (text) {
+        // No picture is not no answer: the page's words and controls already came back, so the
+        // turn carries on with what the page says instead of ending in an apology.
+        PG.log.push("shot: مفيش صورة");
+        sysSay("مقدرتش أصوّر — دي قراية الصفحة");
+        pgStep(PG.seq);
+      } else { PG.on = false; clearTimeout(PG.timer); sysSay("معرفت أصوّر الصفحة."); }
       return;
     }
     if (!ok) {

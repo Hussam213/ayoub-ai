@@ -39,18 +39,25 @@ import java.io.ByteArrayOutputStream;
    A page that never settles, or a name that is not on the page, is one short sentence, never
    silence. */
 public class Page {
-    private static final int CAP_PX = 8000;
+    private static final int CAP_PX = 3000;
 
-    /* How tall a capture this phone can afford: a quarter of the heap, at 720 pixels wide.
-       A low-memory phone gets a smaller picture, not a failed one. */
-    private static int capPx() {
+    /* How tall a capture this phone can afford, and the arithmetic behind it. The old version
+       divided the heap by four and still returned the 8000 ceiling on a phone that could not
+       draw it: the process died mid-draw, so no failure line was ever written. Now it takes a
+       sixth of what is actually available and never more than 3000 rows, and every input is
+       logged, so the number can be checked instead of trusted. */
+    private static int capPx(StringBuilder why) {
         try {
             Runtime r = Runtime.getRuntime();
-            long budget = (r.maxMemory() - (r.totalMemory() - r.freeMemory())) / 4;
-            int rows = (int) Math.max(600, Math.min(CAP_PX, budget / (720 * 4)));
+            long max = r.maxMemory(), tot = r.totalMemory(), free = r.freeMemory();
+            long avail = max - (tot - free);
+            long rowsByHeap = (avail / 6) / (720 * 4);
+            int rows = (int) Math.max(600, Math.min(CAP_PX, rowsByHeap));
+            if (why != null) why.append(" max=").append(max / 1048576).append("MB used=").append((tot - free) / 1048576)
+                .append("MB avail=").append(avail / 1048576).append("MB rows=").append(rows);
             return rows;
-        } catch (Throwable t) { return 2400; }
-    }   // a page taller than this is captured down to here
+        } catch (Throwable t) { if (why != null) why.append(" heapfail=").append(t.getClass().getSimpleName()); return 1600; }
+    }   // a page taller than this is captured in slices down to here
     private static WebView view;
     private static Activity act;
     private static final Handler h = new Handler(Looper.getMainLooper());
@@ -264,13 +271,20 @@ public class Page {
             return;
         }
         if (cmd.equals("shot")) {
-            String b64 = null;
-            try { b64 = snapFull(); } catch (Throwable t) { b64 = null; }
-            if (b64 == null) { out("shot", false, "معرفت أصوّر الصفحة", url(), title(), "", "", ""); return; }
-            final String s = b64;
-            eval(TEXT_JS, new ValueCallback<String>() {
-                public void onReceiveValue(String v) { out("shot", true, "", url(), title(), unq(v), "", s); }
-            });
+            snapFull(new PicCb() { public void onPic(final String pics) {
+                eval(TEXT_JS, new ValueCallback<String>() {
+                    public void onReceiveValue(String v) {
+                        final String text = unq(v);
+                        eval(ELEMENTS_JS, new ValueCallback<String>() {
+                            public void onReceiveValue(String v2) {
+                                boolean has = pics != null && pics.length() > 0;
+                                // No picture is not no answer: the page's words and controls still go back.
+                                out("shot", has, has ? "" : "مقدرتش أصوّر، دي قراية الصفحة", url(), title(), text, unq(v2), has ? pics : "");
+                            }
+                        });
+                    }
+                });
+            }});
             return;
         }
         if (cmd.equals("elements")) {
@@ -367,10 +381,11 @@ public class Page {
                 final String text = unq(v);
                 eval(ELEMENTS_JS, new ValueCallback<String>() {
                     public void onReceiveValue(String v2) {
+                        final String els = unq(v2);
                         // The picture rides with every step, not on request only.
-                        String pic = null;
-                        try { pic = snapFull(); } catch (Throwable t) { pic = null; }
-                        out(cmd, true, note, url(), title(), text, unq(v2), pic == null ? "" : pic);
+                        snapFull(new PicCb() { public void onPic(String pics) {
+                            out(cmd, true, note, url(), title(), text, els, pics == null ? "" : pics);
+                        }});
                     }
                 });
             }
@@ -425,49 +440,57 @@ public class Page {
         } catch (Throwable t) { view = null; return false; }
     }
 
-    /* The picture covers the page, not the first screen: the hidden view is grown to the
-       document height (capped), drawn, and put back. A page taller than the cap says so through
-       full=1 in the element header, so a cropped picture is never passed off as the whole page. */
-    private static String snapFull() {
-        if (view == null) { diag("cap-start", "view=null"); return null; }
-        diag("cap-start", "url=" + url() + " wid=" + wid + " hei=" + hei + " cap=" + capPx());
-        final int[] h = {hei};
-        final String[] out = {null};
-        final String[] diag = {""};
+    private interface PicCb { void onPic(String pics); }
+
+    /* The picture covers the page, not the first screen, in slices of one screen each: a slice
+       can never be too big, and a page taller than the cap is cropped instead of killing the
+       process. The slices arrive joined by \u0001 in reading order, and this is asynchronous --
+       the old version returned the field before the JavaScript callback could ever fill it, so
+       every capture came back empty no matter how well the draw went. */
+    private static void snapFull(final PicCb cb) {
+        if (view == null) { diag("cap-reject", "view=null"); cb.onPic(""); return; }
+        final StringBuilder why = new StringBuilder();
+        final int cap = capPx(why);
+        diag("cap-start", "url=" + url() + " wid=" + wid + " hei=" + hei + " cap=" + cap + why);
         try {
             view.evaluateJavascript("(function(){try{return String(Math.round((document.body?document.body.scrollHeight:0)||0));}catch(e){return '0';}})()",
                 new ValueCallback<String>() {
                     public void onReceiveValue(String v) {
-                        int doc = 0;
-                        try { doc = Integer.parseInt(unq(v).trim()); } catch (Throwable t) {}
-                        int cap = capPx();
-                        diag[0] = "doc=" + doc + " cap=" + cap + " view=" + hei;
-                        int want = Math.max(hei, Math.min(cap, doc > 0 ? doc : hei));
                         try {
-                            ViewGroup.LayoutParams lp = view.getLayoutParams();
-                            lp.height = want;
-                            view.setLayoutParams(lp);
-                            view.measure(View.MeasureSpec.makeMeasureSpec(wid, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(want, View.MeasureSpec.EXACTLY));
-                            view.layout(0, 0, wid, want);
-                            h[0] = want;
-                        } catch (Throwable t) {}
-                        try { out[0] = snap(h[0]); } catch (Throwable t) { diag[0] = diag[0] + " snapfail=" + t.getClass().getSimpleName(); out[0] = null; }
-                        if (out[0] == null) {
-                            diag[0] = diag[0] + " fallback=view";
-                            try { out[0] = snap(hei); } catch (Throwable t) { out[0] = null; }
+                            int doc = 0;
+                            try { doc = Integer.parseInt(unq(v).trim()); } catch (Throwable t) {}
+                            if (doc <= 0) doc = hei;
+                            int total = Math.min(cap, Math.max(hei, doc));
+                            int slice = hei;
+                            int n = Math.min(6, Math.max(1, (int) Math.ceil(total / (double) slice)));
+                            int startY = 0;
+                            try { startY = view.getScrollY(); } catch (Throwable t) {}
+                            StringBuilder all = new StringBuilder();
+                            int got = 0, kb = 0;
+                            for (int i = 0; i < n; i++) {
+                                int y = Math.min(i * slice, Math.max(0, total - slice));
+                                try { view.scrollTo(0, y); } catch (Throwable t) {}
+                                String one = null;
+                                try { one = snap(hei); } catch (Throwable t) { diag("cap-fail", t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage())); }
+                                if (one == null) continue;
+                                if (all.length() > 0) all.append('\u0001');
+                                all.append(one);
+                                got++; kb += one.length() / 1024;
+                            }
+                            try { view.scrollTo(0, startY); } catch (Throwable t) {}
+                            if (got == 0) { diag("cap-reject", "doc=" + doc + " cap=" + cap + " slices=" + n + " none drawn"); cb.onPic(""); return; }
+                            diag("cap-done", "doc=" + doc + " cap=" + cap + " slices=" + got + "/" + n + " kb=" + kb);
+                            cb.onPic(all.toString());
+                        } catch (Throwable t) {
+                            diag("cap-reject", t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage()));
+                            cb.onPic("");
                         }
-                        try {
-                            ViewGroup.LayoutParams lp2 = view.getLayoutParams();
-                            lp2.height = hei;
-                            view.setLayoutParams(lp2);
-                            view.measure(View.MeasureSpec.makeMeasureSpec(wid, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(hei, View.MeasureSpec.EXACTLY));
-                            view.layout(0, 0, wid, hei);
-                        } catch (Throwable t) {}
                     }
                 });
-        } catch (Throwable t) { diag("cap-fail", t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage())); return null; }
-        SNAP_DIAG = diag[0];
-        return out[0];
+        } catch (Throwable t) {
+            diag("cap-fail", t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage()));
+            cb.onPic("");
+        }
     }
 
     public static String SNAP_DIAG = "";
