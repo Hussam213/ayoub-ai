@@ -1186,6 +1186,15 @@ function sheetServerPages() {
   };
 }
 
+/* When the app comes up, say it once if the service is off. */
+try {
+  if (typeof onAuthStateChanged === "function") {
+    let accDone = false;
+    const accOnce = () => { if (accDone) return; accDone = true; setTimeout(() => { try { accPrompt(); } catch (e) {} }, 4000); };
+    try { setTimeout(accOnce, 6000); } catch (e) {}
+  }
+} catch (e) {}
+
 function settingsGo(k) {
   if (k === "account") return sheetAccount();
   if (k === "contact") return sheetContact();
@@ -2162,6 +2171,27 @@ async function pgDo(cmd, arg) {
 
 /* The accessibility route: read the active window's controls, then tap one for real. A real tap
    is what a person does, and it is what a page inside a real browser answers to. */
+/* The switch he has to turn once. Said in the chat the moment the app opens, with a button that
+   goes to this app's own accessibility screen rather than the top of Settings. */
+async function accPrompt() {
+  try {
+    const N = window.Native;
+    if (!N || !N.pageCmd) return;
+    const on = await aReady();
+    if (on) { try { S.meta = { ...S.meta, accTold: 0 }; } catch (e) {} return; }
+    // Once a day, not on every open: a reminder that repeats becomes noise.
+    const last = Number((S.meta && S.meta.accTold) || 0);
+    if (now() - last < 86400000) return;
+    try { await saveMeta({ accTold: now() }); } catch (e) {}
+    await sysSay("خدمة إمكانية الوصول مقفولة، ومن غيرها مش هقدر أقرا الشاشة وأدوس. افتحها من الزرار ده مرة واحدة: «إمكانية الوصول» ← Ayoub Ai ← شغّل الخدمة.");
+    sheet("شغّل إمكانية الوصول",
+      '<div class="empty">من غير الخدمة دي التطبيق مش بيقدر يقرا الشاشة ولا يدوس زرار. شغّلها مرة واحدة وبعدها كل حاجة تشتغل.</div>' +
+      '<button class="srow" id="accGo"><span class="ic">🔓</span><span>افتح إعدادات إمكانية الوصول</span></button>');
+    const b = document.getElementById("accGo");
+    if (b) b.onclick = () => { try { window.Native.pageCmd("aset", ""); } catch (e) {} closeSheet(); };
+  } catch (e) {}
+}
+
 async function aReady() {
   try { const N = window.Native; if (!N || !N.pageCmd) return false; PG.on = true; PG.dead = null; N.pageCmd("aready", ""); for (let i = 0; i < 8; i++) { await new Promise((r) => setTimeout(r, 250)); if (!PG.on) break; } PG.on = false; return !PG.dead; } catch (e) { return false; }
 }

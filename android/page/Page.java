@@ -129,6 +129,18 @@ public class Page {
             out("aready", TapSvc.ready(), TapSvc.ready() ? "" : "خدمة الوصول مقفولة", "", "", "", "", "");
             return;
         }
+        // Straight to this app's accessibility screen, not the top of Settings.
+        if (cmd.equals("aset")) {
+            boolean ok = false;
+            try {
+                android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                act.startActivity(i);
+                ok = true;
+            } catch (Throwable t) { diag("aset-fail", String.valueOf(t.getMessage())); }
+            out("aset", ok, ok ? "" : "معرفت أفتح إعدادات إمكانية الوصول", "", "", "", "", "");
+            return;
+        }
         if (cmd.equals("atree")) {
             String t = TapSvc.dump();
             diag("atree", t.length() > 500 ? t.substring(0, 500) : t);
