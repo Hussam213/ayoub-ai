@@ -586,8 +586,12 @@ async function drainPending() {
       // No silent fallback: he must know which path ran. If the server could not be reached, that
       // is said plainly, and the on-device path stays behind the switch where he put it.
       try {
-        if (serverPagesOn() && /https?:\/\/|دوس|افتح|اضغط|اكتب/i.test(String(job.text || ""))) {
-          sysSay("السيرفر مش متاح دلوقتي، فالتصفح من الموبايل مشتغلش. لو عايزه من الموبايل شغّله من الإعدادات ← التصفح على السيرفر.");
+        const t = String(job.text || "");
+        if (/https?:\/\/|دوس|افتح|اضغط|اكتب/i.test(t)) {
+          const h = hostOfText(t);
+          await markDeviceOnly(h);
+          sysSay("الموقع ده السيرفر مش قادر يفتحه، فهعمله من الموبايل دلوقتي.");
+          if (maybePageActNow(t, true)) { S.states[job.msgId] = "sent"; saveStates(); return; }
         }
       } catch (e) {}
       S.states[job.msgId] = "failed"; saveStates();
@@ -7893,6 +7897,7 @@ window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
       return;
     }
     PG.log.push(cmd + (cmd === "click" ? " «" + String(why || "") + "»" : ""));
+    try { if (els) diagAdd("els", normHost(href || PG.url || ""), String(els).slice(0, 600), ""); } catch (e) {}
     pgPlanNote("الصفحة تتغير أو العنصر يستجيب", cmd + " → " + String(href || "").replace(/^https?:\/\//, "").slice(0, 80));
     pgStep(PG.seq);
   } catch (e) { PG.on = false; }
@@ -7916,6 +7921,23 @@ function pgRun(steps, shot, ask, url, label, src) {
    page, clicks a real button and checks that the page changed -- the same machinery the bot uses.
    Off: the hidden browser on the phone does it, exactly as before. Either way the app only sends
    the words and shows what comes back. */
+function hostOfText(text) {
+  try { const m = /(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})/i.exec(String(text || "")); return m ? m[1].toLowerCase() : ""; } catch (e) { return ""; }
+}
+/* A site the server could not open is remembered as one the phone must handle, so the next
+   attempt does not waste a turn discovering the same thing. */
+function deviceOnly(host) {
+  try { const m = (S.meta && S.meta.settings && S.meta.settings.deviceOnly) || {}; return !!(host && m[host]); } catch (e) { return false; }
+}
+async function markDeviceOnly(host) {
+  try {
+    if (!host) return;
+    const m = { ...((S.meta && S.meta.settings && S.meta.settings.deviceOnly) || {}) };
+    m[host] = now();
+    await saveMeta({ settings: { ...settings(), deviceOnly: m } });
+  } catch (e) {}
+}
+
 function serverPagesOn() {
   // Server-side browsing is how it works from the first launch; the switch is only an escape
   // hatch to turn it off, never something he has to find and enable.
@@ -7931,7 +7953,8 @@ function maybePageActNow(text, force) {
     if (!N || !N.pageCmd) return false;
     // The server path owns page work unless it is switched off, or it just refused and this is
     // the second attempt (force), which is the only way back to the on-device loop.
-    if (!force && serverPagesOn()) return false;
+    const actHost = hostOfText(text) || normHost((PG && PG.url) || "");
+    if (!force && serverPagesOn() && !deviceOnly(actHost)) return false;
     // A sign-in request with no element named belongs to the vault path. "دوس على تسجيل الدخول"
     // names the element, so it is an action even though it says sign-in.
     const named = hasAnyOf(t, PG_V.click) || hasAnyOf(t, PG_V.type);

@@ -483,6 +483,44 @@ export default {
         }, 200, origin);
       }
 
+      /* ---- probe: run steps in a browser with no stored login, for checking what a public
+         page actually returns (elements, handles, what a click did). Guarded by its own key so it
+         can never touch anyone's session. ---- */
+      if (url.pathname === '/probe' && request.method === 'POST') {
+        const k = String(request.headers.get('x-probe-key') || '');
+        if (!env.PROBE_KEY || k !== env.PROBE_KEY) return json({ ok: false, error: 'no probe key' }, 403, origin);
+        const b = await request.json();
+        const start = String(b.url || '').trim();
+        if (!/^https?:\/\//i.test(start)) return json({ ok: false, error: 'bad url' }, 400, origin);
+        const steps = cleanSteps(b.steps);
+        const sres = await fetch(FIRECRAWL + '/scrape', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: start, formats: ['markdown'] })
+        });
+        const sj = await sres.json();
+        if (!sj || !sj.success) return json({ ok: false, error: 'page did not open' }, 200, origin);
+        const sid = sj.data && sj.data.metadata && sj.data.metadata.scrapeId;
+        let out = null;
+        try {
+          const ir = await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: stepCode(steps, null, false), language: 'node' })
+          });
+          const ij = await ir.json();
+          if (ij.result) { try { out = JSON.parse(ij.result); } catch (e) { out = { text: String(ij.result).slice(0, 2000) }; } }
+          if (!out) return json({ ok: false, error: String(ij.error || 'interact failed').slice(0, 200) }, 200, origin);
+        } finally {
+          await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', { method: 'DELETE' }).catch(() => {});
+        }
+        return json({
+          ok: true, url: out.url || start, title: out.title || '',
+          text: String(out.text || '').slice(0, 1200),
+          els: Array.isArray(out.els) ? out.els.slice(0, 60) : [],
+          trace: Array.isArray(out.trace) ? out.trace : [],
+          hasPassword: !!out.pw
+        }, 200, origin);
+      }
+
       /* ---- run a short step list in a real browser, inside the owner's session ---- */
       if (url.pathname === '/run' && request.method === 'POST') {
         const me = await whoami(request, env);
