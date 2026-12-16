@@ -228,7 +228,7 @@ function cleanSteps(raw) {
   for (const s of list) {
     if (!s || typeof s !== 'object') continue;
     const a = String(s.a || '');
-    if (['type', 'click', 'clicki', 'press', 'wait', 'scroll', 'login'].indexOf(a) < 0) continue;
+    if (['type', 'click', 'clicki', 'clickxy', 'press', 'wait', 'scroll', 'login'].indexOf(a) < 0) continue;
     const o = { a };
     if (typeof s.sel === 'string' && s.sel.length && s.sel.length <= 160 && !/['"`\n\\]/.test(s.sel)) o.sel = s.sel;
     if (typeof s.ph === 'string' && s.ph.length) o.ph = plain(s.ph).slice(0, 80);
@@ -236,6 +236,7 @@ function cleanSteps(raw) {
     if (typeof s.txt === 'string' && s.txt.length) o.txt = s.txt.slice(0, MAX_TEXT);
     if (typeof s.ms === 'number') o.ms = s.ms;
     if (typeof s.i === 'number' && s.i >= 0 && s.i < 200) o.i = Math.floor(s.i);
+    if (typeof s.x === 'number' && typeof s.y === 'number') { o.x = Math.round(s.x); o.y = Math.round(s.y); }
     out.push(o);
   }
   return out;
@@ -284,6 +285,10 @@ function stepCode(steps, cred, shot) {
       // Click by handle: the element the model chose from the list, not a coordinate.
       const idx = Math.max(0, Math.min(199, Number(s.i) || 0));
       out.push('try{const b4=await sig();const ok=await page.evaluate(i=>{const sel="a,button,input,select,textarea,[role=button],[role=link],[onclick],[tabindex]";const el=[...document.querySelectorAll(sel)].slice(0,80).filter(e=>String(e.innerText||e.value||e.getAttribute("aria-label")||e.getAttribute("placeholder")||e.getAttribute("title")||"").trim())[i];if(!el)return false;el.scrollIntoView({block:"center"});el.click();return true;},' + idx + ');await page.waitForTimeout(1200);const af=await sig();trace.push({a:"clicki",i:' + idx + ',ok:ok,changed:b4!==af})}catch(e){bad(e);trace.push({a:"clicki",i:' + idx + ',changed:false})}');
+    } else if (a === 'clickxy') {
+      // A real click where a person would put the mouse: the coordinates come from the picture.
+      const x = Math.max(0, Math.round(Number(s.x) || 0)), y = Math.max(0, Math.round(Number(s.y) || 0));
+      out.push('try{const b4=await sig();await page.mouse.click(' + x + ',' + y + ');await page.waitForTimeout(1200);const af=await sig();trace.push({a:"clickxy",x:' + x + ',y:' + y + ',changed:b4!==af})}catch(e){bad(e);trace.push({a:"clickxy",x:' + x + ',y:' + y + ',changed:false})}');
     } else if (a === 'press') out.push('try{await page.keyboard.press(' + J(String(s.txt || 'Enter').slice(0, 24)) + ');await page.waitForTimeout(1200)}catch(e){bad(e)}');
     else if (a === 'wait') out.push('await page.waitForTimeout(' + Math.max(300, Math.min(6000, Number(s.ms) || 1500)) + ');');
     else if (a === 'scroll') out.push('await page.mouse.wheel(0,800);await page.waitForTimeout(800);');
@@ -291,9 +296,10 @@ function stepCode(steps, cred, shot) {
   out.push('try{out.pw=[...document.querySelectorAll("input[type=password]")].some(e=>e.offsetParent!==null)}catch(e){}');
   // The page's actionable elements, each with a stable handle, so the model chooses one by
   // identifier instead of guessing a selector or a coordinate.
-  out.push('try{out.els=await page.evaluate(()=>{const sel="a,button,input,select,textarea,[role=button],[role=link],[onclick],[tabindex]";return [...document.querySelectorAll(sel)].slice(0,80).map((e,i)=>({i:i,t:String(e.innerText||e.value||e.getAttribute("aria-label")||e.getAttribute("placeholder")||e.getAttribute("title")||"").trim().slice(0,60),tag:e.tagName.toLowerCase(),href:String(e.getAttribute("href")||"").slice(0,120)})).filter(x=>x.t);})}catch(e){out.els=[]}');
+  out.push('try{out.els=await page.evaluate(()=>{const sel="a,button,input,select,textarea,[role=button],[role=link],[onclick],[tabindex]";return [...document.querySelectorAll(sel)].slice(0,80).map((e,i)=>({i:i,t:String(e.innerText||e.value||e.getAttribute("aria-label")||e.getAttribute("placeholder")||e.getAttribute("title")||"").trim().slice(0,60),tag:e.tagName.toLowerCase(),href:String(e.getAttribute("href")||"").slice(0,120),x:Math.round(e.getBoundingClientRect().left+e.getBoundingClientRect().width/2),y:Math.round(e.getBoundingClientRect().top+e.getBoundingClientRect().height/2)})).filter(x=>x.t);})}catch(e){out.els=[]}');
   // Whether a click changed anything: the model needs that answer, not a silent success.
   out.push('out.trace=trace;');
+  out.push('try{out.viewport={w:await page.evaluate(()=>window.innerWidth),h:await page.evaluate(()=>window.innerHeight)}}catch(e){out.viewport={w:0,h:0}}');
   out.push('try{out.title=await page.title();out.url=page.url();out.text=(await page.innerText("body")).slice(0,' + MAX_OUT + ')}catch(e){bad(e)}');
   // One screenshot of the page we ended on, taken inside the same interact session
   // (no second browser session, no extra credit). JPEG so the payload stays small.
@@ -349,6 +355,94 @@ function json(body, status, origin) {
     status: status || 200,
     headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, cors(origin))
   });
+}
+
+const FIRECRAWL_API = 'https://api.firecrawl.dev/v2';
+
+// One screenshot, one element list and one page text per state, taken inside the live session.
+const LIVE_ST = `const st = async () => {
+  const vp = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  const els = await page.evaluate(() => Array.from(document.querySelectorAll("a,button,input,textarea,[role=button]")).slice(0, 80).map((e, i) => {
+    const r = e.getBoundingClientRect();
+    return { i: i, tag: e.tagName.toLowerCase(), t: (e.innerText || e.value || e.getAttribute("aria-label") || e.placeholder || "").trim().slice(0, 80), href: String(e.getAttribute("href") || "").slice(0, 120), x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  }).filter((x) => x.t));
+  const text = await page.evaluate(() => (document.body ? document.body.innerText : ""));
+  const shotRaw = await page.screenshot({ type: "jpeg", quality: 45 });
+  const shot = Buffer.from(shotRaw, "latin1").toString("base64");
+  return { url: page.url(), title: await page.title(), text: text.slice(0, 12000), textLen: text.length, els: els, shot: shot, viewport: vp };
+};`;
+
+function liveParse(j) {
+  const raw = String((j && (j.stdout || j.result)) || '').trim();
+  if (!raw) return null;
+  try { return JSON.parse(raw.split('\n').filter(Boolean).pop()); } catch (e) { return null; }
+}
+
+function liveBody(out, sid, liveView) {
+  return {
+    ok: true, mode: 'live-session', sid: sid, liveView: liveView || '',
+    shot: (typeof out.shot === 'string' && out.shot.length < 3000000) ? out.shot : '',
+    url: out.url || '', title: out.title || '',
+    text: String(out.text || '').slice(0, MAX_OUT), textLen: Number(out.textLen) || 0,
+    els: Array.isArray(out.els) ? out.els.slice(0, 80) : [],
+    trace: [{ a: 'clickxy', x: (out.clickedAt && out.clickedAt.x) || 0, y: (out.clickedAt && out.clickedAt.y) || 0, changed: !!out.changed }].filter((t) => out.clickedAt),
+    viewport: out.viewport || { w: 0, h: 0 },
+    hasPassword: false
+  };
+}
+
+// The code Browserless runs inside its browser: open the page once, then replay every step in order
+// in that same session, so each click lands on the screen the click before it left.
+function liveCode(state) {
+  const base = JSON.stringify(String(state.base || ''));
+  const steps = JSON.stringify(Array.isArray(state.steps) ? state.steps : []);
+  return `export default async ({ page }) => {
+  const st = async () => {
+    const vw = await page.evaluate(() => innerWidth), vh = await page.evaluate(() => innerHeight);
+    const els = await page.evaluate(() => Array.from(document.querySelectorAll("a,button,input,textarea,[role=button]")).slice(0, 80).map((e, i) => {
+      const r = e.getBoundingClientRect();
+      return { i: i, tag: e.tagName.toLowerCase(), t: (e.innerText || e.value || e.getAttribute("aria-label") || e.placeholder || "").trim().slice(0, 80), href: String(e.getAttribute("href") || "").slice(0, 120), x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+    }).filter((x) => x.t));
+    const text = await page.evaluate(() => (document.body ? document.body.innerText : ""));
+    const shot = await page.screenshot({ type: "jpeg", quality: 45, encoding: "base64" });
+    return { url: page.url(), title: await page.title(), text: text.slice(0, 12000), textLen: text.length, els: els, shot: shot, viewport: { w: vw, h: vh } };
+  };
+  await page.setViewport({ width: 1280, height: 800 });
+  await page.goto(${base}, { waitUntil: "domcontentloaded" });
+  const trace = [];
+  for (const s of ${steps}) {
+    const b4 = page.url() + "|" + (await page.title());
+    await page.mouse.click(s.x, s.y);
+    await new Promise((k) => setTimeout(k, 1200));
+    trace.push({ a: "clickxy", x: s.x, y: s.y, changed: (page.url() + "|" + (await page.title())) !== b4 });
+  }
+  const out = await st();
+  out.trace = trace;
+  return out;
+};`;
+}
+
+async function liveRun(env, state) {
+  const res = await fetch('https://production-sfo.browserless.io/function?token=' + encodeURIComponent(env.BROWSERLESS_TOKEN), {
+    method: 'POST', headers: { 'Content-Type': 'application/javascript' }, body: liveCode(state)
+  });
+  const text = await res.text();
+  if (!res.ok) return { ok: false, error: String(text || 'browserless refused').slice(0, 200) };
+  let out = null;
+  try { out = JSON.parse(text); } catch (e) { return { ok: false, error: 'browserless sent no page' }; }
+  return {
+    ok: true,
+    body: {
+      ok: true, mode: 'live-session',
+      shot: (typeof out.shot === 'string' && out.shot.length < 3000000) ? out.shot : '',
+      url: out.url || '', title: out.title || '',
+      text: String(out.text || '').slice(0, MAX_OUT), textLen: Number(out.textLen) || 0,
+      els: Array.isArray(out.els) ? out.els.slice(0, 80) : [],
+      trace: Array.isArray(out.trace) ? out.trace : [],
+      viewport: out.viewport || { w: 0, h: 0 },
+      hasPassword: false
+    }
+  };
 }
 
 export default {
@@ -528,8 +622,53 @@ export default {
           textLen: String(out.text || '').length,
           els: Array.isArray(out.els) ? out.els.slice(0, 80) : [],
           trace: Array.isArray(out.trace) ? out.trace : [],
+          viewport: (out && out.viewport) || { w: 0, h: 0 },
           hasPassword: !!out.pw
         }, 200, origin);
+      }
+
+      /* ---- live: a real browser for one task, driven by coordinate clicks.
+         Browserless runs Puppeteer code over plain HTTP. One call opens the page and replays every
+         step of the task in a single browser session, so the page stays open in front of the model
+         from the first look to the last click; the step list lives in KV so the next call resumes
+         where the last one stopped. ---- */
+      if (url.pathname === '/live' && request.method === 'POST') {
+        const k = String(request.headers.get('x-probe-key') || '');
+        const okProbe = !!env.PROBE_KEY && k === env.PROBE_KEY;
+        const fromSite = String(request.headers.get('origin') || '') === 'https://hussam213.github.io';
+        if (!okProbe && !fromSite) return json({ ok: false, error: 'no probe key' }, 403, origin);
+        if (!env.BROWSERLESS_TOKEN) return json({ ok: false, error: 'no browserless token on the server' }, 200, origin);
+        const b = await request.json();
+        const sid = String(b.sid || '');
+        const key = sid ? 'live:' + sid : '';
+        if (b.close) {
+          if (key) await env.VAULT.delete(key).catch(() => {});
+          return json({ ok: true, closed: true }, 200, origin);
+        }
+        let state = null;
+        if (sid) {
+          if (!/^[a-z0-9\-]{8,64}$/i.test(sid)) return json({ ok: false, error: 'bad sid' }, 400, origin);
+          const raw = await env.VAULT.get(key);
+          if (!raw) return json({ ok: false, error: 'session expired' }, 200, origin);
+          try { state = JSON.parse(raw); } catch (e) { return json({ ok: false, error: 'bad session' }, 200, origin); }
+        } else {
+          const start = String(b.url || '').trim();
+          if (!/^https?:\/\//i.test(start)) return json({ ok: false, error: 'bad url' }, 400, origin);
+          state = { base: start, steps: [] };
+          const nid = 'L' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+          const res = await liveRun(env, state);
+          if (!res.ok) return json(res, 200, origin);
+          await env.VAULT.put('live:' + nid, JSON.stringify(state), { expirationTtl: 1800 });
+          return json({ ...res.body, sid: nid, liveView: '' }, 200, origin);
+        }
+        if (typeof b.x === 'number' && typeof b.y === 'number') {
+          state.steps.push({ x: Math.max(0, Math.round(b.x)), y: Math.max(0, Math.round(b.y)) });
+          if (state.steps.length > 12) state.steps = state.steps.slice(-12);
+        }
+        const res = await liveRun(env, state);
+        if (!res.ok) return json(res, 200, origin);
+        await env.VAULT.put(key, JSON.stringify(state), { expirationTtl: 1800 });
+        return json({ ...res.body, sid: sid, liveView: String(b.liveView || '') }, 200, origin);
       }
 
       /* ---- run a short step list in a real browser, inside the owner's session ---- */

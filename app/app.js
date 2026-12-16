@@ -2102,19 +2102,6 @@ function maybeSiteSignIn(askedText) {
     // Every sign-in request lands here first, so the entry itself says it was reached: a silent
     // fall-through was why four builds produced no line at all.
     diagAdd("signin-entry", normHost(hostOfText(askedText)), "text=" + String(askedText).slice(0, 80), "");
-    // The accessibility route owns the sign-in when the service is on, before any other path.
-    (async () => {
-      try {
-        const accOn = await aReady();
-        diagAdd("acc", normHost(hostOfText(askedText)), "ready=" + (accOn ? "1" : "0"), "");
-        if (!accOn) { try { sysSay("خدمة الوصول مقفولة — شغّلها من الإعدادات ← إمكانية الوصول ← Ayoub Ai."); } catch (e) {} return; }
-        const e0 = savedLoginFor(askedText, normHost((PG && PG.url) || ""));
-        if (!e0) { try { sysSay("مفيش بيانات محفوظة للموقع ده، اكتبها مرة في الخزنة وأنا أسجّل."); } catch (err) {} return; }
-        const host0 = normHost(e0.site);
-        if (!PG.url) { await pgDo("open", "https://" + host0 + "/login"); }
-        await accSignIn(e0, host0);
-      } catch (e) { diagAdd("acc-fail", "", String((e && e.message) || e).slice(0, 120), ""); }
-    })();
     const pageHost = normHost((typeof PG !== "undefined" && PG && PG.url) || "");
     const e = savedLoginFor(askedText, pageHost);
     if (!V.key) {
@@ -2196,19 +2183,20 @@ async function pgDo(cmd, arg) {
 /* Accessibility is out of the product. Every device-side page command passes through here and is
    refused: nothing reads his screen, nothing taps on his phone, and no flow can quietly start using
    the service again. Browsing happens on the server. */
+const BLOCKED_NATIVE = ["pageCmd", "startOverlay", "stopOverlay", "seeScreen", "startWatch", "captureScreen"];
 function blockDevicePageCmds() {
   try {
     const N = window.Native;
-    if (!N || typeof N.pageCmd !== "function" || N.__pageBlocked) return;
-    N.pageCmd = function () { return false; };
+    if (!N || N.__pageBlocked) return;
+    for (const k of BLOCKED_NATIVE) {
+      if (typeof N[k] === "function") { try { N[k] = function () { return false; }; } catch (e) {} }
+    }
     N.__pageBlocked = true;
   } catch (e) {}
 }
 blockDevicePageCmds();
 try { setTimeout(blockDevicePageCmds, 1500); setTimeout(blockDevicePageCmds, 5000); } catch (e) {}
 
-/* Kept defined so no flow throws; they never touch the device. */
-async function aReady() { return false; }
 
 /* The accessibility check answers on the same channel as a page action, but it is not one. It gets
    its own readable line — this is the line that proved the detection right — and never enters the
@@ -2233,25 +2221,8 @@ window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
   return _onPageResultAcc.apply(this, arguments);
 };
 
-async function aTree() { return ""; }
-async function aType(index, value) { return false; }
-async function aTap(index) { return false; }
 /* Pick the control whose words best match, from what the screen actually shows. */
-function aPick(tree, words) {
-  const rows = String(tree || "").split("\n").filter((l) => l.indexOf("|") > 0);
-  const want = words.map((w) => String(w).toLowerCase()).filter(Boolean);
-  let best = -1, bestScore = 0;
-  for (const row of rows) {
-    const p = row.split("|");
-    const i = parseInt(p[0], 10);
-    const label = String(p[2] || "").toLowerCase();
-    if (!label || isNaN(i)) continue;
-    let score = 0;
-    for (const w of want) if (label.indexOf(w) >= 0) score += w.length;
-    if (score > bestScore) { bestScore = score; best = i; }
-  }
-  return bestScore >= 4 ? best : -1;
-}
+
 
 /* The whole sign-in on the accessibility route: read the screen, tap the control that leads to
    the form, then fill the nodes themselves and press the button. One line per stage, always. */
@@ -2263,48 +2234,7 @@ function wordsFrom(text) {
     .filter((w) => w && w.length > 2 && !stop[w]).slice(0, 12);
 }
 
-async function accSignIn(e, host) {
-  const tree = await aTree();
-  diagAdd("atree", host, tree.replace(/\n/g, " || ").slice(0, 500), "");
-  const hasPw = /\|Password/i.test(tree) || /field\|[^|]*password/i.test(tree);
-  if (!hasPw) {
-    const idx = aPick(tree, wordsFrom((PG && PG.src) || ""));
-    diagAdd("apick", host, "idx=" + idx, "");
-    if (idx < 0) { sysSay("مفيش زرار دخول واضح على الشاشة."); return false; }
-    const ok = await aTap(idx);
-    await new Promise((r) => setTimeout(r, 2500));
-    diagAdd("atap", host, "idx=" + idx + " ok=" + (ok ? "1" : "0"), "");
-    return await accSignIn(e, host);
-  }
-  const rows = tree.split("\n").filter((l) => l.indexOf("|") > 0);
-  let userIdx = -1, passIdx = -1, goIdx = -1;
-  for (const row of rows) {
-    const p = row.split("|");
-    const i = parseInt(p[0], 10);
-    if (isNaN(i)) continue;
-    const kind = String(p[1] || "").toLowerCase();
-    const label = String(p[2] || "").toLowerCase();
-    if (kind.indexOf("field") >= 0 && passIdx < 0 && label.indexOf("pass") >= 0) passIdx = i;
-    else if (kind.indexOf("field") >= 0 && userIdx < 0 && (label.indexOf("id") >= 0 || label.indexOf("login") >= 0 || label.indexOf("user") >= 0 || label === "")) userIdx = i;
-    if (goIdx < 0 && /^\s*login\s*$/i.test(String(p[2] || ""))) goIdx = i;
-  }
-  diagAdd("afill-pick", host, "user=" + userIdx + " pass=" + passIdx + " go=" + goIdx, "");
-  if (userIdx >= 0) diagAdd("afill-user", host, "ok=" + ((await aType(userIdx, e.user || "")) ? "1" : "0"), "");
-  if (passIdx >= 0) diagAdd("afill-pass", host, "ok=" + ((await aType(passIdx, e.pass || "")) ? "1" : "0"), "");
-  if (goIdx >= 0) {
-    diagAdd("afill-go", host, "ok=" + ((await aTap(goIdx)) ? "1" : "0"), "");
-    await new Promise((r) => setTimeout(r, 4000));
-    const t3 = await aTree();
-    diagAdd("afill-after", host, t3.replace(/\n/g, " || ").slice(0, 400), "");
-    const stillPw = /\|Password/i.test(t3);
-    // Signed in needs evidence: no password field, a screen with real content, and none of the
-    // chooser's own words. Anything less is «مش متأكد», never a success.
-    const chooser = /Go to Learning Login|Where would you like to go|تسجيل الدخول للتعلم/i.test(t3);
-    const signedIn = !stillPw && !chooser && t3.replace(/\s+/g, "").length > 150;
-    sayVerdict(host, stillPw ? "needslogin" : (signedIn ? "signedin" : "unknown"), "acc pw=" + (stillPw ? "1" : "0") + " chooser=" + (chooser ? "1" : "0"));
-  }
-  return true;
-}
+
 
 async function runSiteSignIn(e) {
   if (!e) return false;
@@ -2320,56 +2250,8 @@ async function runSiteSignIn(e) {
     if (!PG.url) { const opened = await pgDo("open", url); diagAdd("signin-open", normHost(host), "ok=" + (opened ? "1" : "0") + " url=" + String(PG.url || ""), ""); }
     await pgDo("elements", "");
     diagAdd("els-signin", normHost(host), "url=" + String(PG.url || "") + " pw=" + (/password:/i.test(String(PG.els || "")) ? "1" : "0") + " els=" + String(PG.els || "").length, "");
-    // Accessibility first when it is on: it sees the real window and taps for real.
-    const accOn = await aReady();
-    diagAdd("acc", normHost(host), "ready=" + (accOn ? "1" : "0"), "");
-    if (accOn) { await accSignIn(e, host); return true; }
-    if (false) {
-      const tree = await aTree();
-      diagAdd("atree", normHost(host), tree.replace(/\n/g, " || ").slice(0, 500), "");
-      const hasPw = /\|Password/i.test(tree) || /field\|[^|]*password/i.test(tree);
-      if (hasPw) {
-        // The form is there: fill it on the nodes themselves, then press the button.
-        const rows = tree.split("\n").filter((l) => l.indexOf("|") > 0);
-        let userIdx = -1, passIdx = -1, goIdx = -1;
-        for (const row of rows) {
-          const p = row.split("|");
-          const i = parseInt(p[0], 10);
-          const kind = String(p[1] || "").toLowerCase();
-          const label = String(p[2] || "").toLowerCase();
-          if (isNaN(i)) continue;
-          if (kind.indexOf("field") >= 0 && passIdx < 0 && (label.indexOf("password") >= 0 || label.indexOf("pass") >= 0)) passIdx = i;
-          else if (kind.indexOf("field") >= 0 && userIdx < 0 && (label.indexOf("id") >= 0 || label.indexOf("login") >= 0 || label.indexOf("user") >= 0 || label === "")) userIdx = i;
-          if (goIdx < 0 && /^\s*login\s*$/i.test(String(p[2] || ""))) goIdx = i;
-        }
-        diagAdd("afill-pick", normHost(host), "user=" + userIdx + " pass=" + passIdx + " go=" + goIdx, "");
-        if (userIdx >= 0) { const ok = await aType(userIdx, e.user || ""); diagAdd("afill-user", normHost(host), "ok=" + (ok ? "1" : "0"), ""); }
-        if (passIdx >= 0) { const ok = await aType(passIdx, e.pass || ""); diagAdd("afill-pass", normHost(host), "ok=" + (ok ? "1" : "0"), ""); }
-        if (goIdx >= 0) {
-          const ok = await aTap(goIdx);
-          diagAdd("afill-go", normHost(host), "ok=" + (ok ? "1" : "0"), "");
-          await new Promise((r) => setTimeout(r, 4000));
-          const t3 = await aTree();
-          diagAdd("afill-after", normHost(host), t3.replace(/\n/g, " || ").slice(0, 400), "");
-          const stillPw = /\|Password/i.test(t3);
-          sayVerdict(host, stillPw ? "needslogin" : (t3.length > 400 ? "signedin" : "unknown"),
-            "acc pw=" + (stillPw ? "1" : "0") + " nodes=" + (t3.match(/\n/g) || []).length);
-        }
-        return true;
-      }
-      if (!/field\|[^|]*password/i.test(tree) && !/\|Password/i.test(tree)) {
-        const idx = aPick(tree, wordsFrom((PG && PG.src) || ""));
-        diagAdd("apick", normHost(host), "idx=" + idx, "");
-        if (idx >= 0) {
-          const ok = await aTap(idx);
-          await new Promise((r) => setTimeout(r, 2500));
-          const tree2 = await aTree();
-          diagAdd("atree2", normHost(host), tree2.replace(/\n/g, " || ").slice(0, 500), "");
-          diagAdd("atap", normHost(host), "idx=" + idx + " ok=" + (ok ? "1" : "0") + " pw=" + (/\|Password/i.test(tree2) ? "1" : "0"), "");
-        }
-      }
-      return true;
-    }
+    // Accessibility is gone: sign-in goes through the server-side browser only.
+
     if (PG.url && !/password:/i.test(String(PG.els || ""))) {
       // qureo's /login is a stage chooser plus a button: the stage is picked first, then the
       // button that leads to the page with the fields. Both are tried in order, and the fill
@@ -5218,7 +5100,7 @@ async function vmSayReply(text) {
     const uid = nid();
     await setDoc(doc(S.db, ...msgPath(), "messages", uid), { id: uid, role: "ai", ts: now(), text: text, voice: true, threadId: null });
   } catch (e) {}
-  speakArabic(text, () => { vmFace("🎙️"); vmSay("دوس واتكلم تاني، أو دوس «شوف الشاشة»."); });
+  speakArabic(text, () => { vmFace("🎙️"); vmSay("دوس واتكلم تاني."); });
 }
 
 window.openVoice = openVoice;
@@ -5235,21 +5117,13 @@ function openVoiceInner(auto) {
   sheetPage("وضع الكلام",
     '<div class="vmwrap">' +
       '<div class="vmface" id="vmFace">🎙️</div>' +
-      '<div class="vmstate" id="vmState">دوس على الزرار واتكلم، وأنا هرد عليك بصوت. أو خليني أشوف الشاشة وأتكلم فيها معاك.</div>' +
+      '<div class="vmstate" id="vmState">دوس على الزرار واتكلم، وأنا هرد عليك بصوت.</div>' +
       '<div class="vmlast" id="vmLast"></div>' +
       '<button class="vmic" id="vmMic" aria-label="ابدأ الكلام">🎤</button>' +
-      '<button class="vmsee" id="vmSee"><span>👁️</span><span>شوف الشاشة</span></button>' +
-      '<button class="vmsee" id="vmFloat"><span>🔘</span><span>شريط التحكم</span></button>' +
-      '<div class="vmnote">الصوت بيتسجل من المايك، والرد بيتقري عليك بصوت الموبايل. الشاشة أندرويد بيسألك عليها مرة واحدة في الجلسة، وبعدها بيتابع من غير ما يسأل تاني. مفيش تسجيل أو صورة بتتحفظ على السيرفر.</div>' +
+      '<div class="vmnote">الصوت بيتسجل من المايك، والرد بيتقري عليك بصوت الموبايل. مفيش تسجيل بيتحفظ على السيرفر.</div>' +
     '</div>');
   const mic = $("vmMic");
   if (mic) mic.onclick = () => { if (vmBusy) return; if (vmRec && vmRec.state === "recording") vmStop(); else vmStart(); };
-  const see = $("vmSee");
-  if (see) see.onclick = seeScreen;
-  const fl = $("vmFloat");
-  if (fl) fl.onclick = overlayToggle;
-  paintWatchBtn();
-  paintOverlayBtn();
   if (auto) {
     // One short beat so the sheet is on screen before the microphone opens.
     setTimeout(() => {
@@ -5436,7 +5310,10 @@ function lastCrash() {
 }
 
 
-/* ---------- watching the screen for a while ----------
+/* ---------- screen watching is gone: browsing is on the server ----------
+   Kept only so an unreachable reference cannot throw; nothing in the app offers it. */
+const SCREEN_WATCHING_REMOVED = true;
+/* ---------- (old) watching the screen for a while ----------
    Not video: the phone hands over one frame every ten seconds while the session lasts, and the
    model is asked at most once every thirty seconds, and only when the picture actually changed.
    That is at most two requests a minute, and usually none. */
@@ -5455,11 +5332,7 @@ function watchReason(r) {
   return "المشاهدة وقفت.";
 }
 
-function paintWatchBtn() {
-  const b = $("vmSee");
-  if (!b) return;
-  b.innerHTML = watching ? "<span>⏹️</span><span>وقّف المشاهدة</span>" : "<span>👁️</span><span>شوف الشاشة</span>";
-}
+function paintWatchBtn() { }
 
 function startWatchNow() {
   const N = window.Native;
@@ -5537,11 +5410,7 @@ window.onWatchFrame = async (b64) => {
 /* ---------- the floating button over other apps ---------- */
 let overlayOn = false;
 
-function paintOverlayBtn() {
-  const b = $("vmFloat");
-  if (!b) return;
-  b.innerHTML = overlayOn ? "<span>🔘</span><span>اقفل شريط التحكم</span>" : "<span>🔘</span><span>شريط التحكم</span>";
-}
+function paintOverlayBtn() { }
 
 function overlayExplain() {
   sheetPage("شريط التحكم",
@@ -5555,15 +5424,7 @@ function overlayExplain() {
   if (g) g.onclick = () => { try { window.Native.askOverlay(); } catch (e) { toast("مش قادر أطلب الإذن"); } };
 }
 
-function overlayToggle() {
-  const N = window.Native;
-  if (!N || !N.startOverlay) { vmSay("شريط التحكم بيشتغل من جوه تطبيق الأندرويد بس."); return; }
-  try {
-    if (overlayOn) { N.stopOverlay(); return; }
-    if (N.canOverlay && N.canOverlay()) { N.startOverlay(); return; }
-    overlayExplain();
-  } catch (e) { vmSay("شريط التحكم مش شغال على الجهاز ده."); }
-}
+function overlayToggle() { vmSay("شريط التحكم اتشال."); }
 
 window.onOverlay = (state, why) => {
   const st = String(state || "");
@@ -5575,10 +5436,7 @@ window.onOverlay = (state, why) => {
   paintOverlayBtn();
 };
 
-function seeScreen() {
-  if (watching) { stopWatchNow("user"); return; }
-  startWatchNow();
-}
+function seeScreen() { vmSay("مفيش قراية لشاشتك. التصفح كله على السيرفر."); }
 
 
 /* ---------- the floating bar's stop button ----------
@@ -5717,7 +5575,6 @@ const EN = {
   "اللغة": "Language",
   "عربي": "Arabic",
   "وضع الكلام": "Voice mode",
-  "شوف الشاشة": "Look at my screen",
   "وقّف المشاهدة": "Stop watching",
   "شريط التحكم": "Control bar",
   "اقفل شريط التحكم": "Close control bar",
@@ -7764,7 +7621,6 @@ maybeSiteSignInNow = function (text) {
 Object.assign(EN, {
   "بصوّر ": "Taking a picture of ",
   "📷 دي صورة ": "📷 This is a picture of ",
-  "أنا مش شايف شاشتك": "I cannot see your screen",
   "أي موقع أصوّره؟": "Which site should I photograph?"
 });
 
