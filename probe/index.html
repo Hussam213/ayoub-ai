@@ -118,10 +118,9 @@ async function post(url, body) {
 async function liveOpen(url) {
   $('out').innerHTML = '<pre>بيفتح متصفح حي…</pre>';
   let j = await post(LIVEURL, { url });
-  if (j && !j.ok && /rate limit|concurrent/i.test(String(j.error || ''))) {
-    $('out').innerHTML = '<pre>السيرفر مشغول، بيحاول تاني بعد شوية…</pre>';
-    await new Promise((k) => setTimeout(k, 20000));
-    j = await post(LIVEURL, { url });
+  if (j && !j.ok && /rate limit|concurrent|maximum number/i.test(String(j.error || ''))) {
+    $('out').innerHTML = row('الحالة', 'وصلنا لحد الخدمة المجانية دلوقتي — استنى دقيقة', 'bad') + row('الخطأ', 'الخدمة المجانية بتسمح بـ 3 طلبات في الدقيقة، وكل دوسة طلب.', '');
+    return;
   }
   if (!j || !j.ok) { $('out').innerHTML = row('النتيجة', 'مش قادر يفتح متصفح حي', 'bad') + row('الخطأ', esc((j && j.error) || 'بدون تفاصيل'), 'bad'); return; }
   render(j);
@@ -130,6 +129,13 @@ async function liveOpen(url) {
 async function liveClick(x, y) {
   $('out').innerHTML = '<pre>بيدوس عند ' + x + ',' + y + '…</pre>';
   const j = await post(LIVEURL, { sid: LIVE.sid, x, y, liveView: LIVE.liveView });
+  if (j && !j.ok && /rate limit|concurrent|maximum number/i.test(String(j.error || ''))) {
+    // Keep the session open: the limit is on how fast we ask, not on the browser.
+    $('out').innerHTML = row('الحالة', 'وصلنا لحد الخدمة المجانية دلوقتي — استنى دقيقة', 'bad') +
+      row('الجلسة', LIVE.sid ? 'لسه مفتوحة، مش محتاج تفتحها من الأول' : 'مقفولة', '') +
+      row('الخطأ', 'الخدمة المجانية بتسمح بـ 3 طلبات في الدقيقة، وكل دوسة طلب.', '');
+    return;
+  }
   if (!j || !j.ok) { $('out').innerHTML = row('النتيجة', 'الدوسة ماحصلتش', 'bad') + row('الخطأ', esc((j && j.error) || 'بدون تفاصيل'), 'bad'); return; }
   render(j);
 }
