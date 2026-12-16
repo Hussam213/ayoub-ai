@@ -2167,6 +2167,12 @@ async function runSiteSignIn(e) {
   const N = window.Native;
   if (!N || !N.openSite) return false;
   try {
+    // The sign-in used to jump straight to the separate sign-in window, so the page was never
+    // read on this path and no els line ever reached the log. The page is opened and read first,
+    // always, so the log can say what the site actually shows before anything is decided.
+    if (!PG.url) { await pgDo("open", url); }
+    await pgDo("elements", "");
+    diagAdd("els-signin", normHost(host), "url=" + String(PG.url || "") + " pw=" + (/password:/i.test(String(PG.els || "")) ? "1" : "0") + " els=" + String(PG.els || "").length, "");
     if (PG.url && !/password:/i.test(String(PG.els || ""))) {
       // qureo's /login is a stage chooser plus a button: the stage is picked first, then the
       // button that leads to the page with the fields. Both are tried in order, and the fill
