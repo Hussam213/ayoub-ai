@@ -59,7 +59,8 @@ public class Page {
 
     private static final String PROBE =
         "(function(){try{var t=(document.body?document.body.innerText:'');"
-        + "return (document.readyState||'?')+'\\u0001'+t.length+'\\u0001'+(location.href||'');}catch(e){return 'e\\u00010\\u0001';}})()";
+        + "var n=document.querySelectorAll('a,button,input,select,textarea,[role=button],[onclick]').length;"
+        + "return (document.readyState||'?')+'\\u0001'+t.length+'\\u0001'+(location.href||'')+'\\u0001'+n;}catch(e){return 'e\\u00010\\u0001\\u00010';}})()";
 
     private static final String TEXT_JS =
         "(function(){try{return (document.body?document.body.innerText:'').slice(0,24000)}catch(e){return ''}})()";
@@ -341,7 +342,11 @@ public class Page {
                             try { len = p.length > 1 ? Integer.parseInt(p[1].trim()) : 0; } catch (Throwable t) {}
                             if (len == last[0]) stable[0]++; else stable[0] = 0;
                             last[0] = len;
-                            boolean ready = !rs.equals("loading") && len >= 60;
+                            int els = 0;
+                            try { els = p.length > 3 ? Integer.parseInt(p[3].trim()) : 0; } catch (Throwable t) {}
+                            // A client-rendered site is an empty shell until its bundle runs: real
+                            // text and at least one control are the gate for every action and capture.
+                            boolean ready = !rs.equals("loading") && len >= 60 && els > 0;
                             if (ready && (stable[0] >= 1 || polls[0] >= 5)) { finish(id, cmd, note, true); return; }
                             h.postDelayed(tick[0], 500);
                         }
