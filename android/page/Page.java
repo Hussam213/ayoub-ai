@@ -93,6 +93,10 @@ public class Page {
         });
     }
 
+    private static void diag(String kind, String detail) {
+        say("window.onDiag && window.onDiag(" + q(kind) + "," + q(detail) + ")");
+    }
+
     private static void say(String js) {
         try { if (MainActivity.live != null) MainActivity.live.js(js); } catch (Throwable t) {}
     }
@@ -425,7 +429,8 @@ public class Page {
        document height (capped), drawn, and put back. A page taller than the cap says so through
        full=1 in the element header, so a cropped picture is never passed off as the whole page. */
     private static String snapFull() {
-        if (view == null) return null;
+        if (view == null) { diag("cap-start", "view=null"); return null; }
+        diag("cap-start", "url=" + url() + " wid=" + wid + " hei=" + hei + " cap=" + capPx());
         final int[] h = {hei};
         final String[] out = {null};
         final String[] diag = {""};
@@ -460,7 +465,7 @@ public class Page {
                         } catch (Throwable t) {}
                     }
                 });
-        } catch (Throwable t) { return null; }
+        } catch (Throwable t) { diag("cap-fail", t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage())); return null; }
         SNAP_DIAG = diag[0];
         return out[0];
     }
@@ -490,7 +495,7 @@ public class Page {
             }
         }
         boolean real = total > 0 && diff > 0 && (diff * 100 / total) >= 3;
-        if (!real) { full.recycle(); return null; }
+        if (!real) { diag("cap-blank", "h=" + hei + " diff=" + diff + "/" + total + " cur=" + cur); full.recycle(); return null; }
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         full.compress(Bitmap.CompressFormat.JPEG, 62, o);
         full.recycle();
@@ -515,7 +520,7 @@ public class Page {
             }
         }
         boolean real = total > 0 && diff > 0 && (diff * 100 / total) >= 3;
-        if (!real) { full.recycle(); return null; }
+        if (!real) { diag("cap-blank", "h=" + hei + " diff=" + diff + "/" + total + " cur=" + cur); full.recycle(); return null; }
         Bitmap outBmp = full;
         if (wid > 720) {
             int h2 = Math.max(1, Math.round(hei * (720 / (float) wid)));
