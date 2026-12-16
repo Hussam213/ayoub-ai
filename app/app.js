@@ -1881,7 +1881,7 @@ function signInIntent(text) {
 function siteFromText(text) {
   const t = String(text || "");
   const u = /(https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(\/[^\s]*)?/i.exec(t);
-  if (u && !/gmail\.com|google\.com\/search/i.test(u[2])) return u[2].toLowerCase();
+  if (u && !/gmail\.com|google\.com\/search/i.test(u[2])) return (u[2] + (u[3] || "")).toLowerCase().replace(/[.,;:!?]+$/, "");
   return "";
 }
 
@@ -8063,7 +8063,10 @@ function agentStart(text) {
   if (!N || !N.pageCmd) return false;
   const last = LAST_SITE || (S.meta && S.meta.lastSite) || "";
   const site = urlFromText(text) || (typeof siteFromText === "function" ? siteFromText(text) : "");
-  const url = site ? (/^https?:\/\//.test(site) ? site : "https://" + site) : last;
+  const own = /hussam213\.github\.io/i;
+  // A site he named wins over the last site; the app's own address is never a target unless he
+  // typed it himself.
+  const url = site ? (/^https?:\/\//.test(site) ? site : "https://" + site) : (own.test(last) && site ? "https://" + site : last);
   if (!url) { sysSay("أي موقع أشتغل عليه؟"); return true; }
   AG.on = true; AG.seq++; AG.goal = String(text || "").trim(); AG.url = url;
   AG.label = agHost(url); AG.trace = []; AG.i = 0; AG.state = null; AG.said = null;

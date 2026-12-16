@@ -158,6 +158,14 @@ const check = (n, p, x) => cases.push([n, p, x]);
   check('forward is in the vocabulary', h.cmds.some((c) => c[0] === 'forward'), JSON.stringify(h.cmds));
 }
 
+// 3e. His exact sentence opens that exact URL, path included — never the app's own site.
+{
+  const h = harness({ lastSite: 'hussam213.github.io/ayoub-ai/app' });
+  h.api.agentStart('افتح https://me-portal.qureo.education/login و سجل عليه و دوس علي تسجيل دخول للتعلم و ابعتلي اسكرين');
+  await wait(30);
+  check('the URL in his message is the target, with its path', h.cmds[0] && h.cmds[0][1] === 'https://me-portal.qureo.education/login', JSON.stringify(h.cmds[0]));
+}
+
 // 4. A message with no site in it is not a browser job.
 {
   const h = harness({ script: [] });
