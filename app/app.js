@@ -5282,23 +5282,7 @@ async function vmSend() {
   await vmSayReply(text);
 }
 
-// One frame of his screen, asked for out loud. Android shows its own permission dialog every
-// time; without that yes nothing is captured and the voice conversation just carries on.
-window.onScreenShot = async (b64, why) => {
-  if (!b64) { vmFace("🙈"); vmSay(why || "مش قادر أشوف الشاشة."); return; }
-  vmBusy = true;
-  vmFace("👀");
-  vmSay("ببص على الشاشة…");
-  try {
-    const res = await vmAsk({
-      client: "app",
-      messages: vmHistory().concat([{ role: "user", text: "دي شاشة الموبايل بتاعتي دلوقتي. قول لي إيه اللي فيها وإيه اللي محتاج أعرفه، في جملتين بالكتير." }]),
-      image: b64, imageMime: "image/jpeg"
-    });
-    if (res.err) { vmFace("😕"); vmSay(res.err); return; }
-    await vmSayReply(res.text);
-  } finally { vmBusy = false; }
-};
+;
 
 window.onCrashLog = (txt) => {
   try { localStorage.setItem("ay_crash", String(txt || "").slice(0, 600)); } catch (e) {}
@@ -5407,37 +5391,7 @@ window.onWatchFrame = async (b64) => {
 };
 
 
-/* ---------- the floating button over other apps ---------- */
-let overlayOn = false;
-
-function paintOverlayBtn() { }
-
-function overlayExplain() {
-  sheetPage("شريط التحكم",
-    '<div class="vmwrap">' +
-      '<div class="vmface">🔘</div>' +
-      '<div class="vmstate">شريط صغير بيفضل فوق أي تطبيق: 🎙️ يتكلم معاك، 👁️ يشوف الشاشة، ⏹️ يوقف كل حاجة، ✕ يقفل. اسحبه من المقبض ⠿ لأي حتة، ودوس على المقبض يبقى نقطة صغيرة.</div>' +
-      '<div class="vmnote">محتاج إذن واحد من أندرويد: «الظهور فوق التطبيقات». من غيره الشريط مش هيظهر، والتطبيق هيفتح بنفسه ويسمعك على طول بدله.</div>' +
-      '<button class="vmsee" id="vmGrant"><span>✅</span><span>افتح الإذن</span></button>' +
-    '</div>');
-  const g = $("vmGrant");
-  if (g) g.onclick = () => { try { window.Native.askOverlay(); } catch (e) { toast("مش قادر أطلب الإذن"); } };
-}
-
-function overlayToggle() { vmSay("شريط التحكم اتشال."); }
-
-window.onOverlay = (state, why) => {
-  const st = String(state || "");
-  if (st === "on") { overlayOn = true; vmSay("شريط التحكم شغال: 🎙️ كلام، 👁️ شاشة، ⏹️ وقف، ✕ قفل. اسحبه من ⠿ لأي حتة."); }
-  else if (st === "off") { overlayOn = false; vmSay("اتقفل شريط التحكم."); }
-  else if (st === "need") { vmSay("محتاج إذن «الظهور فوق التطبيقات» مرة واحدة."); overlayExplain(); }
-  else if (st === "denied") { overlayOn = false; vmSay("من غير الإذن الشريط مش هيظهر. التطبيق هيفتح عادي ويسمعك بدله."); }
-  else if (st === "fail") { overlayOn = false; vmSay("شريط التحكم مش شغال. السبب: " + String(why || "")); }
-  paintOverlayBtn();
-};
-
-function seeScreen() { vmSay("مفيش قراية لشاشتك. التصفح كله على السيرفر."); }
-
+/* The floating bar is gone: there is nothing over other apps any more. */
 
 /* ---------- the floating bar's stop button ----------
    Everything that can be running at once: a recording, a spoken answer, and the screen watch
@@ -5576,16 +5530,7 @@ const EN = {
   "عربي": "Arabic",
   "وضع الكلام": "Voice mode",
   "وقّف المشاهدة": "Stop watching",
-  "شريط التحكم": "Control bar",
-  "اقفل شريط التحكم": "Close control bar",
-  "شريط صغير بيفضل فوق أي تطبيق: 🎙️ يتكلم معاك، 👁️ يشوف الشاشة، ⏹️ يوقف كل حاجة، ✕ يقفل. اسحبه من المقبض ⠿ لأي حتة، ودوس على المقبض يبقى نقطة صغيرة.": "A small bar that stays over any app: 🎙️ talks to you, 👁️ looks at the screen, ⏹️ stops everything, ✕ closes it. Drag it by the ⠿ grip, and tap the grip to shrink it to a dot.",
-  "محتاج إذن واحد من أندرويد: «الظهور فوق التطبيقات». من غيره الشريط مش هيظهر، والتطبيق هيفتح بنفسه ويسمعك على طول بدله.": "One Android permission is needed: display over other apps. Without it the bar will not appear, and the app opens by itself and listens instead.",
-  "شريط التحكم شغال: 🎙️ كلام، 👁️ شاشة، ⏹️ وقف، ✕ قفل. اسحبه من ⠿ لأي حتة.": "The control bar is on: 🎙️ talk, 👁️ screen, ⏹️ stop, ✕ close. Drag it by ⠿ anywhere.",
-  "اتقفل شريط التحكم.": "Control bar closed.",
   "من غير الإذن الشريط مش هيظهر. التطبيق هيفتح عادي ويسمعك بدله.": "Without the permission the bar will not show. The app opens and listens instead.",
-  "شريط التحكم مش شغال. السبب: ": "The control bar is not working. Reason: ",
-  "شريط التحكم بيشتغل من جوه تطبيق الأندرويد بس.": "The control bar works inside the Android app only.",
-  "شريط التحكم مش شغال على الجهاز ده.": "The control bar does not work on this device.",
   "وقفت. دوس على 🎙️ لما تحب تكمّل.": "Stopped. Tap 🎙️ when you want to carry on.",
   "دوس على الزرار واتكلم، وأنا هرد عليك بصوت. أو خليني أشوف الشاشة وأتكلم فيها معاك.":
     "Tap the button and talk, and I will answer out loud. Or let me look at your screen and talk about it.",
