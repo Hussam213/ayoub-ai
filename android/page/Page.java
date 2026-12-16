@@ -39,7 +39,7 @@ import java.io.ByteArrayOutputStream;
    A page that never settles, or a name that is not on the page, is one short sentence, never
    silence. */
 public class Page {
-    private static final int CAP_PX = 4200;   // a page taller than this is captured down to here
+    private static final int CAP_PX = 8000;   // a page taller than this is captured down to here
     private static WebView view;
     private static Activity act;
     private static final Handler h = new Handler(Looper.getMainLooper());
@@ -446,28 +446,28 @@ public class Page {
         String cur = url();
         if (cur.isEmpty() || cur.startsWith("about:")) return null;
         int useH = Math.max(240, height);
-        Bitmap full = Bitmap.createBitmap(wid, useH, Bitmap.Config.ARGB_8888);
+        // Draw straight into a 720-wide bitmap: a tall page would otherwise need a bitmap big
+        // enough to run the phone out of memory before it was ever scaled down.
+        float sc = wid > 720 ? (720f / wid) : 1f;
+        int outW = Math.max(1, Math.round(wid * sc));
+        int outH = Math.max(1, Math.round(useH * sc));
+        Bitmap full = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(full);
+        c.scale(sc, sc);
         view.draw(c);
         int total = 0, diff = 0;
         int base = full.getPixel(3, 3);
-        for (int y = 6; y < useH - 6; y += 23) {
-            for (int x = 6; x < wid - 6; x += 23) {
+        for (int y = 4; y < outH - 4; y += 17) {
+            for (int x = 4; x < outW - 4; x += 17) {
                 total++;
                 if (full.getPixel(x, y) != base) diff++;
             }
         }
         boolean real = total > 0 && diff > 0 && (diff * 100 / total) >= 3;
         if (!real) { full.recycle(); return null; }
-        Bitmap outBmp = full;
-        if (wid > 720) {
-            int h2 = Math.max(1, Math.round(useH * (720 / (float) wid)));
-            outBmp = Bitmap.createScaledBitmap(full, 720, h2, true);
-            full.recycle();
-        }
         ByteArrayOutputStream o = new ByteArrayOutputStream();
-        outBmp.compress(Bitmap.CompressFormat.JPEG, 62, o);
-        outBmp.recycle();
+        full.compress(Bitmap.CompressFormat.JPEG, 62, o);
+        full.recycle();
         byte[] bytes = o.toByteArray();
         if (bytes.length < 2500) return null;
         return Base64.encodeToString(bytes, Base64.NO_WRAP);
