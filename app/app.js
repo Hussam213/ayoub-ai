@@ -766,8 +766,17 @@ function stripContext(text) {
   // Anything he told the assistant about himself is stored, not printed.
   const mem = /<remember>([\s\S]{1,240}?)<\/remember>/i.exec(out);
   if (mem) { rememberFact(mem[1]); out = out.replace(mem[0], "").replace(/\n{3,}/g, "\n\n").trim(); }
-  // If the model had nothing of its own to say, do not leave an empty bubble.
-  if (!out) return raw.trim() ? "دي الصورة." : "";
+  // A caption is never posted for a picture that is not there: if the model had nothing of its
+  // own to say, this turn says nothing and the picture (if one landed) is the message.
+  if (!out) return "";
+  // A sign-in is only ever called successful by the app's own verdict. If the model claims one
+  // without that line behind it, the claim is replaced with the honest sentence.
+  if (/(الدخول[^\n]{0,24}نجح|تم\s*(?:تسجيل\s*)?الدخول|اتسجلت|سجلت\s*الدخول)/.test(out)) {
+    let ok = false;
+    try { const v = PGV && PGV.said; ok = !!(v && v.kind === "signedin" && now() - v.at < 120000); } catch (e) {}
+    if (!ok) out = out.replace(/[^\n]*(?:الدخول[^\n]{0,24}نجح|تم\s*(?:تسجيل\s*)?الدخول|اتسجلت|سجلت\s*الدخول)[^\n]*/g,
+      "مش متأكد إن الدخول نجح — التطبيق بيقولي لما يتأكد.");
+  }
   return out;
 }
 
@@ -7955,7 +7964,11 @@ function verdictOf(url, text, els) {
   const content = len >= 250;
   // A login route that is still asking is the only strong "not signed in".
   if (r.login && (pw || !content)) return "needslogin";
-  // No password field, real content, and a route the app knows is behind a login.
+  // A chooser that still offers sign-in is not a signed-in page, whatever the route says.
+  const chooser = /(Where would you like to go|تسجيل الدخول للتعلم|Go to Learning Login|اختر|اختار)/i.test(String(text || ""));
+  if (chooser) return "unknown";
+  // Positive evidence only: no password field, real content, and a route the app knows is
+  // behind a login. Anything less is "not sure", never success.
   if (!pw && content && r.auth) return "signedin";
   return "unknown";
 }

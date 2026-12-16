@@ -42,8 +42,8 @@ t("the profile and the vault ride along as context, never as a bubble",
   app.includes("profileContext") && app.includes("vaultContext") && app.includes("ماتقتبسوش"));
 
 // 9. A bubble of nothing was still drawn.
-t("no empty bubble is ever drawn",
-  app.includes("function stripContext") && app.includes("دي الصورة."));
+t("no empty bubble is ever drawn, and no caption for a missing picture",
+  app.includes("function stripContext") && app.includes("A caption is never posted for a picture that is not there"));
 
 
 
@@ -54,6 +54,12 @@ t("a repeated failure becomes a proposal in his words, never a silent change",
 // 10. The same failure kept coming back and nothing was learned from it.
 t("a repeated failure becomes a proposal in his words, never a silent change",
   app.includes("function watchFailure") && app.includes("proposalLine") && app.includes("it proposes, he decides"));
+
+// 11. It said «الدخول على Qureo نجح» while the chooser page was still on screen.
+t("a sign-in is never called successful on the model's word alone",
+  app.includes("a sign-in is only ever called successful by the app's own verdict".replace("a sign-in","A sign-in")) || app.includes("A sign-in is only ever called successful"));
+t("a page still offering sign-in is never counted as signed in",
+  app.includes("const chooser =") && app.includes("if (chooser) return \"unknown\";"));
 
 console.log(fail ? `\n${fail} failed` : `\nall ${pass} behaviour cases passed`);
 process.exit(fail ? 1 : 0);

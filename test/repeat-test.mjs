@@ -133,7 +133,9 @@ const check = (name, ok, extra) => {
   check("what the assistant actually said survives", out === "دخلت الحساب وضغطت على ابدأ، وادي الصورة قدامك.", out);
 
   const onlyAnnotations = "جاري الفتح…\nدي صورة الموقع";
-  check("a bubble of nothing but annotations becomes one short line", stripContext(onlyAnnotations) === "دي الصورة.", stripContext(onlyAnnotations));
+  // A caption is never posted for a picture that is not there: with nothing of its own to say,
+  // the turn says nothing and the picture (if one landed) is the message.
+  check("nothing but annotations leaves no bubble at all", stripContext(onlyAnnotations) === "", stripContext(onlyAnnotations));
 }
 
 console.log(fails ? fails + " failed" : "all passed");
