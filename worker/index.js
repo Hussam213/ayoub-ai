@@ -512,7 +512,7 @@ export default {
         try {
           const ir = await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code: stepCode(steps, null, false), language: 'node' })
+            body: JSON.stringify({ code: stepCode(steps, null, true), language: 'node' })
           });
           const ij = await ir.json();
           if (ij.result) { try { out = JSON.parse(ij.result); } catch (e) { out = { text: String(ij.result).slice(0, 2000) }; } }
@@ -521,7 +521,9 @@ export default {
           await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', { method: 'DELETE' }).catch(() => {});
         }
         return json({
-          ok: true, url: out.url || start, title: out.title || '',
+          ok: true, mode: 'keyless-scrape',
+          shot: (typeof out.shot === 'string' && out.shot.length < 3000000) ? out.shot : '',
+          url: out.url || start, title: out.title || '',
           text: String(out.text || '').slice(0, 1200),
           els: Array.isArray(out.els) ? out.els.slice(0, 60) : [],
           trace: Array.isArray(out.trace) ? out.trace : [],

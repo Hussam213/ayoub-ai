@@ -17,6 +17,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.6;
 .row b{min-width:96px;color:var(--dim);font-weight:600}
 .bad{color:#8a3b2e}
 .ok{color:#3f6b3f}
+.shot img{width:100%;border-radius:12px;border:1px solid var(--line);display:block;margin:10px 0}
 .el{background:var(--soft);border-radius:10px;padding:7px 9px;margin:6px 0;font-size:12.5px}
 </style>
 <h1>اللي السيرفر بيشوفه</h1>
@@ -51,10 +52,17 @@ $('go').onclick = async () => {
       return;
     }
     const els = Array.isArray(j.els) ? j.els : [];
-    $('out').innerHTML = row('النتيجة', 'فتحها', 'ok') + row('الرابط', esc(j.url)) + row('العنوان', esc(j.title)) +
+    // What the model is handed, in the order it is handed: the picture, then the words and the
+    // controls. Nothing is prettified, so what he sees here is what the model sees.
+    const shot = j.shot ? '<img alt="صورة الصفحة" src="data:image/jpeg;base64,' + j.shot + '">' : '<div class="el">مفيش صورة من الصفحة دي.</div>';
+    $('out').innerHTML =
+      row('الوضع', j.mode === 'keyless-scrape' ? 'متصفح السيرفر (keyless scrape)' : esc(j.mode || 'غير معروف')) +
+      row('النتيجة', 'فتحها', 'ok') + row('الرابط', esc(j.url)) + row('العنوان', esc(j.title)) +
       row('طول النص', String((j.text || '').length)) + row('العناصر', String(els.length)) + row('الوقت', (j.ms || 0) + ' مللي ثانية') +
       row('فيه باسورد', j.hasPassword ? 'أيوة' : 'لأ') +
-      (els.length ? els.slice(0, 40).map((e) => '<div class="el">#' + e.i + ' · ' + esc(e.tag) + ' · ' + esc(e.t) + (e.href ? '<br><span style="color:#7a6a5a">' + esc(e.href) + '</span>' : '') + '</div>').join('') : '<div class="el">مفيش عناصر قابلة للضغط.</div>');
+      '<div class="shot">' + shot + '</div>' +
+      (els.length ? els.slice(0, 40).map((e) => '<div class="el">#' + e.i + ' · ' + esc(e.tag) + ' · ' + esc(e.t) + (e.href ? '<br><span style="color:#7a6a5a">' + esc(e.href) + '</span>' : '') + '</div>').join('') : '<div class="el">مفيش عناصر قابلة للضغط.</div>') +
+      '<div class="el"><b>النص اللي الموديل بيقراه:</b><br>' + esc(String(j.text || '').slice(0, 600)) + '</div>';
   } catch (e) {
     $('out').innerHTML = row('النتيجة', 'الطلب نفسه فشل', 'bad') + row('الخطأ', esc(e && e.message), 'bad');
   }
