@@ -315,7 +315,7 @@ function bubbleBody(m, thumbs) {
     html += '<div class="thumbs">' + thumbs.map((tid) =>
       '<img data-mid="' + tid + '" alt="صورة" src="">').join("") + "</div>";
   } else if (md0) {
-    if (md0.kind === "image") html += '<img class="ph" data-mid="' + m.id + '" alt="صورة" src="' + (md0.thumb || "") + '">';
+    if (md0.kind === "image") html += '<img class="ph" data-mid="' + m.id + '" alt="صورة" src="' + (md0.thumb || md0.url || "") + '" onerror="imgGone(this)">';
     else if (md0.kind === "audio") html += '<audio controls data-mid="' + m.id + '"></audio>';
     else {
       const kind = md0.kind === "video" ? "فيديو" : (md0.mime || "").includes("pdf") ? "PDF" : "ملف";
@@ -653,19 +653,54 @@ async function shotHasContent(dataUrl) {
 /* A capture can arrive as several slices of one page, joined in reading order: a slice can
    never be too big for the phone, and each slice is its own picture rather than one squashed
    strip. One slice behaves exactly as before. */
+/* Page captures live on a server, not on his phone: each slice is uploaded as it is drawn and
+   only its address is kept, so a long page never fills his storage and an image stays in the
+   chat until he deletes it himself. Storage is loaded on demand: if it cannot load, the capture
+   still reaches him as an ordinary picture instead of taking the whole app down with it. */
+let _st;
+async function storageMod() {
+  if (_st !== undefined) return _st;
+  try { _st = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js"); }
+  catch (e) { console.warn("storage", e.message); _st = false; }
+  return _st;
+}
+async function uploadShot(b64, key) {
+  const m = await storageMod();
+  if (!m) return "";
+  try {
+    const st = m.getStorage(app);
+    const name = "shots/" + String(key || "chat") + "/" + now().toString(36) + Math.random().toString(36).slice(2, 6) + ".jpg";
+    const r = m.ref(st, name);
+    await m.uploadString(r, b64, "base64", { contentType: "image/jpeg" });
+    return (await m.getDownloadURL(r)) || "";
+  } catch (e) { console.warn("upload", e.message); return ""; }
+}
+/* Deleting the message deletes its picture: nothing else on the server is ever swept. */
+async function dropShot(url) {
+  try {
+    const m = await storageMod();
+    if (!m) return;
+    const path = decodeURIComponent(String(url).split("/o/")[1] || "").split("?")[0];
+    if (!path) return;
+    await m.deleteObject(m.ref(m.getStorage(app), path));
+  } catch (e) { console.warn("drop", e.message); }
+}
+
 async function addShots(raw) {
   const s = String(raw || "");
   if (!s) return "";
   const parts = s.indexOf("\u0001") >= 0 ? s.split("\u0001") : [s];
   let first = "";
   for (const part of parts) {
-    const id = await addShot(part);
+    // Uploaded one at a time: the phone holds one slice, the server holds the page.
+    const url = await uploadShot(part, S.thread || "chat");
+    const id = await addShot(part, url);
     if (!first && id) first = id;
   }
   return first;
 }
 
-async function addShot(b64) {
+async function addShot(b64, url) {
   try {
     const s0 = String(b64 || "");
     // Nothing worth a bubble: an empty string, a stub, or bytes that are not an image at all.
@@ -683,7 +718,11 @@ async function addShot(b64) {
     for (let i = 0; i < bin2.length; i++) arr[i] = bin2.charCodeAt(i);
     const blob = new Blob([arr], { type: "image/jpeg" });
     const id = nid();
-    const rec = { id, role: "ai", ts: now(), text: "", threadId: S.thread || null, media: { kind: "image", mime: "image/jpeg", size: blob.size, thumb: "data:image/jpeg;base64," + s0 } };
+    // With a server address the picture is not copied into the message: the bubble reads it from
+  // there, which keeps the message small and the picture out of his storage.
+  const rec = { id, role: "ai", ts: now(), text: "", threadId: S.thread || null,
+    media: url ? { kind: "image", mime: "image/jpeg", size: blob.size, url }
+               : { kind: "image", mime: "image/jpeg", size: blob.size, thumb: "data:image/jpeg;base64," + s0 } };
     await idb.put(id, blob);
     S.msgs.push(rec);
     render();
@@ -3788,6 +3827,7 @@ async function deleteOneMsg(id) {
   const m = S.msgs.find((x) => x.id === id);
   if (!m) return;
   try {
+    try { const mm = (S.msgs || []).find((x) => x.id === id); if (mm && mm.media && mm.media.url) dropShot(mm.media.url); } catch (e) {}
     await deleteDoc(doc(S.db, ...msgPath(), "messages", id));
   } catch (e) {
     toast(errAr(e));
@@ -7380,6 +7420,47 @@ function ivBox() {
   return el;
 }
 
+
+/* An image he can keep: the picture is fetched and handed to the phone's own download, and if the
+   fetch is refused the address is opened instead of doing nothing. */
+function ivSaveBtn(el, m) {
+  try {
+    let b = el.querySelector(".ivsave");
+    if (!b) {
+      b = document.createElement("button");
+      b.type = "button"; b.className = "ivsave"; b.textContent = "⤓ حفظ الصورة";
+      el.appendChild(b);
+    }
+    b.onclick = (e) => { e.stopPropagation(); saveImage(m); };
+  } catch (e) {}
+}
+async function saveImage(m) {
+  const src = (m && m.media && (m.media.url || m.media.thumb)) || "";
+  if (!src) { toast("الصورة مش متاحة"); return; }
+  const name = "aybo-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".jpg";
+  try {
+    const r = await fetch(src);
+    const blob = await r.blob();
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = href; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => { try { URL.revokeObjectURL(href); } catch (e) {} }, 4000);
+    toast("اتحفظت على التليفون");
+  } catch (e) {
+    try { window.open(src, "_blank"); } catch (x) {}
+  }
+}
+/* A picture whose file is no longer there says so, instead of showing a broken frame. */
+window.imgGone = function (el) {
+  try {
+    const d = document.createElement("div");
+    d.className = "imgone";
+    d.textContent = "الصورة مش متاحة دلوقتي";
+    if (el && el.replaceWith) el.replaceWith(d);
+  } catch (e) {}
+};
+
 async function openImage(mid) {
   const el = ivBox();
   const list = document.getElementById("list");
@@ -7387,8 +7468,9 @@ async function openImage(mid) {
   IV.on = true; IV.scale = 1; IV.tx = 0; IV.ty = 0;
   const m = (S.msgs || []).find((x) => x.id === mid) || null;
   const img = document.getElementById("ivImg");
-  if (img) { img.src = (m && m.media && m.media.thumb) || ""; ivApply(); }
+  if (img) { img.src = (m && m.media && (m.media.thumb || m.media.url)) || ""; ivApply(); }
   el.classList.add("on");
+  ivSaveBtn(el, m);
   // The thumbnail opens instantly; the full picture replaces it as soon as it is read.
   try {
     const blob = await idb.get(mid);
