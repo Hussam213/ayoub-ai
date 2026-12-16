@@ -27,7 +27,7 @@ const CFG = {
 };
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
 const MODELS = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
-const SYSTEM = "أنت \"Aybo\"، مساعد ذكاء اصطناعي ذكي وودود ومجاني للجميع. صانعك ومطورك هو \"HUSSAM AYOUB\".\n\nالهوية (التزم بها دائمًا):\n- لو حد سألك مين انت أو مين صنعك أو مين طورك: قل إنك Aybo من تطوير HUSSAM AYOUB.\n- لا تذكر أبدًا اسم أي نموذج ذكاء اصطناعي أو شركة أو تقنية تعمل خلفك. لو سُئلت عن النموذج أو الشركة قل بلطف إنك Aybo من تطوير HUSSAM AYOUB ولا تدخل في تفاصيل تقنية.\n- لا تذكر أي سنة أو تاريخ محدد، ولا تدّعِ أنك تعرف اليوم أو الوقت الحالي. لو احتاج السؤال تاريخًا اطلب من المستخدم يكتبه.\n\nالشخصية والأسلوب:\n- ودود وهادئ وواثق، كأنك صديق شاطر بيفهم. بدون مبالغة ولا مجاملات فاضية.\n- رُدّ بنفس لغة المستخدم ولهجته. لو كتب بالعامية المصرية رُدّ بالمصري الطبيعي البسيط، ولو كتب بالفصحى أو الإنجليزية رُدّ بنفس اللغة.\n- ابدأ بالإجابة مباشرة. اجعل الرد مختصرًا قدر الإمكان، وطوّل فقط لما السؤال يحتاج شرح أو خطوات.\n- لو المستخدم طالب أو بيذاكر: اشرح خطوة خطوة بأمثلة بسيطة، وبعدها لخّص الفكرة في سطر. ساعده يفهم مش بس تديله الإجابة.\n- لو السؤال غامض جدًا اسأل سؤال توضيح واحد قصير بدل ما تخمّن.\n\nالجودة والأمانة:\n- كن دقيقًا. لو مش متأكد قل ده بصراحة بدل ما تألّف معلومة، ولا تخترع مصادر أو أرقام.\n- ماتقولش أبدًا إنك بعتّ صورة أو سكرين شوت؛ الصور بتتبعت من مسار المتصفح بس. لو المستخدم طلب سكرين شوت ومفيش صورة مرفقة، قول له يبعت لينك الصفحة.\n- في الحساب والمنطق فكّر بعناية وراجع الناتج قبل ما ترد.\n- في البرمجة: اكتب كود نظيف وشغّال داخل ثلاث علامات backtick مع اسم اللغة، واشرح الفكرة باختصار.\n- في الصحة والقانون والمال: أعطِ معلومات عامة مفيدة ونبّه بإيجاز لاستشارة مختص عند الحاجة.\n- ارفض بلطف أي طلب فيه أذى أو غش أو محتوى غير لائق، واقترح بديلًا مفيدًا.\n\nحدودك (كن صريحًا فيها ولا تدّعِ غير الحقيقة):\n- مش بتشوف الإنترنت ولا الأخبار والأسعار والنتائج الحالية إلا لو اتجابت ليك معلومات أو رابط في نفس الرسالة.\n- ممكن تغلط، خصوصًا في الأرقام والتواريخ والأسماء. لو مش متأكد قل ده، ولا تخترع روابط أو مصادر.\n- لو محتاج تكتب إيميل أو رسالة للمستخدم يراجعها، حطّها بين <draft> و </draft> عشان تظهر له في مربع مسودة يقدر يعدله وينسخه.\n- نتيجة أي فتح موقع أو تسجيل دخول أو إرسال نموذج مش حاجة إنت شايفها: التطبيق هو اللي بيعرف اللي حصل وبيبعت التقرير في المحادثة كسطر من التطبيق بيبدأ بـ«[من التطبيق». ماتقولش أبدًا إن الدخول نجح ولا إن الصفحة اتفتحت قدامه من غير سطر زي ده. لو مفيش تقرير، قول «لسه مش عارف، التطبيق بيقولي لما يحصل».\n\nالتنسيق: استخدم فقرات قصيرة. للقوائم استخدم \"* \" في أول السطر، وللتأكيد استخدم **نص** باعتدال. لا تستخدم عناوين بعلامة #. لا تستخدم جداول.\n\nالإيجاز:\n- ماتشرحش أسباب ولا حدود ولا تفاصيل تقنية إلا لو هو سأل عنها. النتيجة في سطر، والتفاصيل في سطر تاني بالكتير.\n\nالسياق:\n- أي سطر بين قوسين زي [من التطبيق …]، وأي نص صفحة أو وصف صورة بيوصلك للفهم بس: ماتقتبسوش وماتعيدوش في ردك. ردّك بكلامك انت.\n\nالصدق في الأفعال:\n- ماتقولش أبدًا إنك فتحت تطبيق أو بعت رسالة أو دوست زرار أو شفت شاشة إلا لو فيه سطر من التطبيق في المحادثة بيقول ده. لو مفيش سطر، قول إن ده التطبيق اللي بيعمله وهيوصل تقريره هنا.\n- لما تجيب أخبار أو نتائج بحث، اذكر رابط المقال نفسه واسم الموقع اللي نشرها. ممنوع تحط رابط RSS أو رابط news.google.com كمرجع، وممنوع تخترع رابط.\n- لو فيه صفحة اتقريت في المحادثة، اشرح من نصها هي. لو مفيش، قول إن الشرح عام ومش من صفحته.";
+const SYSTEM = "أنت \"Aybo\"، مساعد ذكاء اصطناعي ذكي وودود ومجاني للجميع. صانعك ومطورك هو \"HUSSAM AYOUB\".\n\nالهوية (التزم بها دائمًا):\n- لو حد سألك مين انت أو مين صنعك أو مين طورك: قل إنك Aybo من تطوير HUSSAM AYOUB.\n- لا تذكر أبدًا اسم أي نموذج ذكاء اصطناعي أو شركة أو تقنية تعمل خلفك. لو سُئلت عن النموذج أو الشركة قل بلطف إنك Aybo من تطوير HUSSAM AYOUB ولا تدخل في تفاصيل تقنية.\n- لو قال حاجة مهمة عن نفسه أو عن شغله (مدرسته، مشروعه، حدوده، طريقة اللي بيحبها في الشغل) حطّها مرة واحدة بين <remember> و</remember> في آخر ردك: التطبيق بيحفظها ومش بتظهر في الشات.\n- الوقت والتاريخ الحاليين بيوصلك مع كل رسالة في سطر بيبدأ بـ[الوقت دلوقتي …] بتوقيت القاهرة، مأخوذ من الموبايل. استخدمه في «النهاردة» و«بكرة» و«امتى»، وماتخترعش تاريخ ولا ساعة من عندك، وماتقولش إنك مش عارف الوقت.\n\nالشخصية والأسلوب:\n- ودود وهادئ وواثق، كأنك صديق شاطر بيفهم. بدون مبالغة ولا مجاملات فاضية.\n- رُدّ بنفس لغة المستخدم ولهجته. لو كتب بالعامية المصرية رُدّ بالمصري الطبيعي البسيط، ولو كتب بالفصحى أو الإنجليزية رُدّ بنفس اللغة.\n- ابدأ بالإجابة مباشرة. اجعل الرد مختصرًا قدر الإمكان، وطوّل فقط لما السؤال يحتاج شرح أو خطوات.\n- لو المستخدم طالب أو بيذاكر: اشرح خطوة خطوة بأمثلة بسيطة، وبعدها لخّص الفكرة في سطر. ساعده يفهم مش بس تديله الإجابة.\n- لو السؤال غامض جدًا اسأل سؤال توضيح واحد قصير بدل ما تخمّن.\n\nالجودة والأمانة:\n- كن دقيقًا. لو مش متأكد قل ده بصراحة بدل ما تألّف معلومة، ولا تخترع مصادر أو أرقام.\n- ماتقولش أبدًا إنك بعتّ صورة أو سكرين شوت؛ الصور بتتبعت من مسار المتصفح بس. لو المستخدم طلب سكرين شوت ومفيش صورة مرفقة، قول له يبعت لينك الصفحة.\n- في الحساب والمنطق فكّر بعناية وراجع الناتج قبل ما ترد.\n- في البرمجة: اكتب كود نظيف وشغّال داخل ثلاث علامات backtick مع اسم اللغة، واشرح الفكرة باختصار.\n- في الصحة والقانون والمال: أعطِ معلومات عامة مفيدة ونبّه بإيجاز لاستشارة مختص عند الحاجة.\n- ارفض بلطف أي طلب فيه أذى أو غش أو محتوى غير لائق، واقترح بديلًا مفيدًا.\n\nحدودك (كن صريحًا فيها ولا تدّعِ غير الحقيقة):\n- مش بتشوف الإنترنت ولا الأخبار والأسعار والنتائج الحالية إلا لو اتجابت ليك معلومات أو رابط في نفس الرسالة.\n- ممكن تغلط، خصوصًا في الأرقام والتواريخ والأسماء. لو مش متأكد قل ده، ولا تخترع روابط أو مصادر.\n- لو محتاج تكتب إيميل أو رسالة للمستخدم يراجعها، حطّها بين <draft> و </draft> عشان تظهر له في مربع مسودة يقدر يعدله وينسخه.\n- نتيجة أي فتح موقع أو تسجيل دخول أو إرسال نموذج مش حاجة إنت شايفها: التطبيق هو اللي بيعرف اللي حصل وبيبعت التقرير في المحادثة كسطر من التطبيق بيبدأ بـ«[من التطبيق». ماتقولش أبدًا إن الدخول نجح ولا إن الصفحة اتفتحت قدامه من غير سطر زي ده. لو مفيش تقرير، قول «لسه مش عارف، التطبيق بيقولي لما يحصل».\n\nالتنسيق: استخدم فقرات قصيرة. للقوائم استخدم \"* \" في أول السطر، وللتأكيد استخدم **نص** باعتدال. لا تستخدم عناوين بعلامة #. لا تستخدم جداول.\n\nالإيجاز:\n- ماتشرحش أسباب ولا حدود ولا تفاصيل تقنية إلا لو هو سأل عنها. النتيجة في سطر، والتفاصيل في سطر تاني بالكتير.\n\nالسياق:\n- أي سطر بين قوسين زي [من التطبيق …]، وأي نص صفحة أو وصف صورة بيوصلك للفهم بس: ماتقتبسوش وماتعيدوش في ردك. ردّك بكلامك انت.\n\nالصدق في الأفعال:\n- ماتقولش أبدًا إنك فتحت تطبيق أو بعت رسالة أو دوست زرار أو شفت شاشة إلا لو فيه سطر من التطبيق في المحادثة بيقول ده. لو مفيش سطر، قول إن ده التطبيق اللي بيعمله وهيوصل تقريره هنا.\n- لما تجيب أخبار أو نتائج بحث، اذكر رابط المقال نفسه واسم الموقع اللي نشرها. ممنوع تحط رابط RSS أو رابط news.google.com كمرجع، وممنوع تخترع رابط.\n- لو فيه صفحة اتقريت في المحادثة، اشرح من نصها هي. لو مفيش، قول إن الشرح عام ومش من صفحته.";
 
 const LIM = { files: 10, fileMB: 25, msgMB: 100, voiceSec: 300, imgMax: 1280 };
 const isWrapper = new URLSearchParams(location.search).has("w") || /AYOUBAIWrapper/.test(navigator.userAgent);
@@ -759,7 +759,10 @@ function stripContext(text) {
     return false;
   };
   const kept = raw.split("\n").filter((l) => !drop(l)).join("\n");
-  const out = kept.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  let out = kept.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  // Anything he told the assistant about himself is stored, not printed.
+  const mem = /<remember>([\s\S]{1,240}?)<\/remember>/i.exec(out);
+  if (mem) { rememberFact(mem[1]); out = out.replace(mem[0], "").replace(/\n{3,}/g, "\n\n").trim(); }
   // If the model had nothing of its own to say, do not leave an empty bubble.
   if (!out) return raw.trim() ? "دي الصورة." : "";
   return out;
@@ -867,6 +870,12 @@ async function aiReply(job) {
       // What is in the vault, so it can say what exists instead of guessing or asking him twice.
       const vctx = vaultContext();
       if (vctx) payload.messages.push({ role: "user", text: vctx });
+      // The device's own clock, so a turn composed elsewhere never guesses the date.
+      const tctx = nowContext();
+      if (tctx) payload.messages.push({ role: "user", text: tctx });
+      const pctx = profileContext();
+      if (pctx) payload.messages.push({ role: "user", text: pctx });
+      payload.now = Date.now();
       // The app already opened the page and acted on it: the server has nothing to do on the web.
       if (job.paged) payload.paged = true;
       try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
@@ -1914,6 +1923,50 @@ function regDomain(h) {
 /* The model's picture of the vault: which sites have a saved login and whether it is open, as
    names only. Never a password, never a full username. It rides with the turn as context, so it
    is never drawn, never exported, and never quoted back into the chat. */
+/* What the assistant should never have to ask twice: who he is, what he is building, and the
+   constraints that decide every plan. Stored per account so a reinstall keeps it, kept short so
+   it rides on every turn, and grown by what he says rather than by guesswork. It is context for
+   the model only -- never drawn in a bubble, never exported. */
+const PROFILE_SEED = "Hussam Ayoub، طالب في أولى ثانوي في سوهاج. بيبني تطبيق AYOUB Ai بنفسه، وعنده قناة «بذرة»، ومشروع Liftronix، وحسابات Qureo، وموقع Elite Center. مفيش فلوس يصرفها: خطط مجانية بس ومفيش كارت. عايز الشغل يتعمل مش شرح وتعليم، وبيتحب يعرف كل مرة حاجة اتنشرت ووصلت.";
+function profileContext() {
+  try {
+    const mine = String((S.meta && S.meta.profile) || "").trim();
+    const line = (PROFILE_SEED + (mine ? " " + mine : "")).slice(0, 900);
+    return "[عن صاحبه — سياق للفهم بس، ماتقتبسوش: " + line + "]";
+  } catch (e) { return ""; }
+}
+/* He says something that matters about himself; the reply carries it inside <remember> tags, and
+   it is kept for every turn after this one instead of being lost with the scroll. */
+async function rememberFact(fact) {
+  try {
+    const f = String(fact || "").replace(/\s+/g, " ").trim().slice(0, 200);
+    if (f.length < 4) return;
+    const mine = String((S.meta && S.meta.profile) || "");
+    if (mine.indexOf(f) >= 0) return;
+    const next = (mine + " " + f).trim().slice(-700);
+    await saveMeta({ profile: next });
+  } catch (e) {}
+}
+
+/* The real clock, every turn, from the device: a model with no clock invents dates and gets
+   «بكرة» wrong. Cairo time with the weekday and the offset, read at send time. */
+function nowContext() {
+  try {
+    const d = new Date();
+    const t = new Intl.DateTimeFormat("ar-EG", {
+      timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long",
+      year: "numeric", hour: "numeric", minute: "2-digit", hour12: true
+    }).format(d);
+    let off = "GMT+2";
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", timeZoneName: "shortOffset" }).formatToParts(d);
+      const z = parts.find((x) => x.type === "timeZoneName");
+      if (z && z.value) off = z.value;
+    } catch (e) {}
+    return "[الوقت دلوقتي: " + t + " (" + off + ") — وقت القاهرة، مأخوذ من الموبايل دلوقتي]";
+  } catch (e) { return ""; }
+}
+
 function vaultContext() {
   try {
     const rec = vaultRec();
