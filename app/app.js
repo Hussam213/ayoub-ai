@@ -2195,6 +2195,8 @@ async function accPrompt() {
     const N = window.Native;
     if (!N || !N.pageCmd) return;
     const on = await aReady();
+    // The notification follows the same truth: raised while it is off, cleared the moment it is on.
+    try { if (window.Native && window.Native.pageCmd) window.Native.pageCmd("anotify", ""); } catch (e) {}
     if (on) { try { S.meta = { ...S.meta, accTold: 0 }; } catch (e) {} return; }
     // Once a day, not on every open: a reminder that repeats becomes noise.
     const last = Number((S.meta && S.meta.accTold) || 0);

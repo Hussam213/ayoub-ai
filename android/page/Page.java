@@ -139,6 +139,43 @@ public class Page {
     private static void dispatch(final Context ctx, final String cmd, final String arg) {
         final long id = ++seq;
         // The accessibility route: read the active window's controls, and tap one for real.
+        // The switch he must turn, raised where he will see it: a notification with a button that
+        // opens this app's accessibility screen. It clears itself the moment the service is on.
+        if (cmd.equals("anotify")) {
+            boolean on = TapSvc.ready();
+            boolean ok = false;
+            try {
+                android.content.Context c = (act != null) ? act : MainActivity.live;
+                if (c != null) {
+                    android.app.NotificationManager nm = (android.app.NotificationManager) c.getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+                    if (on) { nm.cancel(4101); ok = true; }
+                    else {
+                        String ch = "ayoub_acc";
+                        if (android.os.Build.VERSION.SDK_INT >= 26) {
+                            android.app.NotificationChannel nc = new android.app.NotificationChannel(ch, "إمكانية الوصول", android.app.NotificationManager.IMPORTANCE_DEFAULT);
+                            nm.createNotificationChannel(nc);
+                        }
+                        android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                        int flags = android.os.Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE : android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+                        android.app.PendingIntent pi = android.app.PendingIntent.getActivity(c, 4101, i, flags);
+                        android.app.Notification.Builder b = android.os.Build.VERSION.SDK_INT >= 26
+                            ? new android.app.Notification.Builder(c, ch)
+                            : new android.app.Notification.Builder(c);
+                        b.setSmallIcon(android.R.drawable.ic_menu_manage)
+                            .setContentTitle("شغّل إمكانية الوصول")
+                            .setContentText("من غيرها التطبيق مش بيقدر يقرا الشاشة ولا يدوس زرار.")
+                            .setContentIntent(pi)
+                            .setAutoCancel(true)
+                            .addAction(android.R.drawable.ic_menu_manage, "افتح الإعدادات", pi);
+                        nm.notify(4101, b.build());
+                        ok = true;
+                    }
+                }
+            } catch (Throwable t) { diag("anotify-fail", t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage())); }
+            out("anotify", ok, ok ? "" : "معرفت أطلّع الإشعار", "", "", "", "", "");
+            return;
+        }
         if (cmd.equals("aready")) {
             out("aready", TapSvc.ready(), TapSvc.ready() ? "" : "خدمة الوصول مقفولة", "", "", "", "", "");
             return;
