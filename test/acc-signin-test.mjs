@@ -50,7 +50,7 @@ function harness(opts = {}) {
   const said = [];
   let verdict = null;
   let screen = 'chooser';
-  const PG = { on: false, dead: null, text: '', els: '', url: 'https://me-portal.qureo.education/login', title: 'Learning Portal', log: [] };
+  const PG = { on: false, dead: null, text: '', els: '', url: 'https://me-portal.qureo.education/login', title: 'Learning Portal', log: [], src: 'دوس علي تسجيل الدخول للتعلم' };
   const win = {
     Native: {
       pageCmd(cmd, arg) {
@@ -69,7 +69,7 @@ function harness(opts = {}) {
       }
     }
   };
-  const SRC = ['aReady', 'aTree', 'aTap', 'aType', 'aPick', 'pgDo', 'accSignIn'].map(grabFn).join('\n');
+  const SRC = ['aReady', 'aTree', 'aTap', 'aType', 'aPick', 'wordsFrom', 'pgDo', 'accSignIn'].map(grabFn).join('\n');
   const factory = new Function(
     'window', 'PG', 'diagAdd', 'sayVerdict', 'sysSay', 'normHost', 'now',
     'const sleep = (ms) => new Promise((r) => setTimeout(r, ms));\n' + SRC +

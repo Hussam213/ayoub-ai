@@ -588,10 +588,11 @@ async function drainPending() {
       try {
         const t = String(job.text || "");
         if (/https?:\/\/|دوس|افتح|اضغط|اكتب/i.test(t)) {
+          // Browsing happens on the server and nowhere else: he does not want his phone hijacked
+          // to open a browser. A site the server cannot open is said plainly, and that is the end.
           const h = hostOfText(t);
           await markDeviceOnly(h);
-          sysSay("الموقع ده السيرفر مش قادر يفتحه، فهعمله من الموبايل دلوقتي.");
-          if (maybePageActNow(t, true)) { S.states[job.msgId] = "sent"; saveStates(); return; }
+          sysSay("الموقع ده مش بيتفتح من السيرفر، فمش هقدر أفتحه من هنا.");
         }
       } catch (e) {}
       S.states[job.msgId] = "failed"; saveStates();
@@ -2242,12 +2243,20 @@ function aPick(tree, words) {
 
 /* The whole sign-in on the accessibility route: read the screen, tap the control that leads to
    the form, then fill the nodes themselves and press the button. One line per stage, always. */
+/* The words to look for come from what he asked, not from one site's vocabulary: every word of his
+   instruction is a candidate, minus the ones that carry no meaning on a screen. */
+function wordsFrom(text) {
+  const stop = { "افتح": 1, "على": 1, "علي": 1, "في": 1, "من": 1, "ثم": 1, "بعد": 1, "دوس": 1, "اضغط": 1, "اكتب": 1, "http": 1, "https": 1, "www": 1, "com": 1 };
+  return String(text || "").toLowerCase().split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w && w.length > 2 && !stop[w]).slice(0, 12);
+}
+
 async function accSignIn(e, host) {
   const tree = await aTree();
   diagAdd("atree", host, tree.replace(/\n/g, " || ").slice(0, 500), "");
   const hasPw = /\|Password/i.test(tree) || /field\|[^|]*password/i.test(tree);
   if (!hasPw) {
-    const idx = aPick(tree, ["learning login", "تسجيل الدخول للتعلم", "login", "دخول"]);
+    const idx = aPick(tree, wordsFrom((PG && PG.src) || ""));
     diagAdd("apick", host, "idx=" + idx, "");
     if (idx < 0) { sysSay("مفيش زرار دخول واضح على الشاشة."); return false; }
     const ok = await aTap(idx);
@@ -2337,7 +2346,7 @@ async function runSiteSignIn(e) {
         return true;
       }
       if (!/field\|[^|]*password/i.test(tree) && !/\|Password/i.test(tree)) {
-        const idx = aPick(tree, ["learning login", "تسجيل الدخول للتعلم", "login", "دخول"]);
+        const idx = aPick(tree, wordsFrom((PG && PG.src) || ""));
         diagAdd("apick", normHost(host), "idx=" + idx, "");
         if (idx >= 0) {
           const ok = await aTap(idx);
