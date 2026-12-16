@@ -583,6 +583,9 @@ async function drainPending() {
     S.pending.shift(); savePending();
     // The answer arrived, so a late failure is not his problem: no red label, no resend, no toast.
     if (!hasAnswer(job.msgId)) {
+      // The server path refused: the phone's own hidden browser is the fallback, so an action he
+      // asked for still gets done rather than turning into an apology.
+      try { if (serverPagesOn() && !job.paged && /https?:\/\/|دوس|افتح|اضغط|اكتب/i.test(String(job.text || ""))) { if (maybePageActNow(String(job.text || ""), true)) { S.states[job.msgId] = "sent"; saveStates(); return; } } } catch (e) {}
       S.states[job.msgId] = "failed"; saveStates();
       if (!S.msgs.some((m) => m.role === "ai" && (m.ts || 0) > (job.ts || 0))) {
         aiSay(aiFailLine(e && e.message));
@@ -1122,6 +1125,7 @@ function openSettings() {
     ["connectors", "🔗", "الموصلات", isWrapper ? "جهات الاتصال والتقويم والموقع" : "في التطبيق بس"],
     ["vault", "🗄️", "الخزنة", isWrapper ? "" : "من تيليجرام"],
     ["notify", "🔔", "الإشعارات", Notification && Notification.permission === "granted" ? "شغالة" : "مقفولة"],
+    ["serverpages", "🌐", "التصفح على السيرفر", serverPagesOn() ? "شغال — السيرفر بيفتح ويدوس" : "مقفول — الموبايل بيعملها لحد ما يتجرّب"],
     ["theme", "🎨", "المظهر", { system: "System", light: "Light", dark: "Dark" }[st.theme || "system"]],
     ["files", "📁", "الملفات", ""],
     ["signout", "🚪", "تسجيل الخروج", ""]
@@ -1133,6 +1137,19 @@ function openSettings() {
   for (const b of $("sheet").querySelectorAll("[data-s]")) b.onclick = () => settingsGo(b.dataset.s);
 }
 
+/* The switch, in his hands: server-side browsing is the default because clicking is more
+   reliable there, and the on-device loop stays one tap away. */
+function sheetServerPages() {
+  const on = serverPagesOn();
+  sheet("التصفح على السيرفر",
+    '<div class="empty">السيرفر بيفتح الصفحة ويدوس على الزرار ويشوف الصفحة اتغيرت ولا لأ، وبيبعتلك النتيجة والصورة. لو قفلته، الموبايل هو اللي بيعملها.</div>' +
+    '<button class="srow" id="spSw"><span class="ic">🌐</span><span>التصفح على السيرفر</span>' + sw(on) + '</button>');
+  $("spSw").onclick = async () => {
+    await saveMeta({ settings: { ...settings(), serverPages: !on } });
+    sheetServerPages();
+  };
+}
+
 function settingsGo(k) {
   if (k === "account") return sheetAccount();
   if (k === "contact") return sheetContact();
@@ -1140,6 +1157,7 @@ function settingsGo(k) {
   if (k === "connectors") return sheetConnectors();
   if (k === "vault") return sheetVault();
   if (k === "notify") return sheetNotify();
+  if (k === "serverpages") return sheetServerPages();
   if (k === "theme") return sheetTheme();
   if (k === "files") return sheetFiles();
   if (k === "signout") return sheetSignOut();
@@ -2062,13 +2080,51 @@ function maybeSiteSignIn(askedText) {
   } catch (err) {}
 }
 
-function runSiteSignIn(e) {
-  if (!e) return;
-  const url = /^https?:\/\//.test(e.site) ? e.site : "https://" + e.site;
+/* A sign-in can land on a chooser: qureo's /login asks «Where would you like to go?» and has no
+   password field at all, so filling there can only fail. When the page in front of us has no
+   password field, the element that leads to sign-in is followed first, and the fill happens on
+   the page that actually has the fields. */
+async function signInFormReady() {
+  try {
+    if (!PG.on && !PG.dead && PG.url) return /password:/i.test(String(PG.els || ""));
+    return false;
+  } catch (e) { return false; }
+}
+
+async function followSignInLink(words) {
+  const N = window.Native;
+  if (!N || !N.pageCmd) return false;
+  for (const w of words) {
+    try {
+      PG.on = true; PG.dead = null; PG.els = "";
+      N.pageCmd("click", w);
+    } catch (e) { continue; }
+    // The click reports itself through onPageResult; give the page time to move, then look.
+    for (let i = 0; i < 12; i++) {
+      await new Promise((r) => setTimeout(r, 400));
+      if (!PG.on) break;
+    }
+    if (PG.dead) { PG.on = false; continue; }
+    if (await signInFormReady()) return true;
+  }
+  return false;
+}
+
+async function runSiteSignIn(e) {
+  if (!e) return false;
+  let url = /^https?:\/\//.test(e.site) ? e.site : "https://" + e.site;
   const host = String(e.site).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   const N = window.Native;
-  if (N && N.openSite) { N.openSite(url, e.user || "", e.pass || "", host); return true; }
-  return false;
+  if (!N || !N.openSite) return false;
+  try {
+    if (PG.url && !/password:/i.test(String(PG.els || ""))) {
+      const moved = await followSignInLink(["تسجيل الدخول للتعلم", "تسجيل الدخول", "تسجيل دخول", "Sign in", "Log in", "Login"]);
+      if (moved && PG.url) { url = PG.url; sysSay("الصفحة اللي فيها خانة الباسورد: " + String(PG.url).replace(/^https?:\/\//, "")); }
+      else if (!moved) sysSay("الصفحة دي مفيهاش خانة باسورد ومفيش لينك دخول واضح، هجرّب أدخل من نفس الصفحة.");
+    }
+  } catch (x) {}
+  N.openSite(url, e.user || "", e.pass || "", host);
+  return true;
 }
 
 function askSiteSignIn(e) {
@@ -7774,13 +7830,24 @@ function pgRun(steps, shot, ask, url, label, src) {
   pgStep(seq);
 }
 
+/* Where page work runs. On: the instruction goes to the backend, whose browser path renders the
+   page, clicks a real button and checks that the page changed -- the same machinery the bot uses.
+   Off: the hidden browser on the phone does it, exactly as before. Either way the app only sends
+   the words and shows what comes back. */
+function serverPagesOn() {
+  try { return !!(S.meta && S.meta.settings && S.meta.settings.serverPages === true); } catch (e) { return false; }
+}
+
 /* "دوس على ابدأ": an action on the page, executed rather than described. */
-function maybePageActNow(text) {
+function maybePageActNow(text, force) {
   try {
     const t = normIntent(text);
     if (!t) return false;
     const N = window.Native;
     if (!N || !N.pageCmd) return false;
+    // The server path owns page work unless it is switched off, or it just refused and this is
+    // the second attempt (force), which is the only way back to the on-device loop.
+    if (!force && serverPagesOn()) return false;
     // A sign-in request with no element named belongs to the vault path. "دوس على تسجيل الدخول"
     // names the element, so it is an action even though it says sign-in.
     const named = hasAnyOf(t, PG_V.click) || hasAnyOf(t, PG_V.type);
