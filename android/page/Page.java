@@ -506,9 +506,16 @@ public class Page {
         + "try{el.scrollIntoView({block:'center'});}catch(x){}"
         + "if(phase===0){if(href)return 'nav|'+label+'|'+href;}"
         + "if(phase===0||phase===1){"
-        + "if(el.tagName==='A'||el.tagName==='BUTTON'||el.tagName==='INPUT'||el.tagName==='LABEL'||el.tagName==='SUMMARY'){try{el.click();}catch(x){}"
-        + "else{var rr=el.getBoundingClientRect();var opts={bubbles:true,cancelable:true,clientX:rr.left+rr.width/2,clientY:rr.top+rr.height/2};"
-        + "['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(n){try{el.dispatchEvent(new MouseEvent(n,opts));}catch(x){}});}"
+        // A React button listens to the pointer/touch sequence, not to a bare click: a synthetic
+        // el.click() can land and do nothing. So the full sequence is dispatched at the element's
+        // centre for every element, and el.click() follows as the last resort.
+        + "var rr=el.getBoundingClientRect();var cx=rr.left+rr.width/2,cy=rr.top+rr.height/2;"
+        + "var opts={bubbles:true,cancelable:true,clientX:cx,clientY:cy,view:window};"
+        + "['pointerover','pointerenter','pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(n){try{el.dispatchEvent(new MouseEvent(n,opts));}catch(x){}});"
+        + "try{var t=new Touch({identifier:1,target:el,clientX:cx,clientY:cy});var te={bubbles:true,cancelable:true,touches:[t],targetTouches:[t],changedTouches:[t]};"
+        + "el.dispatchEvent(new TouchEvent('touchstart',te));el.dispatchEvent(new TouchEvent('touchend',te));}catch(x){}"
+        + "try{el.click();}catch(x){}"
+        + "if(el.tagName!=='A'&&el.tagName!=='BUTTON'&&el.tagName!=='INPUT'&&el.tagName!=='LABEL'&&el.tagName!=='SUMMARY'){try{var be=document.elementFromPoint(cx,cy);if(be&&be!==el){be.click();}}catch(x){}}"
         + "return 'ok|'+label+'|'+href+'|'+el.tagName;}"
         + "if(phase===2){var a=el;while(a&&a.tagName){if(a.tagName==='A'){try{a.click();}catch(x){}return 'ok|'+label+'|'+href+'|A';}a=a.parentElement;}return 'none';}"
         + "if(phase===3){try{best.click();}catch(x){}return 'ok|'+String((best.innerText||'').slice(0,50))+'|'+href+'|'+best.tagName;}"

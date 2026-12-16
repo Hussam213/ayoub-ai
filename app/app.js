@@ -6206,7 +6206,7 @@ function chatExportText() {
     const ts = m.ts || now();
     out.push("[" + fmtD(ts) + " " + fmtT(ts) + "] " + (m.role === "user" ? "أنا" : "Aybo") + ": " + body);
   }
-  const diag = S.meta.diag || [];
+  const diag = diagAll();
   if (diag.length) {
     out.push("");
     out.push("=== سجل التشخيص (مايظهرش في المحادثة) ===");
@@ -7044,10 +7044,24 @@ const SITE_FACTS = {
 function diagAdd(kind, host, detail, said) {
   try {
     const rec = { ts: now(), k: String(kind || ""), h: String(host || ""), d: String(detail || "").slice(0, 600), s: String(said || "") };
+    // The log lives in memory first. A Firestore snapshot can replace S.meta with an older copy
+    // while a page is being driven, and that is how an export came out ending at 12:45 while he
+    // was running at 15:40: the newer lines were written, then overwritten by the snapshot.
+    S.diag = [...(S.diag || []), rec].slice(-400);
     const d = [...(S.meta.diag || []), rec].slice(-200);
     S.meta = { ...S.meta, diag: d };
     try { setDoc(doc(S.db, ...msgPath()), { diag: d }, { merge: true }).catch(() => {}); } catch (e) {}
   } catch (e) {}
+}
+
+/* Everything the app logged this session, plus whatever an older copy of the document still has:
+   the export is the only way the phone can tell us what it saw, so it must never report the past. */
+function diagAll() {
+  const byKey = {};
+  const put = (r) => { if (!r || !r.ts) return; byKey[r.ts + "|" + r.k + "|" + String(r.d || "").slice(0, 40)] = r; };
+  for (const r of (S.meta.diag || [])) put(r);
+  for (const r of (S.diag || [])) put(r);
+  return Object.keys(byKey).sort((a, b) => (byKey[a].ts || 0) - (byKey[b].ts || 0)).map((k) => byKey[k]).slice(-400);
 }
 
 /* ---------- what the app last saw on each site ----------
