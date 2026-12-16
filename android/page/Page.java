@@ -130,6 +130,19 @@ public class Page {
             return;
         }
         // Straight to this app's accessibility screen, not the top of Settings.
+        // This app's own info page, where Android 13+ keeps "Allow restricted settings".
+        if (cmd.equals("ainfo")) {
+            boolean ok = false;
+            try {
+                android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                i.setData(android.net.Uri.parse("package:" + act.getPackageName()));
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                act.startActivity(i);
+                ok = true;
+            } catch (Throwable t) { diag("ainfo-fail", String.valueOf(t.getMessage())); }
+            out("ainfo", ok, ok ? "" : "معرفت أفتح صفحة التطبيق", "", "", "", "", "");
+            return;
+        }
         if (cmd.equals("aset")) {
             boolean ok = false;
             try {

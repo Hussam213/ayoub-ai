@@ -2183,10 +2183,13 @@ async function accPrompt() {
     const last = Number((S.meta && S.meta.accTold) || 0);
     if (now() - last < 86400000) return;
     try { await saveMeta({ accTold: now() }); } catch (e) {}
-    await sysSay("خدمة إمكانية الوصول مقفولة، ومن غيرها مش هقدر أقرا الشاشة وأدوس. افتحها من الزرار ده مرة واحدة: «إمكانية الوصول» ← Ayoub Ai ← شغّل الخدمة.");
+    await sysSay("خدمة إمكانية الوصول مقفولة، ومن غيرها مش هقدر أقرا الشاشة وأدوس. شغّلها من الزرار ده. ولو ظهرلك Restricted setting، روح للإعدادات ← التطبيقات ← Aybo ← الثلاث نقط ← السماح بالإعدادات المقيّدة، وبعدها شغّل الخدمة.");
     sheet("شغّل إمكانية الوصول",
-      '<div class="empty">من غير الخدمة دي التطبيق مش بيقدر يقرا الشاشة ولا يدوس زرار. شغّلها مرة واحدة وبعدها كل حاجة تشتغل.</div>' +
+      '<div class="empty">من غير الخدمة دي التطبيق مش بيقدر يقرا الشاشة ولا يدوس زرار. لو ظهرلك <b>Restricted setting</b>، دوّر على السماح من صفحة التطبيق الأول.</div>' +
+      '<button class="srow" id="accInfo"><span class="ic">⚙️</span><span>افتح صفحة التطبيق (السماح بالإعدادات المقيّدة)</span></button>' +
       '<button class="srow" id="accGo"><span class="ic">🔓</span><span>افتح إعدادات إمكانية الوصول</span></button>');
+    const bi = document.getElementById("accInfo");
+    if (bi) bi.onclick = () => { try { window.Native.pageCmd("ainfo", ""); } catch (e) {} closeSheet(); };
     const b = document.getElementById("accGo");
     if (b) b.onclick = () => { try { window.Native.pageCmd("aset", ""); } catch (e) {} closeSheet(); };
   } catch (e) {}
