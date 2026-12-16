@@ -5530,11 +5530,9 @@ const EN = {
   "عربي": "Arabic",
   "وضع الكلام": "Voice mode",
   "وقّف المشاهدة": "Stop watching",
-  "من غير الإذن الشريط مش هيظهر. التطبيق هيفتح عادي ويسمعك بدله.": "Without the permission the bar will not show. The app opens and listens instead.",
   "وقفت. دوس على 🎙️ لما تحب تكمّل.": "Stopped. Tap 🎙️ when you want to carry on.",
   "دوس على الزرار واتكلم، وأنا هرد عليك بصوت. أو خليني أشوف الشاشة وأتكلم فيها معاك.":
     "Tap the button and talk, and I will answer out loud. Or let me look at your screen and talk about it.",
-  "الصوت بيتسجل من المايك، والرد بيتقري عليك بصوت الموبايل. الشاشة أندرويد بيسألك عليها مرة واحدة في الجلسة، وبعدها بيتابع من غير ما يسأل تاني. مفيش تسجيل أو صورة بتتحفظ على السيرفر.":
     "Your voice is recorded from the mic and the answer is read out by the phone. Android asks about the screen once per session, then it keeps watching without asking again. Nothing is kept on the server.",
   "رسالة": "Message",
   "إرفاق": "Attach",
