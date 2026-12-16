@@ -130,57 +130,7 @@ public class Page {
         }
         if (view == null) { out(cmd, false, "مفيش صفحة مفتوحة", "", "", "", "", ""); return; }
         if (cmd.equals("click")) {
-            eval("(function(want){try{"
-                // His words and the page's words are compared as words, not as one string:
-                // «تسجيل دخول للتعلم» has to find «انتقل إلى تسجيل الدخول للتعلم». Spelling is
-                // folded the same way as before (أإآ to ا, ة to ه, ى to ي, ء dropped) and the
-                // definite article is dropped from every word.
-                + "function fold(s){return String(s||'').toLowerCase()"
-                + ".replace(/[\\u064b-\\u0652\\u0640]/g,'')"
-                + ".replace(/[\\u0623\\u0625\\u0622]/g,'\\u0627')"
-                + ".replace(/\\u0629/g,'\\u0647').replace(/[\\u0649\\u064a]/g,'\\u064a')"
-                + ".replace(/\\u0621/g,'')"
-                + ".replace(/[^0-9a-z\\u0600-\\u06ff]+/g,' ').trim();}"
-                + "function toks(s){var f=fold(s);if(!f)return [];return f.split(' ').map(function(t){return t.replace(/^(وال|بال|كال|فال|ال|لل)/,'');}).filter(function(t){return t.length>0;});}"
-                + "var want=toks(want);if(!want.length)return 'none';"
-                + "var sel='a,button,input,select,textarea,summary,label,[role=button],[role=link],[role=tab],[onclick],[tabindex]';"
-                + "var cand=[],i,e,all=document.querySelectorAll(sel);"
-                + "for(i=0;i<all.length;i++){e=all[i];var r=e.getBoundingClientRect?e.getBoundingClientRect():{width:1,height:1};"
-                + "if(r.width<2||r.height<2)continue;cand.push(e);}"
-                + "var best=null,bs=0,bl=1e9;"
-                + "for(i=0;i<cand.length;i++){e=cand[i];"
-                + "var label=(e.innerText||e.value||e.getAttribute('aria-label')||e.getAttribute('title')||e.getAttribute('alt')||e.getAttribute('placeholder')||'');"
-                + "var have=toks(label);if(!have.length)continue;"
-                + "var hit=0;for(var w=0;w<want.length;w++){var t=want[w];for(var h=0;h<have.length;h++){var u=have[h];"
-                + "if(u===t||(t.length>2&&u.indexOf(t)>=0)||(u.length>2&&t.indexOf(u)>=0)){hit++;break;}}}"
-                + "var score=hit/want.length;if(score<0.6)continue;"
-                + "var ln=String(label).length;"
-                + "if(score>bs||(score===bs&&ln<bl)){bs=score;bl=ln;best=e;}}"
-                + "if(!best)return 'none';"
-                + "var node=best;for(i=0;i<5&&node;i++){var tg=node.tagName;"
-                + "if(tg==='A'||tg==='BUTTON'||tg==='INPUT'||tg==='LABEL'||tg==='SELECT'||node.onclick||node.getAttribute('role')==='button'||node.getAttribute('tabindex')!==null)break;"
-                + "node=node.parentElement;}"
-                + "var el=node||best;"
-                + "try{el.scrollIntoView({block:'center'});}catch(x){}"
-                + "var tg2=el.tagName;"
-                + "if(tg2==='A'||tg2==='BUTTON'||tg2==='INPUT'||tg2==='LABEL'||tg2==='SUMMARY'){try{el.click();}catch(x){}}"
-                + "else{var rr=el.getBoundingClientRect();var opts={bubbles:true,cancelable:true,clientX:rr.left+rr.width/2,clientY:rr.top+rr.height/2};"
-                + "['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(n){try{el.dispatchEvent(new MouseEvent(n,opts));}catch(x){}});}"
-                + "return 'ok:'+String((el.innerText||el.value||'').slice(0,50));}catch(e){return 'none'}})(" + q(arg) + ")",
-                new ValueCallback<String>() {
-                    public void onReceiveValue(String v) {
-                        String s = unq(v);
-                        if (s.startsWith("ok")) { h.postDelayed(new Runnable() { public void run() { if (id == seq) settled(id, "click", s.substring(2)); } }, 300); }
-                        else {
-                            // A miss has to be evidence, not a guess: send back what the page did have.
-                            eval(ELEMENTS_JS, new ValueCallback<String>() {
-                                public void onReceiveValue(String e) {
-                                    out("click", false, "مفيش حاجة على الصفحة بالاسم ده", url(), title(), "", unq(e), "");
-                                }
-                            });
-                        }
-                    }
-                });
+            evalClick(arg, id);
             return;
         }
         if (cmd.equals("type")) {
@@ -509,6 +459,110 @@ public class Page {
         try { view.scrollTo(0, startY); } catch (Throwable t) {}
         diag("cap-done", "doc=" + doc + " cap=" + cap + " slices=" + got + "/" + n + " kb=" + kb + " try=" + (attempt + 1));
         cb.onPic(all.toString());
+    }
+
+    /* A click that reports success and changes nothing is a lie the page tells for us: the chooser
+       page took the click on «انتقل إلى تسجيل الدخول للتعلم» every time and stayed exactly where it
+       was. So a click is now verified against the page before and after, and only a page that
+       actually changed counts as done. When it does not change, the alternatives are tried in
+       order -- the link's own route, then a click on the anchor, then the innermost element with
+       the words -- and the one that worked is named. */
+    private static final String SIG_JS = "(function(){try{var t=document.body?document.body.innerText:'';return String(location.href)+'|'+String(document.title)+'|'+t.length+'|'+String(t).slice(0,120).replace(/\\s+/g,' ');}catch(e){return '';}})()";
+
+    private static final String CLICK_JS =
+        "(function(want,phase){try{"
+        + "function fold(s){return String(s||'').toLowerCase()"
+        + ".replace(/[\\u064b-\\u0652\\u0640]/g,'')"
+        + ".replace(/[\\u0623\\u0625\\u0622]/g,'\\u0627')"
+        + ".replace(/\\u0629/g,'\\u0647').replace(/[\\u0649\\u064a]/g,'\\u064a')"
+        + ".replace(/\\u0621/g,'')"
+        + ".replace(/[^0-9a-z\\u0600-\\u06ff]+/g,' ').trim();}"
+        + "function toks(s){var f=fold(s);if(!f)return [];return f.split(' ').map(function(t){return t.replace(/^(وال|بال|كال|فال|ال|لل)/,'');}).filter(function(t){return t.length>0;});}"
+        + "var want=toks(want);if(!want.length)return 'none';"
+        + "var sel='a,button,input,select,textarea,summary,label,[role=button],[role=link],[role=tab],[onclick],[tabindex]';"
+        + "var cand=[],i,e,all=document.querySelectorAll(sel);"
+        + "for(i=0;i<all.length;i++){e=all[i];var r=e.getBoundingClientRect?e.getBoundingClientRect():{width:1,height:1};"
+        + "if(r.width<2||r.height<2)continue;cand.push(e);}"
+        + "var best=null,bs=0,bl=1e9;"
+        + "for(i=0;i<cand.length;i++){e=cand[i];"
+        + "var label=(e.innerText||e.value||e.getAttribute('aria-label')||e.getAttribute('title')||e.getAttribute('alt')||e.getAttribute('placeholder')||'');"
+        + "var have=toks(label);if(!have.length)continue;"
+        + "var hit=0;for(var w=0;w<want.length;w++){var t=want[w];for(var h=0;h<have.length;h++){var u=have[h];"
+        + "if(u===t||(t.length>2&&u.indexOf(t)>=0)||(u.length>2&&t.indexOf(u)>=0)){hit++;break;}}}"
+        + "var score=hit/want.length;if(score<0.6)continue;"
+        + "var ln=String(label).length;"
+        + "if(score>bs||(score===bs&&ln<bl)){bs=score;bl=ln;best=e;}}"
+        + "if(!best)return 'none';"
+        + "var node=best;for(i=0;i<5&&node;i++){var tg=node.tagName;"
+        + "if(tg==='A'||tg==='BUTTON'||tg==='INPUT'||tg==='LABEL'||tg==='SELECT'||node.onclick||node.getAttribute('role')==='button'||node.getAttribute('tabindex')!==null)break;"
+        + "node=node.parentElement;}"
+        + "var el=node||best;var label=String((el.innerText||el.value||'').slice(0,50));"
+        + "var href='';try{var n=el;while(n&&n.tagName){if(n.tagName==='A'&&n.href){href=String(n.href);break;}n=n.parentElement;}}catch(x){}"
+        + "try{el.scrollIntoView({block:'center'});}catch(x){}"
+        + "if(phase===0){if(href)return 'nav|'+label+'|'+href;}"
+        + "if(phase===0||phase===1){"
+        + "if(el.tagName==='A'||el.tagName==='BUTTON'||el.tagName==='INPUT'||el.tagName==='LABEL'||el.tagName==='SUMMARY'){try{el.click();}catch(x){}"
+        + "else{var rr=el.getBoundingClientRect();var opts={bubbles:true,cancelable:true,clientX:rr.left+rr.width/2,clientY:rr.top+rr.height/2};"
+        + "['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(n){try{el.dispatchEvent(new MouseEvent(n,opts));}catch(x){}});}"
+        + "return 'ok|'+label+'|'+href+'|'+el.tagName;}"
+        + "if(phase===2){var a=el;while(a&&a.tagName){if(a.tagName==='A'){try{a.click();}catch(x){}return 'ok|'+label+'|'+href+'|A';}a=a.parentElement;}return 'none';}"
+        + "if(phase===3){try{best.click();}catch(x){}return 'ok|'+String((best.innerText||'').slice(0,50))+'|'+href+'|'+best.tagName;}"
+        + "return 'none';}catch(e){return 'none';}})(";
+
+    private static void evalClick(final String arg, final long id) {
+        eval(SIG_JS, new ValueCallback<String>() {
+            public void onReceiveValue(String v) {
+                clickPhase(arg, id, unq(v), 0, "");
+            }
+        });
+    }
+
+    private static void clickPhase(final String arg, final long id, final String before, final int phase, final String used) {
+        if (phase > 3) {
+            // Clicked, and the page is exactly as it was: its own answer, not a success.
+            eval(ELEMENTS_JS, new ValueCallback<String>() {
+                public void onReceiveValue(String e) {
+                    out("click", false, "دوست على «" + used + "» بس الصفحة مغيرتش", url(), title(), "", unq(e), "");
+                }
+            });
+            return;
+        }
+        eval(CLICK_JS + q(arg) + "," + phase + ")", new ValueCallback<String>() {
+            public void onReceiveValue(String v) {
+                String r = unq(v);
+                if (r.startsWith("none")) {
+                    if (phase == 0) {
+                        eval(ELEMENTS_JS, new ValueCallback<String>() {
+                            public void onReceiveValue(String e) {
+                                out("click", false, "مفيش حاجة على الصفحة بالاسم ده", url(), title(), "", unq(e), "");
+                            }
+                        });
+                    } else { clickPhase(arg, id, before, phase + 1, used); }
+                    return;
+                }
+                final String[] p = r.split("\\|", -1);
+                final String label = p.length > 1 && p[1].length() > 0 ? p[1] : used;
+                String href = p.length > 2 ? p[2] : "";
+                if (r.startsWith("nav") && href.length() > 0) {
+                    diag("click-nav", "href=" + href);
+                    try { view.loadUrl(href); } catch (Throwable t) { diag("click-nav-fail", String.valueOf(t.getMessage())); }
+                }
+                h.postDelayed(new Runnable() { public void run() {
+                    eval(SIG_JS, new ValueCallback<String>() {
+                        public void onReceiveValue(String v2) {
+                            String nowSig = unq(v2);
+                            if (!nowSig.isEmpty() && !nowSig.equals(before)) {
+                                diag("click-done", "phase=" + phase + " label=" + label);
+                                settled(id, "click", label);
+                                return;
+                            }
+                            diag("click-same", "phase=" + phase + " label=" + label);
+                            clickPhase(arg, id, before, phase + 1, label);
+                        }
+                    });
+                } }, 1200);
+            }
+        });
     }
 
     public static String SNAP_DIAG = "";
