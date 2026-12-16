@@ -30,6 +30,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.6;
   <div class="row"><b>جرّب تدوس</b><span>اكتب رقم العنصر من اللستة اللي تحت ودوس «دوس عليه» — السيرفر بيدوس دوسة حقيقية ويوريك الصفحة بعدها.</span></div>
   <input id="idx" type="number" min="0" step="1" placeholder="رقم العنصر" style="margin-top:8px">
   <button id="clk">دوس عليه (بالرقم)</button>
+  <button id="rst" style="margin-top:8px">امسح الخطوات وابدأ من الأول</button>
   <div class="el" style="margin-top:8px">الأساس بقى الدوسة بالإحداثيات: دوس على الصورة أو على أي سطر في قائمة العناصر. الرقم لسه موجود لو الإحداثية ضاعت.</div>
 </div>
 <div class="card" id="out"><pre>لسه مفيش نتيجة.</pre></div>
@@ -37,7 +38,9 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.6;
 const $ = (id) => document.getElementById(id);
 function row(k, v, cls) { return '<div class="row"><b>' + k + '</b><span class="' + (cls || '') + '">' + v + '</span></div>'; }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
-let LAST = { url: '', els: [] };
+let LAST = { url: '', els: [], base: '', steps: [] };
+// The page stays open for the whole task: every step is replayed in order in one browser session,
+// so each step starts from the screen the step before it left.
 function render(j) {
   const els = Array.isArray(j.els) ? j.els : [];
   const shot = j.shot
@@ -64,7 +67,7 @@ function render(j) {
       '</div><pre>' + esc(j.text || '') + '</pre>' +
     '<div class="el"><b>الحمولة كاملة (JSON):</b></div>' +
     '<pre>' + esc(JSON.stringify({ ok: j.ok, mode: j.mode, url: j.url, title: j.title, textLen: j.textLen, els: j.els, trace: j.trace, viewport: j.viewport, hasPassword: j.hasPassword, ms: j.ms, shot: j.shot ? '[صورة ' + Math.round(j.shot.length / 1024) + ' كيلو]' : '' }, null, 2)) + '</pre>';
-  LAST = { url: j.url || LAST.url, els, viewport: j.viewport || { w: 0, h: 0 } };
+  LAST = { url: j.url || LAST.url, els, viewport: j.viewport || { w: 0, h: 0 }, base: LAST.base || (j.url || ''), steps: LAST.steps || [] };
   $('clickcard').style.display = 'block';
   const im = $('shotimg');
   if (im) im.onclick = (ev) => {
@@ -93,9 +96,10 @@ async function ask(url, steps) {
 }
 
 async function goXY(x, y) {
-  if (!LAST.url) return;
-  $('out').innerHTML = '<pre>بيدوس عند ' + x + ',' + y + '…</pre>';
-  const j = await ask(LAST.url, [{ a: 'clickxy', x, y }]);
+  if (!LAST.base) return;
+  LAST.steps.push({ a: 'clickxy', x, y });
+  $('out').innerHTML = '<pre>بيدوس عند ' + x + ',' + y + '… (الخطوات: ' + LAST.steps.length + ')</pre>';
+  const j = await ask(LAST.base, LAST.steps);
   if (!j.ok) { $('out').innerHTML = row('النتيجة', 'الدوسة ماحصلتش', 'bad') + row('الخطأ', esc(j.error || 'بدون تفاصيل'), 'bad'); return; }
   render(j);
 }
@@ -109,10 +113,19 @@ $('clk').onclick = async () => {
   render(j);
 };
 
+$('rst').onclick = async () => {
+  if (!LAST.base) return;
+  LAST.steps = [];
+  $('out').innerHTML = '<pre>بيفتح من الأول…</pre>';
+  const j = await ask(LAST.base, []);
+  if (j && j.ok) render(j); else $('out').innerHTML = row('النتيجة', 'مش قادر يفتحها', 'bad');
+};
+
 $('go').onclick = async () => {
   const url = $('u').value.trim();
   $('out').innerHTML = '<pre>بيفتح…</pre>';
   try {
+    LAST = { url, els: [], base: url, steps: [] };
     const j = await ask(url, []);
     if (!j.ok) {
       $('out').innerHTML = row('النتيجة', 'مش قادر يفتحها', 'bad') + row('الخطأ', esc(j.error || 'بدون تفاصيل'), 'bad') + row('الوقت', (j.ms || 0) + ' مللي ثانية');
