@@ -7976,7 +7976,49 @@ window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
    invisible again. */
 window.onDiag = function (kind, detail) {
   try { diagAdd(String(kind || "diag"), "", String(detail || "").slice(0, 300), ""); } catch (e) {}
+  try { watchFailure(String(kind || ""), String(detail || "")); } catch (e) {}
 };
+
+/* ---------- self-improvement: it proposes, he decides ----------
+   The same failure coming back is not something to hide or to patch silently. It is classified,
+   counted, and said out loud once in his words with the evidence behind it. What becomes how the
+   app works is his call: nothing here rewrites a rule on its own, and nothing claims an
+   improvement worked before a case proves it. */
+const FAIL_KINDS = {
+  "cap-blank": "capture",
+  "cap-reject": "capture",
+  "cap-retry": "capture-slow",
+  "click-same": "click",
+  "click-nav-fail": "click"
+};
+function failureClass(kind) { return FAIL_KINDS[String(kind || "")] || ""; }
+function proposalLine(kind, host, n) {
+  const k = failureClass(kind);
+  const where = host ? " على " + host : "";
+  const times = " (" + n + " مرات)";
+  if (k === "capture") return "بيتكرر إني مش بعرف أصوّر الصفحة" + where + times + ". عايز أجرّب أستنى الصفحة تهدى قبل التصوير وأصوّر على شرايح أصغر.";
+  if (k === "capture-slow") return "التصوير" + where + " محتاج أكتر من محاولة" + times + ". عايز أطوّل وقت الاستنى قبل المحاولة التانية.";
+  if (k === "click") return "بدوس على الزرار" + where + " والصفحة مابتتغيرش" + times + ". عايز أروح لرابط الزرار نفسه بدل الدوسة، وأشوف الأول أنهي عنصر بالظبط.";
+  return "";
+}
+function watchFailure(kind, detail) {
+  const k = failureClass(kind);
+  if (!k) return;
+  let host = "";
+  try { host = new URL((typeof PG !== "undefined" && PG && PG.url) || "").hostname; } catch (e) {}
+  const key = k + "|" + host;
+  const at = now();
+  S.fails = S.fails || (S.meta && S.meta.fails) || {};
+  const rec = S.fails[key] || { n: 0, at: 0, told: 0 };
+  rec.n++; rec.at = at; S.fails[key] = rec;
+  // Said once, and not again for a day: a proposal he ignored is not repeated at him.
+  if (rec.n >= 3 && at - (rec.told || 0) > 86400000) {
+    rec.told = at;
+    try { saveMeta({ fails: S.fails }); } catch (e) {}
+    const line = proposalLine(kind, host, rec.n);
+    if (line) { try { aiSay(line); } catch (e) {} }
+  }
+}
 
 /* ---------- part40: the app acts, and says what it did ----------
    The model kept answering action commands with advice («دوس على زرار Login في الصفحة») instead of
