@@ -630,6 +630,8 @@ async function blobToB64(blob) {
 let lastAiId = "";
 
 async function aiSay(text, media) {
+  // Nothing about his screen ever reaches the bubble: the guard replaces it with the truth.
+  try { text = guardScreenTalk(text); } catch (e) {}
   // An internal limit is the app's business, not an answer: it goes out once as an app line and
   // never as the assistant's own words. And the same sentence twice in a row is one message.
   let body = String(text || "").trim();
@@ -1000,6 +1002,16 @@ async function aiReply(job) {
                       const jj = JSON.parse(l.slice(5));
                       if (jj.t) { acc += jj.t; rec.text = stripContext(acc); render(); flush(false); }
                       if (jj.shot && !job.paged) addShots(jj.shot);
+                      // The page the server read stays held: the next question about what it sees
+                      // must be answered from this page, not from nothing.
+                      if (jj.page && (jj.page.url || jj.page.text)) {
+                        try {
+                          PG.url = String(jj.page.url || PG.url || '');
+                          PG.title = String(jj.page.title || PG.title || '');
+                          PG.text = String(jj.page.text || '').slice(0, 6000);
+                          heldPage = { url: PG.url, title: PG.title, text: PG.text, at: now() };
+                        } catch (e) {}
+                      }
                       if (jj.done) ok = true;
                       if (jj.error) err = jj.msg || "خطأ";
                     } catch (e) {}
@@ -2183,6 +2195,25 @@ async function pgDo(cmd, arg) {
 /* Accessibility is out of the product. Every device-side page command passes through here and is
    refused: nothing reads his screen, nothing taps on his phone, and no flow can quietly start using
    the service again. Browsing happens on the server. */
+/* The page the app is holding right now, kept across turns. */
+let heldPage = null;
+
+/* Last line of defence: the sentence about his screen must never reach him, whatever the model
+   says. It is replaced with the truth — the page it holds, or an offer to open one. */
+const SCREEN_TALK = /(مش شايف|مش بشوف|شاشتك|شاشة الموبايل|شريط التحكم|control bar)/i;
+function screenTalkLine() {
+  const p = heldPage && (heldPage.url || heldPage.text) ? heldPage : (PG && (PG.url || PG.text) ? { url: PG.url, title: PG.title, text: PG.text } : null);
+  if (p && p.url) {
+    return 'أنا ماسك الصفحة دي دلوقتي: ' + String(p.title || p.url) + ' (' + String(p.url) + '). أقدر أقولك اللي فيها، وأدوس على أي حاجة فيها لو عايز.';
+  }
+  return 'مفيش صفحة مفتوحة عندي دلوقتي. أقولهالي وأنا أفتحها وأوصفلك اللي فيها.';
+}
+function guardScreenTalk(text) {
+  const t = String(text || '');
+  if (!SCREEN_TALK.test(t)) return t;
+  return t.split(/\n+/).filter((l) => !SCREEN_TALK.test(l)).join('\n').trim() || screenTalkLine();
+}
+
 const BLOCKED_NATIVE = ["pageCmd", "startOverlay", "stopOverlay", "seeScreen", "startWatch", "captureScreen"];
 function blockDevicePageCmds() {
   try {
