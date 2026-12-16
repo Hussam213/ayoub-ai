@@ -2201,6 +2201,9 @@ async function aReady() {
 async function aTree() {
   try { const N = window.Native; if (!N || !N.pageCmd) return ""; PG.on = true; PG.dead = null; PG.text = ""; N.pageCmd("atree", ""); for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 250)); if (!PG.on) break; } PG.on = false; return String(PG.text || ""); } catch (e) { return ""; }
 }
+async function aType(index, value) {
+  try { const N = window.Native; if (!N || !N.pageCmd) return false; PG.on = true; PG.dead = null; N.pageCmd("atype", JSON.stringify({ i: index, t: String(value == null ? "" : value) })); for (let i = 0; i < 10; i++) { await new Promise((r) => setTimeout(r, 250)); if (!PG.on) break; } PG.on = false; return !PG.dead; } catch (e) { return false; }
+}
 async function aTap(index) {
   try { const N = window.Native; if (!N || !N.pageCmd) return false; PG.on = true; PG.dead = null; N.pageCmd("atap", String(index)); for (let i = 0; i < 10; i++) { await new Promise((r) => setTimeout(r, 250)); if (!PG.on) break; } PG.on = false; return !PG.dead; } catch (e) { return false; }
 }
@@ -2241,6 +2244,36 @@ async function runSiteSignIn(e) {
     if (accOn) {
       const tree = await aTree();
       diagAdd("atree", normHost(host), tree.replace(/\n/g, " || ").slice(0, 500), "");
+      const hasPw = /\|Password/i.test(tree) || /field\|[^|]*password/i.test(tree);
+      if (hasPw) {
+        // The form is there: fill it on the nodes themselves, then press the button.
+        const rows = tree.split("\n").filter((l) => l.indexOf("|") > 0);
+        let userIdx = -1, passIdx = -1, goIdx = -1;
+        for (const row of rows) {
+          const p = row.split("|");
+          const i = parseInt(p[0], 10);
+          const kind = String(p[1] || "").toLowerCase();
+          const label = String(p[2] || "").toLowerCase();
+          if (isNaN(i)) continue;
+          if (kind.indexOf("field") >= 0 && passIdx < 0 && (label.indexOf("password") >= 0 || label.indexOf("pass") >= 0)) passIdx = i;
+          else if (kind.indexOf("field") >= 0 && userIdx < 0 && (label.indexOf("id") >= 0 || label.indexOf("login") >= 0 || label.indexOf("user") >= 0 || label === "")) userIdx = i;
+          if (goIdx < 0 && /^\s*login\s*$/i.test(String(p[2] || ""))) goIdx = i;
+        }
+        diagAdd("afill-pick", normHost(host), "user=" + userIdx + " pass=" + passIdx + " go=" + goIdx, "");
+        if (userIdx >= 0) { const ok = await aType(userIdx, e.user || ""); diagAdd("afill-user", normHost(host), "ok=" + (ok ? "1" : "0"), ""); }
+        if (passIdx >= 0) { const ok = await aType(passIdx, e.pass || ""); diagAdd("afill-pass", normHost(host), "ok=" + (ok ? "1" : "0"), ""); }
+        if (goIdx >= 0) {
+          const ok = await aTap(goIdx);
+          diagAdd("afill-go", normHost(host), "ok=" + (ok ? "1" : "0"), "");
+          await new Promise((r) => setTimeout(r, 4000));
+          const t3 = await aTree();
+          diagAdd("afill-after", normHost(host), t3.replace(/\n/g, " || ").slice(0, 400), "");
+          const stillPw = /\|Password/i.test(t3);
+          sayVerdict(host, stillPw ? "needslogin" : (t3.length > 400 ? "signedin" : "unknown"),
+            "acc pw=" + (stillPw ? "1" : "0") + " nodes=" + (t3.match(/\n/g) || []).length);
+        }
+        return true;
+      }
       if (!/field\|[^|]*password/i.test(tree) && !/\|Password/i.test(tree)) {
         const idx = aPick(tree, ["learning login", "تسجيل الدخول للتعلم", "login", "دخول"]);
         diagAdd("apick", normHost(host), "idx=" + idx, "");

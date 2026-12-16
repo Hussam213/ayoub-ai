@@ -172,6 +172,18 @@ public class Page {
             out("atree", t.indexOf("service=off") < 0, "", url(), title(), t, "", "");
             return;
         }
+        if (cmd.equals("atype")) {
+            int idx = 0; String val = "";
+            try {
+                org.json.JSONObject o = new org.json.JSONObject(String.valueOf(arg));
+                idx = o.optInt("i", 0);
+                val = o.optString("t", "");
+            } catch (Throwable x) { }
+            String r = TapSvc.type(idx, val);
+            diag("atype", "i=" + idx + " " + r);
+            out("atype", r.startsWith("typed=1"), r, url(), title(), "", "", "");
+            return;
+        }
         if (cmd.equals("atap")) {
             int idx = 0;
             try { idx = Integer.parseInt(String.valueOf(arg).trim()); } catch (Throwable x) { idx = 0; }

@@ -97,6 +97,35 @@ public class TapSvc extends AccessibilityService {
         }
     }
 
+    /** Set the text on a node itself: the same route the tap uses, not a WebView field. */
+    public static String type(int index, String value) {
+        TapSvc s = live;
+        if (s == null) return "service=off";
+        try {
+            AccessibilityNodeInfo root = s.getRootInActiveWindow();
+            if (root == null) return "root=none";
+            List<AccessibilityNodeInfo> found = new ArrayList<AccessibilityNodeInfo>();
+            collect(root, found, 0);
+            if (index < 0 || index >= found.size()) return "no-node index=" + index + " of " + found.size();
+            AccessibilityNodeInfo n = found.get(index);
+            boolean ok = false;
+            try {
+                android.os.Bundle b = new android.os.Bundle();
+                b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value == null ? "" : value);
+                ok = n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+            } catch (Throwable t) { }
+            if (!ok) {
+                try { n.performAction(AccessibilityNodeInfo.ACTION_FOCUS); } catch (Throwable t) { }
+                try {
+                    android.os.Bundle b2 = new android.os.Bundle();
+                    b2.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value == null ? "" : value);
+                    ok = n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b2);
+                } catch (Throwable t) { }
+            }
+            return "typed=" + (ok ? 1 : 0) + " index=" + index + " len=" + (value == null ? 0 : value.length());
+        } catch (Throwable t) { return "err=" + t.getClass().getSimpleName(); }
+    }
+
     private static void collect(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, int depth) {
         if (n == null || depth > 24 || out.size() >= 200) return;
         try {
