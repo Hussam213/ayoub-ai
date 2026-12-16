@@ -45,9 +45,15 @@ t("the profile and the vault ride along as context, never as a bubble",
 t("no empty bubble is ever drawn",
   app.includes("function stripContext") && app.includes("دي الصورة."));
 
-console.log(fail ? `\n${fail} failed` : `\nall ${pass} behaviour cases passed`);
-process.exit(fail ? 1 : 0);
+
 
 // 10. The same failure kept coming back and nothing was learned from it.
 t("a repeated failure becomes a proposal in his words, never a silent change",
   app.includes("function watchFailure") && app.includes("proposalLine") && app.includes("it proposes, he decides"));
+
+// 10. The same failure kept coming back and nothing was learned from it.
+t("a repeated failure becomes a proposal in his words, never a silent change",
+  app.includes("function watchFailure") && app.includes("proposalLine") && app.includes("it proposes, he decides"));
+
+console.log(fail ? `\n${fail} failed` : `\nall ${pass} behaviour cases passed`);
+process.exit(fail ? 1 : 0);
