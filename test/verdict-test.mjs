@@ -56,7 +56,9 @@ const check = (n, p, x) => cases.push([n, p, x]);
 {
   const h = harness();
   h.api.onSiteFact({ kind: 'submitted', detail: 'me-portal.qureo.education|pw=1;len=800;url=https://me-portal.qureo.education/login' });
-  check('a submit starts a page check, not a sentence', h.cmds.length === 1 && h.cmds[0][0] === 'open' && h.said.length === 0, JSON.stringify([h.cmds, h.said]));
+  check('a submit says nothing yet', h.said.length === 0, JSON.stringify(h.said));
+  await new Promise((r) => setTimeout(r, 2700));   // the sign-in path gets its chance first
+  check('then a page check starts', h.cmds.length === 1 && h.cmds[0][0] === 'open', JSON.stringify(h.cmds));
   h.api.onPageResult('open', true, '', 'https://me-portal.qureo.education/login', 'QUREO', 'x'.repeat(300), 'field: email\npassword: كلمة المرور', '');
   check('a password field still there means not signed in', h.said.length === 1 && h.said[0] === 'الدخول على me-portal.qureo.education مانجحش.', JSON.stringify(h.said));
 }
@@ -65,6 +67,7 @@ const check = (n, p, x) => cases.push([n, p, x]);
 {
   const h = harness();
   h.api.onSiteFact({ kind: 'submitted', detail: 'portal.example.com|url=https://portal.example.com/dashboard' });
+  await new Promise((r) => setTimeout(r, 2700));
   h.api.onPageResult('open', true, '', 'https://portal.example.com/dashboard', 'Dashboard', 'y'.repeat(900), 'link: Courses\nbutton: Sign out', '');
   check('a dashboard with content and no password field means signed in', h.said.length === 1 && /شغال\.$/.test(h.said[0]), JSON.stringify(h.said));
 }
@@ -73,6 +76,7 @@ const check = (n, p, x) => cases.push([n, p, x]);
 {
   const h = harness();
   h.api.onSiteFact({ kind: 'submitted', detail: 'portal.example.com|url=https://portal.example.com/settings/security' });
+  await new Promise((r) => setTimeout(r, 2700));
   h.api.onPageResult('open', true, '', 'https://portal.example.com/settings/security', 'Security', 'z'.repeat(900), 'password: Current password\nbutton: Save', '');
   check('a password field on a settings page is not "failed"', h.said.length === 1 && /مش عارف/.test(h.said[0]), JSON.stringify(h.said));
 }
@@ -90,6 +94,7 @@ const check = (n, p, x) => cases.push([n, p, x]);
 {
   const h = harness();
   h.api.onSiteFact({ kind: 'submitted', detail: 'example.com|url=https://example.com/' });
+  await new Promise((r) => setTimeout(r, 2700));
   h.api.onPageResult('open', true, '', 'https://example.com/', 'Example', 'short', 'link: More', '');
   check('no evidence means an honest unknown', h.said.length === 1 && /مش عارف الدخول على example\.com نجح ولا لأ\./.test(h.said[0]), JSON.stringify(h.said));
 }
@@ -98,6 +103,7 @@ const check = (n, p, x) => cases.push([n, p, x]);
 {
   const h = harness();
   h.api.onSiteFact({ kind: 'submitted', detail: 'example.com|url=https://example.com/' });
+  await new Promise((r) => setTimeout(r, 2700));
   h.api.onPageResult('open', false, 'الصفحة مفتحتش', '', '', '', '', '');
   check('a failed check is an honest unknown', h.said.length === 1 && /مش عارف/.test(h.said[0]), JSON.stringify(h.said));
 }

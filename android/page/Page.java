@@ -39,7 +39,18 @@ import java.io.ByteArrayOutputStream;
    A page that never settles, or a name that is not on the page, is one short sentence, never
    silence. */
 public class Page {
-    private static final int CAP_PX = 8000;   // a page taller than this is captured down to here
+    private static final int CAP_PX = 8000;
+
+    /* How tall a capture this phone can afford: a quarter of the heap, at 720 pixels wide.
+       A low-memory phone gets a smaller picture, not a failed one. */
+    private static int capPx() {
+        try {
+            Runtime r = Runtime.getRuntime();
+            long budget = (r.maxMemory() - (r.totalMemory() - r.freeMemory())) / 4;
+            int rows = (int) Math.max(600, Math.min(CAP_PX, budget / (720 * 4)));
+            return rows;
+        } catch (Throwable t) { return 2400; }
+    }   // a page taller than this is captured down to here
     private static WebView view;
     private static Activity act;
     private static final Handler h = new Handler(Looper.getMainLooper());
@@ -418,7 +429,7 @@ public class Page {
                     public void onReceiveValue(String v) {
                         int doc = 0;
                         try { doc = Integer.parseInt(unq(v).trim()); } catch (Throwable t) {}
-                        int want = Math.max(hei, Math.min(CAP_PX, doc > 0 ? doc : hei));
+                        int want = Math.max(hei, Math.min(capPx(), doc > 0 ? doc : hei));
                         try {
                             ViewGroup.LayoutParams lp = view.getLayoutParams();
                             lp.height = want;
@@ -428,6 +439,7 @@ public class Page {
                             h[0] = want;
                         } catch (Throwable t) {}
                         try { out[0] = snap(h[0]); } catch (Throwable t) { out[0] = null; }
+                        if (out[0] == null) { try { out[0] = snap(hei); } catch (Throwable t) { out[0] = null; } }
                         try {
                             ViewGroup.LayoutParams lp2 = view.getLayoutParams();
                             lp2.height = hei;
@@ -497,7 +509,7 @@ public class Page {
             full.recycle();
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        outBmp.compress(Bitmap.CompressFormat.JPEG, 62, out);
+        full.compress(Bitmap.CompressFormat.JPEG, 62, out);
         outBmp.recycle();
         byte[] bytes = out.toByteArray();
         if (bytes.length < 2500) return null;

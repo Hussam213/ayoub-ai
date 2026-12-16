@@ -7706,7 +7706,9 @@ function verifySignIn(host, url) {
   PGV.timer = setTimeout(function () {
     if (PGV.on) { PGV.on = false; sayVerdict(PGV.host, "unknown", "الصفحة ماردّتش على الفحص"); }
   }, 40000);
-  try { N.pageCmd("open", target); } catch (e) { PGV.on = false; return false; }
+  // Give the sign-in path its own verdict first: a fresh load without that context can read a
+  // working sign-in as a failure, and a wrong "failed" is the worst answer here.
+  try { setTimeout(function () { try { if (PGV.on && !(PGV.native && PGV.native.host === PGV.host)) N.pageCmd("open", target); } catch (e) {} }, 2500); } catch (e) { PGV.on = false; return false; }
   return true;
 }
 
