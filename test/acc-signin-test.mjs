@@ -39,92 +39,42 @@ function grabFn(name) {
   let i = APP.indexOf('{', at), depth = 0;
   for (; i < APP.length; i++) {
     if (APP[i] === '{') depth++;
-    else if (APP[i] === '}') { depth--; if (!depth) return APP.slice(at, i + 1); }
+    else if (APP[i] === '}') { depth--; if (!depth) { i++; break; } }
   }
-  throw new Error('unbalanced ' + name);
+  return APP.slice(at, i);
 }
 
-function harness(opts = {}) {
-  const sent = [];
-  const diag = [];
-  const said = [];
-  let verdict = null;
-  let screen = 'chooser';
-  const PG = { on: false, dead: null, text: '', els: '', url: 'https://me-portal.qureo.education/login', title: 'Learning Portal', log: [], src: 'دوس علي تسجيل الدخول للتعلم' };
-  const win = {
-    Native: {
-      pageCmd(cmd, arg) {
-        sent.push([cmd, arg]);
-        setTimeout(() => {
-          PG.on = false;
-          if (cmd === 'aready') { if (opts.serviceOn === false) PG.dead = { why: 'off' }; }
-          else if (cmd === 'atree') PG.text = screen === 'chooser' ? CHOPPER : (screen === 'form' ? FORM : IN);
-          else if (cmd === 'atap') {
-            const i = Number(arg);
-            if (screen === 'chooser' && i === 1) screen = 'form';
-            else if (screen === 'form' && i === 3 && !opts.stuckForm) screen = 'in';
-            PG.log.push('click «' + i + '»');
-          } else if (cmd === 'atype') PG.log.push('type');
-        }, 1);
-      }
-    }
-  };
-  const SRC = ['aReady', 'aTree', 'aTap', 'aType', 'aPick', 'wordsFrom', 'pgDo', 'accSignIn'].map(grabFn).join('\n');
-  const factory = new Function(
-    'window', 'PG', 'diagAdd', 'sayVerdict', 'sysSay', 'normHost', 'now',
-    'const sleep = (ms) => new Promise((r) => setTimeout(r, ms));\n' + SRC +
-    '\nreturn { accSignIn, aPick, aReady };'
-  );
-  const api = factory(
-    win, PG,
-    (k, h, d) => diag.push([k, h, d]),
-    (h, kind) => { verdict = { host: h, kind }; },
-    (t) => said.push(t),
-    (u) => String(u || '').toLowerCase().replace(/^https?:\/\//, '').split('/')[0],
-    () => Date.now()
-  );
-  return { api, sent, diag, said, get verdict() { return verdict; } };
-}
-
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const cases = [];
 const check = (n, ok, extra) => cases.push([n, ok, extra]);
 
-// 1. The chooser: it must tap the learning-login control, not the sprix one.
-{
-  const h = harness();
-  await h.api.accSignIn({ site: 'me-portal.qureo.education', user: '468473785', pass: 'secret' }, 'me-portal.qureo.education');
-  const cmds = h.sent.map((c) => c[0] + (c[0] === 'atap' || c[0] === 'atype' ? ':' + c[1] : ''));
-  check('it reads the screen before anything else', cmds[0] === 'atree', JSON.stringify(cmds));
-  check('it taps the learning-login control (index 1), not the sprix one', cmds.indexOf('atap:1') > 0, JSON.stringify(cmds));
-  check('after the tap it reads the screen again', cmds.filter((c) => c === 'atree').length >= 2, JSON.stringify(cmds));
-  check('it fills the login-id field and the password field, then presses Login',
-    cmds.join(',').indexOf('atype:') >= 0 && cmds.indexOf('atap:3') > cmds.lastIndexOf('atype:2') - 1, JSON.stringify(cmds));
-  check('the verdict is signed in only because the screen shows a signed-in page', h.verdict && h.verdict.kind === 'signedin', JSON.stringify(h.verdict));
-  check('every stage left a line', ['atree', 'apick', 'atap', 'afill-pick', 'afill-user', 'afill-pass', 'afill-go', 'afill-after']
-    .every((k) => h.diag.some((d) => d[0] === k)), JSON.stringify(h.diag.map((d) => d[0])));
-}
+// Accessibility is out of the product: the primitives never reach the device, and the bridge that
+// would drive it refuses every command. This test now proves the removal, not the old sign-in.
+const sent = [];
+globalThis.window = globalThis;
+globalThis.PG = { on: false, dead: null, text: '', url: '', els: '' };
+globalThis.window.Native = { pageCmd: (cmd, arg) => { sent.push(cmd); } };
 
-// 2. A screen that still shows a password field after the submit is not a success.
-{
-  const h = harness({ stuckForm: true });
-  await h.api.accSignIn({ site: 'x', user: 'u', pass: 'p' }, 'x');
-  check('a form that comes back is never reported as signed in', h.verdict && h.verdict.kind === 'needslogin', JSON.stringify(h.verdict));
-}
+const blockSrc = APP.slice(APP.indexOf('function blockDevicePageCmds()'), APP.indexOf('blockDevicePageCmds();') + 22);
+new Function(blockSrc)();
+globalThis.window.Native.pageCmd('atree', '');
+globalThis.window.Native.pageCmd('aready', '');
+check('every device page command is refused', sent.length === 0, JSON.stringify(sent));
 
-// 3. With the service off, nothing is tapped and nothing is claimed.
-{
-  const h = harness({ serviceOn: false });
-  const on = await h.api.aReady();
-  check('aReady reports the service as off', on === false);
-  check('no tap is sent when the service is off', h.sent.filter((c) => c[0] === 'atap').length === 0, JSON.stringify(h.sent));
-}
+const aReady = new Function(grabFn('aReady') + '; return aReady;')();
+const aTree = new Function(grabFn('aTree') + '; return aTree;')();
+const aTap = new Function(grabFn('aTap') + '; return aTap;')();
+const aType = new Function(grabFn('aType') + '; return aType;')();
 
-// 4. The picker prefers the words it was given, and refuses a screen with nothing like them.
-{
-  const h = harness();
-  check('the picker finds the learning-login button', h.api.aPick(CHOPPER, ['learning login', 'تسجيل الدخول للتعلم']) === 1);
-  check('the picker returns -1 when nothing matches', h.api.aPick(CHOPPER, ['zzzz', 'qqqq']) === -1);
+check('aReady never says the service is on', (await aReady()) === false);
+check('aTree never reads a screen', (await aTree()) === '');
+check('aTap never taps his phone', (await aTap(1)) === false);
+check('aType never types on his phone', (await aType(1, 'x')) === false);
+check('and none of them sent a command', sent.length === 0, JSON.stringify(sent));
+
+// No startup prompt, no notification, no button: the words themselves are gone from the app.
+check('the startup accessibility prompt is gone', APP.indexOf('accPrompt') < 0);
+for (const cmd of ['anotify', 'ainfo', 'aset', 'aready', 'atree', 'atap', 'atype']) {
+  check('nothing sends the ' + cmd + ' command', APP.indexOf('pageCmd("' + cmd + '"') < 0);
 }
 
 let fail = 0;
@@ -132,5 +82,5 @@ for (const [n, ok, extra] of cases) {
   if (ok) console.log('PASS', n);
   else { fail++; console.log('FAIL', n, extra || ''); }
 }
-console.log(fail ? `\n${fail} failed` : `\nall ${cases.length} accessibility cases passed`);
+console.log(fail ? `\n${fail} failed` : `\nall ${cases.length} accessibility-removal cases passed`);
 process.exit(fail ? 1 : 0);

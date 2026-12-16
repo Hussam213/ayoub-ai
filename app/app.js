@@ -1197,14 +1197,9 @@ function sheetServerPages() {
   };
 }
 
-/* When the app comes up, say it once if the service is off. */
-try {
-  if (typeof onAuthStateChanged === "function") {
-    let accDone = false;
-    const accOnce = () => { if (accDone) return; accDone = true; setTimeout(() => { try { accPrompt(); } catch (e) {} }, 4000); };
-    try { setTimeout(accOnce, 6000); } catch (e) {}
-  }
-} catch (e) {}
+/* Accessibility is out of the product: no prompt on startup, no notification, no button.
+   Browsing happens on the server. The service class stays dormant in the manifest so installs keep
+   working, and nothing in the app ever asks about it again. */
 
 function settingsGo(k) {
   if (k === "account") return sheetAccount();
@@ -2198,44 +2193,49 @@ async function pgDo(cmd, arg) {
 
 /* The accessibility route: read the active window's controls, then tap one for real. A real tap
    is what a person does, and it is what a page inside a real browser answers to. */
-/* The switch he has to turn once. Said in the chat the moment the app opens, with a button that
-   goes to this app's own accessibility screen rather than the top of Settings. */
-async function accPrompt() {
+/* Accessibility is out of the product. Every device-side page command passes through here and is
+   refused: nothing reads his screen, nothing taps on his phone, and no flow can quietly start using
+   the service again. Browsing happens on the server. */
+function blockDevicePageCmds() {
   try {
     const N = window.Native;
-    if (!N || !N.pageCmd) return;
-    const on = await aReady();
-    // The notification follows the same truth: raised while it is off, cleared the moment it is on.
-    try { if (window.Native && window.Native.pageCmd) window.Native.pageCmd("anotify", ""); } catch (e) {}
-    if (on) { try { S.meta = { ...S.meta, accTold: 0 }; } catch (e) {} return; }
-    // Once a day, not on every open: a reminder that repeats becomes noise.
-    const last = Number((S.meta && S.meta.accTold) || 0);
-    if (now() - last < 86400000) return;
-    try { await saveMeta({ accTold: now() }); } catch (e) {}
-    await sysSay("خدمة إمكانية الوصول مقفولة، ومن غيرها مش هقدر أقرا الشاشة وأدوس. شغّلها من الزرار ده. ولو ظهرلك Restricted setting، روح للإعدادات ← التطبيقات ← Aybo ← الثلاث نقط ← السماح بالإعدادات المقيّدة، وبعدها شغّل الخدمة.");
-    sheet("شغّل إمكانية الوصول",
-      '<div class="empty">من غير الخدمة دي التطبيق مش بيقدر يقرا الشاشة ولا يدوس زرار. لو ظهرلك <b>Restricted setting</b>، دوّر على السماح من صفحة التطبيق الأول.</div>' +
-      '<button class="srow" id="accInfo"><span class="ic">⚙️</span><span>افتح صفحة التطبيق (السماح بالإعدادات المقيّدة)</span></button>' +
-      '<button class="srow" id="accGo"><span class="ic">🔓</span><span>افتح إعدادات إمكانية الوصول</span></button>');
-    const bi = document.getElementById("accInfo");
-    if (bi) bi.onclick = () => { try { window.Native.pageCmd("ainfo", ""); } catch (e) {} closeSheet(); };
-    const b = document.getElementById("accGo");
-    if (b) b.onclick = () => { try { window.Native.pageCmd("aset", ""); } catch (e) {} closeSheet(); };
+    if (!N || typeof N.pageCmd !== "function" || N.__pageBlocked) return;
+    N.pageCmd = function () { return false; };
+    N.__pageBlocked = true;
   } catch (e) {}
 }
+blockDevicePageCmds();
+try { setTimeout(blockDevicePageCmds, 1500); setTimeout(blockDevicePageCmds, 5000); } catch (e) {}
 
-async function aReady() {
-  try { const N = window.Native; if (!N || !N.pageCmd) return false; PG.on = true; PG.dead = null; N.pageCmd("aready", ""); for (let i = 0; i < 8; i++) { await new Promise((r) => setTimeout(r, 250)); if (!PG.on) break; } PG.on = false; return !PG.dead; } catch (e) { return false; }
+/* Kept defined so no flow throws; they never touch the device. */
+async function aReady() { return false; }
+
+/* The accessibility check answers on the same channel as a page action, but it is not one. It gets
+   its own readable line — this is the line that proved the detection right — and never enters the
+   page plan, and never shows a raw command name. */
+let accLast = null;
+function accLine(ok, svc) {
+  const state = ok ? "شغالة" : "مقفولة";
+  const detail = String(svc || "").trim();
+  try { diagAdd("acc", "", "on=" + (ok ? "1" : "0") + (detail ? " has=" + detail : ""), ""); } catch (e) {}
+  if (accLast === state && ok) return;      // one line per change while it is on
+  accLast = state;
+  try { sysSay("فحص الخدمة: " + state + (detail ? " — " + detail : "")); } catch (e) {}
 }
-async function aTree() {
-  try { const N = window.Native; if (!N || !N.pageCmd) return ""; PG.on = true; PG.dead = null; PG.text = ""; N.pageCmd("atree", ""); for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 250)); if (!PG.on) break; } PG.on = false; return String(PG.text || ""); } catch (e) { return ""; }
-}
-async function aType(index, value) {
-  try { const N = window.Native; if (!N || !N.pageCmd) return false; PG.on = true; PG.dead = null; N.pageCmd("atype", JSON.stringify({ i: index, t: String(value == null ? "" : value) })); for (let i = 0; i < 10; i++) { await new Promise((r) => setTimeout(r, 250)); if (!PG.on) break; } PG.on = false; return !PG.dead; } catch (e) { return false; }
-}
-async function aTap(index) {
-  try { const N = window.Native; if (!N || !N.pageCmd) return false; PG.on = true; PG.dead = null; N.pageCmd("atap", String(index)); for (let i = 0; i < 10; i++) { await new Promise((r) => setTimeout(r, 250)); if (!PG.on) break; } PG.on = false; return !PG.dead; } catch (e) { return false; }
-}
+
+const _onPageResultAcc = window.onPageResult;
+window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
+  if (cmd === "aready") {
+    try { if (!ok) PG.dead = { why: String(why || "") }; PG.on = false; } catch (e) {}
+    try { accLine(!!ok, els || text); } catch (e) {}
+    return;
+  }
+  return _onPageResultAcc.apply(this, arguments);
+};
+
+async function aTree() { return ""; }
+async function aType(index, value) { return false; }
+async function aTap(index) { return false; }
 /* Pick the control whose words best match, from what the screen actually shows. */
 function aPick(tree, words) {
   const rows = String(tree || "").split("\n").filter((l) => l.indexOf("|") > 0);
