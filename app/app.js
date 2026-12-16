@@ -2276,7 +2276,11 @@ async function accSignIn(e, host) {
     const t3 = await aTree();
     diagAdd("afill-after", host, t3.replace(/\n/g, " || ").slice(0, 400), "");
     const stillPw = /\|Password/i.test(t3);
-    sayVerdict(host, stillPw ? "needslogin" : (t3.length > 400 ? "signedin" : "unknown"), "acc pw=" + (stillPw ? "1" : "0"));
+    // Signed in needs evidence: no password field, a screen with real content, and none of the
+    // chooser's own words. Anything less is «مش متأكد», never a success.
+    const chooser = /Go to Learning Login|Where would you like to go|تسجيل الدخول للتعلم/i.test(t3);
+    const signedIn = !stillPw && !chooser && t3.replace(/\s+/g, "").length > 150;
+    sayVerdict(host, stillPw ? "needslogin" : (signedIn ? "signedin" : "unknown"), "acc pw=" + (stillPw ? "1" : "0") + " chooser=" + (chooser ? "1" : "0"));
   }
   return true;
 }
