@@ -23,4 +23,14 @@ for m in "$@"; do
   n=$(unzip -p "$APK" classes.dex | strings | grep -c -- "$m" || true)
   [ "$n" -gt 0 ] || fail "native marker '$m' is not in classes.dex"
 done
-echo "GATE OK: $CODE/$NAME carries its assets and every native marker"
+# The manifest and the binary must describe the same release: the 2.11 push shipped the APK a
+# moment before version.json carried its hash.
+VJ="app/version.json"
+[ -f "$VJ" ] || fail "no $VJ"
+vcode=$(python3 -c "import json;print(json.load(open('$VJ'))['code'])")
+vname=$(python3 -c "import json;print(json.load(open('$VJ'))['name'])")
+vsha=$(python3 -c "import json;print(json.load(open('$VJ'))['sha256'])")
+[ "$vcode" = "$CODE" ] || fail "version.json code $vcode is not $CODE"
+[ "$vname" = "$NAME" ] || fail "version.json name $vname is not $NAME"
+[ "$vsha" = "$(sha256sum "$APK" | cut -d' ' -f1)" ] || fail "version.json sha256 does not match the APK"
+echo "GATE OK: $CODE/$NAME carries its assets and every native marker, and version.json matches the APK"
