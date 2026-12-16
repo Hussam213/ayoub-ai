@@ -627,7 +627,15 @@ let lastAiId = "";
 async function aiSay(text, media) {
   // An internal limit is the app's business, not an answer: it goes out once as an app line and
   // never as the assistant's own words. And the same sentence twice in a row is one message.
-  const body = String(text || "").trim();
+  let body = String(text || "").trim();
+  // Every path ends here, including the server path and any fallback, so the rule is enforced
+  // once, at the last gate: a sign-in is never called successful without the app's own verdict.
+  if (/(الدخول[^\n]{0,120}نجح|تم\s*(?:تسجيل\s*)?الدخول|اتسجلت|سجلت\s*بياناتك|signed in successfully)/i.test(body)) {
+    let ok = false;
+    try { const v = PGV && PGV.said; ok = !!(v && v.kind === "signedin" && now() - v.at < 120000); } catch (e) {}
+    if (!ok) body = body.replace(/[^\n]*(?:الدخول[^\n]{0,120}نجح|تم\s*(?:تسجيل\s*)?الدخول|اتسجلت|سجلت\s*بياناتك|signed in successfully)[^\n]*/g,
+      "مش متأكد إن الدخول نجح — التطبيق بيقولي لما يتأكد.");
+  }
   if (/(حد الرسايل|وصلت لحد|rate limit|too many requests)/i.test(body)) {
     try { await sysSay(body); } catch (e) {}
     return "";
@@ -784,10 +792,10 @@ function stripContext(text) {
   if (!out) return "";
   // A sign-in is only ever called successful by the app's own verdict. If the model claims one
   // without that line behind it, the claim is replaced with the honest sentence.
-  if (/(الدخول[^\n]{0,24}نجح|تم\s*(?:تسجيل\s*)?الدخول|اتسجلت|سجلت\s*الدخول)/.test(out)) {
+  if (/(الدخول[^\n]{0,120}نجح|تم\s*(?:تسجيل\s*)?الدخول|اتسجلت|سجلت\s*الدخول|سجلت\s*بياناتك)/.test(out)) {
     let ok = false;
     try { const v = PGV && PGV.said; ok = !!(v && v.kind === "signedin" && now() - v.at < 120000); } catch (e) {}
-    if (!ok) out = out.replace(/[^\n]*(?:الدخول[^\n]{0,24}نجح|تم\s*(?:تسجيل\s*)?الدخول|اتسجلت|سجلت\s*الدخول)[^\n]*/g,
+    if (!ok) out = out.replace(/[^\n]*(?:الدخول[^\n]{0,120}نجح|تم\s*(?:تسجيل\s*)?الدخول|اتسجلت|سجلت\s*الدخول|سجلت\s*بياناتك)[^\n]*/g,
       "مش متأكد إن الدخول نجح — التطبيق بيقولي لما يتأكد.");
   }
   return out;
