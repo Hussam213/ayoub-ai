@@ -29,7 +29,8 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.6;
 <div class="card" id="clickcard" style="display:none">
   <div class="row"><b>جرّب تدوس</b><span>اكتب رقم العنصر من اللستة اللي تحت ودوس «دوس عليه» — السيرفر بيدوس دوسة حقيقية ويوريك الصفحة بعدها.</span></div>
   <input id="idx" type="number" min="0" step="1" placeholder="رقم العنصر" style="margin-top:8px">
-  <button id="clk">دوس عليه</button>
+  <button id="clk">دوس عليه (بالرقم)</button>
+  <div class="el" style="margin-top:8px">الأساس بقى الدوسة بالإحداثيات: دوس على الصورة أو على أي سطر في قائمة العناصر. الرقم لسه موجود لو الإحداثية ضاعت.</div>
 </div>
 <div class="card" id="out"><pre>لسه مفيش نتيجة.</pre></div>
 <script>
@@ -39,7 +40,11 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, (c) => ({ 
 let LAST = { url: '', els: [] };
 function render(j) {
   const els = Array.isArray(j.els) ? j.els : [];
-  const shot = j.shot ? '<img alt="صورة الصفحة" src="data:image/jpeg;base64,' + j.shot + '">' : '<div class="el">مفيش صورة من الصفحة دي.</div>';
+  const shot = j.shot
+    ? '<img id="shotimg" alt="صورة الصفحة" style="cursor:crosshair" src="data:image/jpeg;base64,' + j.shot + '">' +
+      '<div class="el" style="color:#8a3b2e">دوس في أي مكان في الصورة — السيرفر هيدوس في نفس المكان بالظبط (' +
+      'مقاس الصفحة ' + ((j.viewport && j.viewport.w) || 0) + '×' + ((j.viewport && j.viewport.h) || 0) + ')</div>'
+    : '<div class="el">مفيش صورة من الصفحة دي.</div>';
   const tr = (Array.isArray(j.trace) && j.trace[0]) ? j.trace[0] : null;
   const changed = tr && typeof tr.changed === 'boolean'
     ? (tr.changed ? '<span class="ok">الصفحة اتغيرت</span>' : '<span class="bad">الصفحة مغيرتش</span>')
@@ -52,15 +57,26 @@ function render(j) {
     (changed ? row('آخر دوسة', changed) : '') +
     '<div class="shot">' + shot + '</div>' +
     '<div class="el"><b>العناصر كما تصل للموديل (' + els.length + ' عنصر، بنفس الأرقام):</b><br>' +
-      (els.length ? els.map((e) => '#' + e.i + ' · ' + esc(e.tag) + ' · ' + esc(e.t) + (e.href ? ' → ' + esc(e.href) : '')).join('<br>') : 'مفيش') +
+      (els.length ? els.map((e) => '<span class="elink" data-x="' + (e.x == null ? '' : e.x) + '" data-y="' + (e.y == null ? '' : e.y) + '" style="cursor:pointer">#' + e.i + ' · ' + esc(e.tag) + ' · ' + esc(e.t) + (e.href ? ' → ' + esc(e.href) : '') + (e.x != null ? ' · عند ' + e.x + ',' + e.y : '') + '</span>').join('<br>') : 'مفيش') +
       (els.length >= 80 ? '<br><span style="color:#8a3b2e">السيرفر بيرجّع أول 80 عنصر بس — الباقي متقصّ.</span>' : '') + '</div>' +
     '<div class="el"><b>النص كما يصل للموديل:</b> ' + String(j.textLen || (j.text || '').length) + ' حرف' +
       ((j.textLen || 0) > (j.text || '').length ? ' <span style="color:#8a3b2e">(السيرفر قصّه عند ' + (j.text || '').length + ')</span>' : '') +
       '</div><pre>' + esc(j.text || '') + '</pre>' +
     '<div class="el"><b>الحمولة كاملة (JSON):</b></div>' +
-    '<pre>' + esc(JSON.stringify({ ok: j.ok, mode: j.mode, url: j.url, title: j.title, textLen: j.textLen, els: j.els, trace: j.trace, hasPassword: j.hasPassword, ms: j.ms, shot: j.shot ? '[صورة ' + Math.round(j.shot.length / 1024) + ' كيلو]' : '' }, null, 2)) + '</pre>';
-  LAST = { url: j.url || LAST.url, els };
+    '<pre>' + esc(JSON.stringify({ ok: j.ok, mode: j.mode, url: j.url, title: j.title, textLen: j.textLen, els: j.els, trace: j.trace, viewport: j.viewport, hasPassword: j.hasPassword, ms: j.ms, shot: j.shot ? '[صورة ' + Math.round(j.shot.length / 1024) + ' كيلو]' : '' }, null, 2)) + '</pre>';
+  LAST = { url: j.url || LAST.url, els, viewport: j.viewport || { w: 0, h: 0 } };
   $('clickcard').style.display = 'block';
+  const im = $('shotimg');
+  if (im) im.onclick = (ev) => {
+    const r = im.getBoundingClientRect();
+    const vw = LAST.viewport.w || r.width, vh = LAST.viewport.h || r.height;
+    const x = Math.round((ev.clientX - r.left) * vw / r.width);
+    const y = Math.round((ev.clientY - r.top) * vh / r.height);
+    goXY(x, y);
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('.elink'), (n) => {
+    n.onclick = () => { const x = parseInt(n.getAttribute('data-x'), 10), y = parseInt(n.getAttribute('data-y'), 10); if (!isNaN(x) && !isNaN(y)) goXY(x, y); };
+  });
 }
 
 async function ask(url, steps) {
@@ -74,6 +90,14 @@ async function ask(url, steps) {
     await new Promise((k) => setTimeout(k, 1500 + i * 1500));
   }
   return j || { ok: false, error: 'مفيش رد من السيرفر' };
+}
+
+async function goXY(x, y) {
+  if (!LAST.url) return;
+  $('out').innerHTML = '<pre>بيدوس عند ' + x + ',' + y + '…</pre>';
+  const j = await ask(LAST.url, [{ a: 'clickxy', x, y }]);
+  if (!j.ok) { $('out').innerHTML = row('النتيجة', 'الدوسة ماحصلتش', 'bad') + row('الخطأ', esc(j.error || 'بدون تفاصيل'), 'bad'); return; }
+  render(j);
 }
 
 $('clk').onclick = async () => {
