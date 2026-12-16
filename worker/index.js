@@ -228,7 +228,7 @@ function cleanSteps(raw) {
   for (const s of list) {
     if (!s || typeof s !== 'object') continue;
     const a = String(s.a || '');
-    if (['type', 'click', 'press', 'wait', 'scroll'].indexOf(a) < 0) continue;
+    if (['type', 'click', 'press', 'wait', 'scroll', 'login'].indexOf(a) < 0) continue;
     const o = { a };
     if (typeof s.sel === 'string' && s.sel.length && s.sel.length <= 160 && !/['"`\n\\]/.test(s.sel)) o.sel = s.sel;
     if (typeof s.ph === 'string' && s.ph.length) o.ph = plain(s.ph).slice(0, 80);
@@ -264,6 +264,15 @@ function stepCode(steps, cred, shot) {
     if (s.sel) cs.push({ css: s.sel });
     if (s.ph) cs.push({ css: 'input[placeholder*="' + clean(s.ph) + '"], textarea[placeholder*="' + clean(s.ph) + '"]' });
     if (s.lbl) cs.push({ css: '[aria-label*="' + clean(s.lbl) + '"]' });
+    // "fill this site's saved login and submit" is a step the model can decide in the middle of a
+    // task, not only at the page's start. The password is decrypted here, typed into the page and
+    // never returned to anyone: the step only reports whether the page moved off its login form.
+    if (a === 'login') {
+      if (!cred || !cred.username || !cred.password) { out.push('bad(new Error("no saved login for this site"))'); continue; }
+      out.push('try{await page.fill(' + J('input[type=email], input[name*=user i], input[name*=email i], input[type=text]') + ',' + J(cred.username) + ',{timeout:T});}catch(e){}');
+      out.push('try{await page.fill(' + J('input[type=password]') + ',' + J(cred.password) + ',{timeout:T});try{await page.click(' + J('button[type=submit], input[type=submit]') + ',{timeout:T})}catch(e){await page.keyboard.press("Enter")}await page.waitForTimeout(3500)}catch(e){bad(e)}');
+      continue;
+    }
     if (a === 'type' && s.txt && cs.length) out.push('try{const l=await grab(' + J(cs) + ');await l.fill(' + J(s.txt) + ')}catch(e){bad(e)}');
     else if (a === 'click') {
       if (s.txt && s.txt.length <= 80) { cs.push({ role: 'button', text: s.txt }); cs.push({ role: 'link', text: s.txt }); cs.push({ text: s.txt }); }
