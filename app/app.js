@@ -583,9 +583,13 @@ async function drainPending() {
     S.pending.shift(); savePending();
     // The answer arrived, so a late failure is not his problem: no red label, no resend, no toast.
     if (!hasAnswer(job.msgId)) {
-      // The server path refused: the phone's own hidden browser is the fallback, so an action he
-      // asked for still gets done rather than turning into an apology.
-      try { if (serverPagesOn() && !job.paged && /https?:\/\/|دوس|افتح|اضغط|اكتب/i.test(String(job.text || ""))) { if (maybePageActNow(String(job.text || ""), true)) { S.states[job.msgId] = "sent"; saveStates(); return; } } } catch (e) {}
+      // No silent fallback: he must know which path ran. If the server could not be reached, that
+      // is said plainly, and the on-device path stays behind the switch where he put it.
+      try {
+        if (serverPagesOn() && /https?:\/\/|دوس|افتح|اضغط|اكتب/i.test(String(job.text || ""))) {
+          sysSay("السيرفر مش متاح دلوقتي، فالتصفح من الموبايل مشتغلش. لو عايزه من الموبايل شغّله من الإعدادات ← التصفح على السيرفر.");
+        }
+      } catch (e) {}
       S.states[job.msgId] = "failed"; saveStates();
       if (!S.msgs.some((m) => m.role === "ai" && (m.ts || 0) > (job.ts || 0))) {
         aiSay(aiFailLine(e && e.message));
@@ -889,6 +893,8 @@ async function aiReply(job) {
       // Model-only context for this turn: sent with it, never stored, never drawn, never exported.
       if (job.context) payload.messages.push({ role: "user", text: String(job.context) });
       // What is in the vault, so it can say what exists instead of guessing or asking him twice.
+      const planctx = pagePlanContext();
+      if (planctx) payload.messages.push({ role: "user", text: planctx });
       const vctx = vaultContext();
       if (vctx) payload.messages.push({ role: "user", text: vctx });
       // The device's own clock, so a turn composed elsewhere never guesses the date.
@@ -1143,7 +1149,7 @@ function openSettings() {
     ["connectors", "🔗", "الموصلات", isWrapper ? "جهات الاتصال والتقويم والموقع" : "في التطبيق بس"],
     ["vault", "🗄️", "الخزنة", isWrapper ? "" : "من تيليجرام"],
     ["notify", "🔔", "الإشعارات", Notification && Notification.permission === "granted" ? "شغالة" : "مقفولة"],
-    ["serverpages", "🌐", "التصفح على السيرفر", serverPagesOn() ? "شغال — السيرفر بيفتح ويدوس" : "مقفول — الموبايل بيعملها لحد ما يتجرّب"],
+    ["serverpages", "🌐", "التصفح على السيرفر", serverPagesOn() ? "شغال — السيرفر بيفتح ويدوس" : "مقفول — الموبايل بيعملها"],
     ["theme", "🎨", "المظهر", { system: "System", light: "Light", dark: "Dark" }[st.theme || "system"]],
     ["files", "📁", "الملفات", ""],
     ["signout", "🚪", "تسجيل الخروج", ""]
@@ -7781,6 +7787,33 @@ function pgSend(seq, cmd, arg) {
   catch (e) { PG.on = false; clearTimeout(PG.timer); sysSay("معرفت أكمل على الصفحة."); }
 }
 
+/* What the task is, where it is in it, what it expected and what it actually saw. The model reads
+   this on every turn, so it knows why it is clicking rather than clicking blind. */
+function pgPlanStart(label, steps, ask) {
+  PG.plan = {
+    goal: String(ask || label || "خطوات على الصفحة").slice(0, 200),
+    steps: steps.map((x) => x.a + (x.text ? " «" + String(x.text).slice(0, 40) + "»" : "") + (x.url ? " " + x.url : "")),
+    i: 0, expect: "", saw: "", at: now()
+  };
+}
+function pgPlanNote(expect, saw) {
+  try {
+    if (!PG.plan) return;
+    PG.plan.expect = String(expect || "").slice(0, 160);
+    PG.plan.saw = String(saw || "").slice(0, 160);
+    PG.plan.i = PG.i;
+  } catch (e) {}
+}
+function pagePlanContext() {
+  try {
+    const p = PG && PG.plan;
+    if (!p) return "";
+    return "[خطة التصفح — الهدف: " + p.goal + ". الخطوات: " + p.steps.join(" ثم ") +
+      ". الخطوة الحالية: " + (p.i + 1) + " من " + p.steps.length +
+      (p.expect ? ". المتوقع: " + p.expect : "") + (p.saw ? ". اللي حصل: " + p.saw : "") + "]";
+  } catch (e) { return ""; }
+}
+
 function pgStep(seq) {
   if (seq !== PG.seq || !PG.on) return;
   if (PG.i >= PG.steps.length) { if (PG.shot) { pgSend(seq, "shot", ""); return; } pgDone(seq); return; }
@@ -7852,6 +7885,7 @@ window.onPageResult = function (cmd, ok, why, href, title, text, els, shot) {
       return;
     }
     PG.log.push(cmd + (cmd === "click" ? " «" + String(why || "") + "»" : ""));
+    pgPlanNote("الصفحة تتغير أو العنصر يستجيب", cmd + " → " + String(href || "").replace(/^https?:\/\//, "").slice(0, 80));
     pgStep(PG.seq);
   } catch (e) { PG.on = false; }
 };
@@ -7860,6 +7894,8 @@ function pgRun(steps, shot, ask, url, label, src) {
   PG.on = true; PG.seq++; PG.steps = steps; PG.i = 0; PG.shot = !!shot;
   PG.ask = ask || ""; PG.url = url || ""; PG.label = label || ""; PG.text = ""; PG.els = "";
   PG.src = String(src || "").trim(); PG.log = []; PG.dead = null;
+  // The plan is written before the first click, so every later turn can see where it is and why.
+  pgPlanStart(label, steps, ask);
   const seq = PG.seq;
   clearTimeout(PG.timer);
   PG.timer = setTimeout(function () {
@@ -7873,7 +7909,9 @@ function pgRun(steps, shot, ask, url, label, src) {
    Off: the hidden browser on the phone does it, exactly as before. Either way the app only sends
    the words and shows what comes back. */
 function serverPagesOn() {
-  try { return !!(S.meta && S.meta.settings && S.meta.settings.serverPages === true); } catch (e) { return false; }
+  // Server-side browsing is how it works from the first launch; the switch is only an escape
+  // hatch to turn it off, never something he has to find and enable.
+  try { return !(S.meta && S.meta.settings && S.meta.settings.serverPages === false); } catch (e) { return true; }
 }
 
 /* "دوس على ابدأ": an action on the page, executed rather than described. */

@@ -64,7 +64,9 @@ function harness(opts) {
     },
     onSiteShot(b64, url, label, why, text) { shot = { b64, url, label, why, text }; }
   };
-  const S = { meta: { lastSite: o.lastSite || '' }, msgs: [], thread: null };
+  // These cases cover the on-device loop, which now lives behind the escape hatch: server-side
+  // browsing is the default, so the switch is off here on purpose.
+  const S = { meta: { lastSite: o.lastSite || '', settings: { serverPages: false } }, msgs: [], thread: null };
   const factory = new Function(
     'window', 'S', 'LAST_SITE', 'sysSay', '$', 'recordUserMessage', 'rememberSite', 'aiReply', 'nid', 'now', 'setDoc', 'signInIntent', 'maybeSiteSignInNow', 'addShot', 'diagAdd',
     SRC + '\nreturn { maybePageActNow, pgClauses, pgStepOf, pgTarget, PG };'
