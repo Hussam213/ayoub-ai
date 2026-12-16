@@ -2093,6 +2093,22 @@ function siteFromText(text) {
 function maybeSiteSignIn(askedText) {
   try {
     if (!signInIntent(askedText)) return;
+    // Every sign-in request lands here first, so the entry itself says it was reached: a silent
+    // fall-through was why four builds produced no line at all.
+    diagAdd("signin-entry", normHost(hostOfText(askedText)), "text=" + String(askedText).slice(0, 80), "");
+    // The accessibility route owns the sign-in when the service is on, before any other path.
+    (async () => {
+      try {
+        const accOn = await aReady();
+        diagAdd("acc", normHost(hostOfText(askedText)), "ready=" + (accOn ? "1" : "0"), "");
+        if (!accOn) { try { sysSay("خدمة الوصول مقفولة — شغّلها من الإعدادات ← إمكانية الوصول ← Ayoub Ai."); } catch (e) {} return; }
+        const e0 = savedLoginFor(askedText, normHost((PG && PG.url) || ""));
+        if (!e0) { try { sysSay("مفيش بيانات محفوظة للموقع ده، اكتبها مرة في الخزنة وأنا أسجّل."); } catch (err) {} return; }
+        const host0 = normHost(e0.site);
+        if (!PG.url) { await pgDo("open", "https://" + host0 + "/login"); }
+        await accSignIn(e0, host0);
+      } catch (e) { diagAdd("acc-fail", "", String((e && e.message) || e).slice(0, 120), ""); }
+    })();
     const pageHost = normHost((typeof PG !== "undefined" && PG && PG.url) || "");
     const e = savedLoginFor(askedText, pageHost);
     if (!V.key) {
@@ -2224,6 +2240,47 @@ function aPick(tree, words) {
   return bestScore >= 4 ? best : -1;
 }
 
+/* The whole sign-in on the accessibility route: read the screen, tap the control that leads to
+   the form, then fill the nodes themselves and press the button. One line per stage, always. */
+async function accSignIn(e, host) {
+  const tree = await aTree();
+  diagAdd("atree", host, tree.replace(/\n/g, " || ").slice(0, 500), "");
+  const hasPw = /\|Password/i.test(tree) || /field\|[^|]*password/i.test(tree);
+  if (!hasPw) {
+    const idx = aPick(tree, ["learning login", "تسجيل الدخول للتعلم", "login", "دخول"]);
+    diagAdd("apick", host, "idx=" + idx, "");
+    if (idx < 0) { sysSay("مفيش زرار دخول واضح على الشاشة."); return false; }
+    const ok = await aTap(idx);
+    await new Promise((r) => setTimeout(r, 2500));
+    diagAdd("atap", host, "idx=" + idx + " ok=" + (ok ? "1" : "0"), "");
+    return await accSignIn(e, host);
+  }
+  const rows = tree.split("\n").filter((l) => l.indexOf("|") > 0);
+  let userIdx = -1, passIdx = -1, goIdx = -1;
+  for (const row of rows) {
+    const p = row.split("|");
+    const i = parseInt(p[0], 10);
+    if (isNaN(i)) continue;
+    const kind = String(p[1] || "").toLowerCase();
+    const label = String(p[2] || "").toLowerCase();
+    if (kind.indexOf("field") >= 0 && passIdx < 0 && label.indexOf("pass") >= 0) passIdx = i;
+    else if (kind.indexOf("field") >= 0 && userIdx < 0 && (label.indexOf("id") >= 0 || label.indexOf("login") >= 0 || label.indexOf("user") >= 0 || label === "")) userIdx = i;
+    if (goIdx < 0 && /^\s*login\s*$/i.test(String(p[2] || ""))) goIdx = i;
+  }
+  diagAdd("afill-pick", host, "user=" + userIdx + " pass=" + passIdx + " go=" + goIdx, "");
+  if (userIdx >= 0) diagAdd("afill-user", host, "ok=" + ((await aType(userIdx, e.user || "")) ? "1" : "0"), "");
+  if (passIdx >= 0) diagAdd("afill-pass", host, "ok=" + ((await aType(passIdx, e.pass || "")) ? "1" : "0"), "");
+  if (goIdx >= 0) {
+    diagAdd("afill-go", host, "ok=" + ((await aTap(goIdx)) ? "1" : "0"), "");
+    await new Promise((r) => setTimeout(r, 4000));
+    const t3 = await aTree();
+    diagAdd("afill-after", host, t3.replace(/\n/g, " || ").slice(0, 400), "");
+    const stillPw = /\|Password/i.test(t3);
+    sayVerdict(host, stillPw ? "needslogin" : (t3.length > 400 ? "signedin" : "unknown"), "acc pw=" + (stillPw ? "1" : "0"));
+  }
+  return true;
+}
+
 async function runSiteSignIn(e) {
   if (!e) return false;
   let url = /^https?:\/\//.test(e.site) ? e.site : "https://" + e.site;
@@ -2241,7 +2298,8 @@ async function runSiteSignIn(e) {
     // Accessibility first when it is on: it sees the real window and taps for real.
     const accOn = await aReady();
     diagAdd("acc", normHost(host), "ready=" + (accOn ? "1" : "0"), "");
-    if (accOn) {
+    if (accOn) { await accSignIn(e, host); return true; }
+    if (false) {
       const tree = await aTree();
       diagAdd("atree", normHost(host), tree.replace(/\n/g, " || ").slice(0, 500), "");
       const hasPw = /\|Password/i.test(tree) || /field\|[^|]*password/i.test(tree);
