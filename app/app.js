@@ -7173,7 +7173,11 @@ function doShot(site, askText) {
   const seq = ++SHOT_SEQ;
   setTimeout(() => {
     // Nothing came back at all: say which part failed instead of leaving it at "no picture arrived".
-    if (seq === SHOT_SEQ && !SHOT_ANSWERED) sysSay("معرفت أصوّر الصفحة.");
+    if (seq === SHOT_SEQ && !SHOT_ANSWERED) {
+      // A capture that says nothing is invisible: write the fact even when nothing came back.
+      try { diagAdd("shot-timeout", host, "url=" + url + " no result from the hidden browser", ""); } catch (e) {}
+      sysSay("معرفت أصوّر الصفحة.");
+    }
   }, 50000);
   try { N.shotSite(url, host); }
   catch (e) { PAGE_ASK = ""; sysSay("معرفت أصوّر الصفحة."); }
@@ -7521,6 +7525,7 @@ function pgDone(seq) {
 
 function pgShow(shot, href, title, text) {
   PG.on = false; clearTimeout(PG.timer);
+  try { diagAdd("shot-end", PG.label || "", "ok=" + (shot ? "1" : "0") + " url=" + (href || PG.url) + " textlen=" + String(text || "").length, ""); } catch (e) {}
   if (!shot) { pgDone(PG.seq); return; }
   try { window.onSiteShot(shot, href || PG.url, PG.label, "", text || PG.text || ""); }
   catch (e) { sysSay("وصلت لآخر خطوة بس مش قادر أعرض الصورة."); }
