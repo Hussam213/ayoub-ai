@@ -26,6 +26,13 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.6;
   <input id="u" placeholder="https://example.com" value="https://example.com" spellcheck="false">
   <button id="go">افتح من السيرفر</button>
 </div>
+<div class="card">
+  <b>متصفح حي (جلسة واحدة للمهمة)</b>
+  <div class="el">بيفتح متصفح على السيرفر ويفضل مفتوح للمهمة كلها، والكلام بينا وبينه على نفس الصفحة. البث المباشر تحت — تقدر تتفرج عليه وهو بيدوس.</div>
+  <button id="live">افتح متصفح حي</button>
+  <button id="liveclose">اقفل الجلسة</button>
+  <div class="el" id="livestate"></div>
+</div>
 <div class="card" id="clickcard" style="display:none">
   <div class="row"><b>جرّب تدوس</b><span>اكتب رقم العنصر من اللستة اللي تحت ودوس «دوس عليه» — السيرفر بيدوس دوسة حقيقية ويوريك الصفحة بعدها.</span></div>
   <input id="idx" type="number" min="0" step="1" placeholder="رقم العنصر" style="margin-top:8px">
@@ -39,10 +46,17 @@ const $ = (id) => document.getElementById(id);
 function row(k, v, cls) { return '<div class="row"><b>' + k + '</b><span class="' + (cls || '') + '">' + v + '</span></div>'; }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
 let LAST = { url: '', els: [], base: '', steps: [] };
+let LIVE = { sid: '', liveView: '' };
+const LIVEURL = 'https://ayoub-ai-web.ayoub-ai-1979231978.workers.dev/live';
 // The page stays open for the whole task: every step is replayed in order in one browser session,
 // so each step starts from the screen the step before it left.
 function render(j) {
   const els = Array.isArray(j.els) ? j.els : [];
+  if (j.liveView) { LIVE.liveView = j.liveView; }
+  if (j.sid) { LIVE.sid = j.sid; }
+  const liveRow = j.liveView
+    ? '<div class="row"><b>البث المباشر</b><span><a href="' + esc(j.liveView) + '" target="_blank" rel="noopener">اتفرج على المتصفح وهو شغال</a></span></div>'
+    : '';
   const shot = j.shot
     ? '<img id="shotimg" alt="صورة الصفحة" style="cursor:crosshair" src="data:image/jpeg;base64,' + j.shot + '">' +
       '<div class="el" style="color:#8a3b2e">دوس في أي مكان في الصورة — السيرفر هيدوس في نفس المكان بالظبط (' +
@@ -53,7 +67,7 @@ function render(j) {
     ? (tr.changed ? '<span class="ok">الصفحة اتغيرت</span>' : '<span class="bad">الصفحة مغيرتش</span>')
     : '';
   $('out').innerHTML =
-    row('الوضع', j.mode === 'keyless-scrape' ? 'متصفح السيرفر (keyless scrape)' : esc(j.mode || 'غير معروف')) +
+    row('الوضع', j.mode === 'live-session' ? 'جلسة حية (الصفحة مفتوحة)' : (j.mode === 'keyless-scrape' ? 'متصفح السيرفر (keyless scrape)' : esc(j.mode || 'غير معروف'))) + liveRow +
     row('النتيجة', 'فتحها', 'ok') + row('الرابط', esc(j.url)) + row('العنوان', esc(j.title)) +
     row('طول النص', String(j.textLen || (j.text || '').length)) + row('العناصر', String(els.length)) +
     row('الوقت', (j.ms || 0) + ' مللي ثانية') + row('فيه باسورد', j.hasPassword ? 'أيوة' : 'لأ') +
@@ -69,13 +83,14 @@ function render(j) {
     '<pre>' + esc(JSON.stringify({ ok: j.ok, mode: j.mode, url: j.url, title: j.title, textLen: j.textLen, els: j.els, trace: j.trace, viewport: j.viewport, hasPassword: j.hasPassword, ms: j.ms, shot: j.shot ? '[صورة ' + Math.round(j.shot.length / 1024) + ' كيلو]' : '' }, null, 2)) + '</pre>';
   LAST = { url: j.url || LAST.url, els, viewport: j.viewport || { w: 0, h: 0 }, base: LAST.base || (j.url || ''), steps: LAST.steps || [] };
   $('clickcard').style.display = 'block';
+  if (LIVE.sid) { $('livestate').innerHTML = 'الجلسة مفتوحة' + (LIVE.liveView ? ' — <a href="' + esc(LIVE.liveView) + '" target="_blank" rel="noopener">بث مباشر</a>' : ''); }
   const im = $('shotimg');
   if (im) im.onclick = (ev) => {
     const r = im.getBoundingClientRect();
     const vw = LAST.viewport.w || r.width, vh = LAST.viewport.h || r.height;
     const x = Math.round((ev.clientX - r.left) * vw / r.width);
     const y = Math.round((ev.clientY - r.top) * vh / r.height);
-    goXY(x, y);
+    if (LIVE.sid) liveClick(x, y); else goXY(x, y);
   };
   Array.prototype.forEach.call(document.querySelectorAll('.elink'), (n) => {
     n.onclick = () => { const x = parseInt(n.getAttribute('data-x'), 10), y = parseInt(n.getAttribute('data-y'), 10); if (!isNaN(x) && !isNaN(y)) goXY(x, y); };
@@ -93,6 +108,30 @@ async function ask(url, steps) {
     await new Promise((k) => setTimeout(k, 1500 + i * 1500));
   }
   return j || { ok: false, error: 'مفيش رد من السيرفر' };
+}
+
+async function post(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  return await r.json().catch(() => null);
+}
+
+async function liveOpen(url) {
+  $('out').innerHTML = '<pre>بيفتح متصفح حي…</pre>';
+  let j = await post(LIVEURL, { url });
+  if (j && !j.ok && /rate limit|concurrent/i.test(String(j.error || ''))) {
+    $('out').innerHTML = '<pre>السيرفر مشغول، بيحاول تاني بعد شوية…</pre>';
+    await new Promise((k) => setTimeout(k, 20000));
+    j = await post(LIVEURL, { url });
+  }
+  if (!j || !j.ok) { $('out').innerHTML = row('النتيجة', 'مش قادر يفتح متصفح حي', 'bad') + row('الخطأ', esc((j && j.error) || 'بدون تفاصيل'), 'bad'); return; }
+  render(j);
+}
+
+async function liveClick(x, y) {
+  $('out').innerHTML = '<pre>بيدوس عند ' + x + ',' + y + '…</pre>';
+  const j = await post(LIVEURL, { sid: LIVE.sid, x, y, liveView: LIVE.liveView });
+  if (!j || !j.ok) { $('out').innerHTML = row('النتيجة', 'الدوسة ماحصلتش', 'bad') + row('الخطأ', esc((j && j.error) || 'بدون تفاصيل'), 'bad'); return; }
+  render(j);
 }
 
 async function goXY(x, y) {
@@ -119,6 +158,19 @@ $('rst').onclick = async () => {
   $('out').innerHTML = '<pre>بيفتح من الأول…</pre>';
   const j = await ask(LAST.base, []);
   if (j && j.ok) render(j); else $('out').innerHTML = row('النتيجة', 'مش قادر يفتحها', 'bad');
+};
+
+$('live').onclick = () => {
+  const url = $('u').value.trim();
+  if (!/^https?:\/\//i.test(url)) { $('out').innerHTML = '<pre>اكتب رابط.</pre>'; return; }
+  liveOpen(url);
+};
+
+$('liveclose').onclick = async () => {
+  if (!LIVE.sid) { $('livestate').textContent = 'مفيش جلسة مفتوحة.'; return; }
+  await post(LIVEURL, { sid: LIVE.sid, close: true });
+  $('livestate').textContent = 'الجلسة اتقفلت.';
+  LIVE = { sid: '', liveView: '' };
 };
 
 $('go').onclick = async () => {
