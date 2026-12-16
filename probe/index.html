@@ -26,50 +26,75 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.6;
   <input id="u" placeholder="https://example.com" value="https://example.com" spellcheck="false">
   <button id="go">افتح من السيرفر</button>
 </div>
+<div class="card" id="clickcard" style="display:none">
+  <div class="row"><b>جرّب تدوس</b><span>اكتب رقم العنصر من اللستة اللي تحت ودوس «دوس عليه» — السيرفر بيدوس دوسة حقيقية ويوريك الصفحة بعدها.</span></div>
+  <input id="idx" type="number" min="0" step="1" placeholder="رقم العنصر" style="margin-top:8px">
+  <button id="clk">دوس عليه</button>
+</div>
 <div class="card" id="out"><pre>لسه مفيش نتيجة.</pre></div>
 <script>
 const $ = (id) => document.getElementById(id);
 function row(k, v, cls) { return '<div class="row"><b>' + k + '</b><span class="' + (cls || '') + '">' + v + '</span></div>'; }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+let LAST = { url: '', els: [] };
+function render(j) {
+  const els = Array.isArray(j.els) ? j.els : [];
+  const shot = j.shot ? '<img alt="صورة الصفحة" src="data:image/jpeg;base64,' + j.shot + '">' : '<div class="el">مفيش صورة من الصفحة دي.</div>';
+  const tr = (Array.isArray(j.trace) && j.trace[0]) ? j.trace[0] : null;
+  const changed = tr && typeof tr.changed === 'boolean'
+    ? (tr.changed ? '<span class="ok">الصفحة اتغيرت</span>' : '<span class="bad">الصفحة مغيرتش</span>')
+    : '';
+  $('out').innerHTML =
+    row('الوضع', j.mode === 'keyless-scrape' ? 'متصفح السيرفر (keyless scrape)' : esc(j.mode || 'غير معروف')) +
+    row('النتيجة', 'فتحها', 'ok') + row('الرابط', esc(j.url)) + row('العنوان', esc(j.title)) +
+    row('طول النص', String(j.textLen || (j.text || '').length)) + row('العناصر', String(els.length)) +
+    row('الوقت', (j.ms || 0) + ' مللي ثانية') + row('فيه باسورد', j.hasPassword ? 'أيوة' : 'لأ') +
+    (changed ? row('آخر دوسة', changed) : '') +
+    '<div class="shot">' + shot + '</div>' +
+    '<div class="el"><b>العناصر كما تصل للموديل (' + els.length + ' عنصر، بنفس الأرقام):</b><br>' +
+      (els.length ? els.map((e) => '#' + e.i + ' · ' + esc(e.tag) + ' · ' + esc(e.t) + (e.href ? ' → ' + esc(e.href) : '')).join('<br>') : 'مفيش') +
+      (els.length >= 80 ? '<br><span style="color:#8a3b2e">السيرفر بيرجّع أول 80 عنصر بس — الباقي متقصّ.</span>' : '') + '</div>' +
+    '<div class="el"><b>النص كما يصل للموديل:</b> ' + String(j.textLen || (j.text || '').length) + ' حرف' +
+      ((j.textLen || 0) > (j.text || '').length ? ' <span style="color:#8a3b2e">(السيرفر قصّه عند ' + (j.text || '').length + ')</span>' : '') +
+      '</div><pre>' + esc(j.text || '') + '</pre>' +
+    '<div class="el"><b>الحمولة كاملة (JSON):</b></div>' +
+    '<pre>' + esc(JSON.stringify({ ok: j.ok, mode: j.mode, url: j.url, title: j.title, textLen: j.textLen, els: j.els, trace: j.trace, hasPassword: j.hasPassword, ms: j.ms, shot: j.shot ? '[صورة ' + Math.round(j.shot.length / 1024) + ' كيلو]' : '' }, null, 2)) + '</pre>';
+  LAST = { url: j.url || LAST.url, els };
+  $('clickcard').style.display = 'block';
+}
+
+async function ask(url, steps) {
+  let j = null;
+  for (let i = 0; i < 3; i++) {
+    const r = await fetch('https://ayoub-ai-web.ayoub-ai-1979231978.workers.dev/probe', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url, steps: steps || [] })
+    });
+    j = await r.json().catch(() => null);
+    if (j && (j.ok || !/forbidden/i.test(String(j.error || '')))) break;
+    await new Promise((k) => setTimeout(k, 1500 + i * 1500));
+  }
+  return j || { ok: false, error: 'مفيش رد من السيرفر' };
+}
+
+$('clk').onclick = async () => {
+  const i = parseInt($('idx').value, 10);
+  if (isNaN(i) || !LAST.url) { $('out').innerHTML = '<pre>اكتب رقم عنصر بعد ما تفتح صفحة.</pre>'; return; }
+  $('out').innerHTML = '<pre>بيدوس…</pre>';
+  const j = await ask(LAST.url, [{ a: 'clicki', i }]);
+  if (!j.ok) { $('out').innerHTML = row('النتيجة', 'الدوسة ماحصلتش', 'bad') + row('الخطأ', esc(j.error || 'بدون تفاصيل'), 'bad'); return; }
+  render(j);
+};
+
 $('go').onclick = async () => {
   const url = $('u').value.trim();
   $('out').innerHTML = '<pre>بيفتح…</pre>';
   try {
-    // The browser refuses a keyless request now and then ("Forbidden."); three tries turn that
-    // into an answer instead of an error he has to read twice.
-    let j = null;
-    for (let i = 0; i < 3; i++) {
-      const r = await fetch('https://ayoub-ai-web.ayoub-ai-1979231978.workers.dev/probe', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url })
-      });
-      j = await r.json().catch(() => null);
-      if (j && (j.ok || !/forbidden/i.test(String(j.error || '')))) break;
-      await new Promise((k) => setTimeout(k, 1500 + i * 1500));
-    }
-    if (!j) j = { ok: false, error: 'مفيش رد من السيرفر' };
+    const j = await ask(url, []);
     if (!j.ok) {
       $('out').innerHTML = row('النتيجة', 'مش قادر يفتحها', 'bad') + row('الخطأ', esc(j.error || 'بدون تفاصيل'), 'bad') + row('الوقت', (j.ms || 0) + ' مللي ثانية');
       return;
     }
-    const els = Array.isArray(j.els) ? j.els : [];
-    // What the model is handed, in the order it is handed: the picture, then the words and the
-    // controls. Nothing is prettified, so what he sees here is what the model sees.
-    const shot = j.shot ? '<img alt="صورة الصفحة" src="data:image/jpeg;base64,' + j.shot + '">' : '<div class="el">مفيش صورة من الصفحة دي.</div>';
-    $('out').innerHTML =
-      row('الوضع', j.mode === 'keyless-scrape' ? 'متصفح السيرفر (keyless scrape)' : esc(j.mode || 'غير معروف')) +
-      row('النتيجة', 'فتحها', 'ok') + row('الرابط', esc(j.url)) + row('العنوان', esc(j.title)) +
-      row('طول النص', String((j.text || '').length)) + row('العناصر', String(els.length)) + row('الوقت', (j.ms || 0) + ' مللي ثانية') +
-      row('فيه باسورد', j.hasPassword ? 'أيوة' : 'لأ') +
-      '<div class="shot">' + shot + '</div>' +
-      (els.length ? els.slice(0, 40).map((e) => '<div class="el">#' + e.i + ' · ' + esc(e.tag) + ' · ' + esc(e.t) + (e.href ? '<br><span style="color:#7a6a5a">' + esc(e.href) + '</span>' : '') + '</div>').join('') : '<div class="el">مفيش عناصر قابلة للضغط.</div>') +
-      '<div class="el"><b>العناصر كما تصل للموديل (' + els.length + ' عنصر، بنفس الأرقام):</b><br>' +
-        (els.length ? els.map((e) => '#' + e.i + ' · ' + esc(e.tag) + ' · ' + esc(e.t) + (e.href ? ' → ' + esc(e.href) : '')).join('<br>') : 'مفيش') +
-        (els.length >= 80 ? '<br><span style="color:#8a3b2e">السيرفر بيرجّع أول 80 عنصر بس — الباقي متقصّ.</span>' : '') + '</div>' +
-      '<div class="el"><b>النص كما يصل للموديل:</b> ' + String(j.textLen || (j.text || '').length) + ' حرف، من غير أي قص' +
-        ((j.textLen || 0) > (j.text || '').length ? ' <span style="color:#8a3b2e">(السيرفر قصّه عند ' + (j.text || '').length + ')</span>' : '') +
-        '</div><pre>' + esc(j.text || '') + '</pre>' +
-      '<div class="el"><b>الحمولة كاملة (JSON) — الصورة مشمولة في الرد بس مش معروضة هنا:</b></div>' +
-      '<pre>' + esc(JSON.stringify({ ok: j.ok, mode: j.mode, url: j.url, title: j.title, textLen: j.textLen, els: j.els, hasPassword: j.hasPassword, ms: j.ms, shot: j.shot ? '[صورة ' + Math.round(j.shot.length / 1024) + ' كيلو]' : '' }, null, 2)) + '</pre>';
+    render(j);
   } catch (e) {
     $('out').innerHTML = row('النتيجة', 'الطلب نفسه فشل', 'bad') + row('الخطأ', esc(e && e.message), 'bad');
   }
