@@ -487,8 +487,13 @@ export default {
          page actually returns (elements, handles, what a click did). Guarded by its own key so it
          can never touch anyone's session. ---- */
       if (url.pathname === '/probe' && request.method === 'POST') {
+        // Two keys are accepted: the probe's own, and the bot key the backend already holds, so the
+        // public probe page can go through the backend without the probe key ever leaving it.
         const k = String(request.headers.get('x-probe-key') || '');
-        if (!env.PROBE_KEY || k !== env.PROBE_KEY) return json({ ok: false, error: 'no probe key' }, 403, origin);
+        const bk = String(request.headers.get('x-bot-key') || '');
+        const okProbe = !!env.PROBE_KEY && k === env.PROBE_KEY;
+        const okBot = !!env.BOT_KEY && bk === env.BOT_KEY;
+        if (!okProbe && !okBot) return json({ ok: false, error: 'no probe key' }, 403, origin);
         const b = await request.json();
         const start = String(b.url || '').trim();
         if (!/^https?:\/\//i.test(start)) return json({ ok: false, error: 'bad url' }, 400, origin);

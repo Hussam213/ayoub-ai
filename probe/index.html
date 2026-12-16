@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ayoub Ai — اللي السيرفر بيشوفه</title>
+<style>
+:root{--bg:#fdfaf4;--card:#fff;--line:#e6dccd;--txt:#3b2f25;--dim:#7a6a5a;--me:#6b4f3a;--soft:#f3ece1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:18px}
+h1{font-size:19px;margin:0 0 6px}
+p.sub{margin:0 0 16px;color:var(--dim);font-size:13px;line-height:1.7}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+input{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--txt);font-size:15px;font-family:inherit}
+button{margin-top:10px;width:100%;padding:13px;border:0;border-radius:12px;background:var(--me);color:#fdfaf4;font-size:15px;font-family:inherit}
+pre{white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.6;margin:0}
+.row{display:flex;gap:10px;font-size:13px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.row:last-child{border-bottom:0}
+.row b{min-width:96px;color:var(--dim);font-weight:600}
+.bad{color:#8a3b2e}
+.ok{color:#3f6b3f}
+.el{background:var(--soft);border-radius:10px;padding:7px 9px;margin:6px 0;font-size:12.5px}
+</style>
+<h1>اللي السيرفر بيشوفه</h1>
+<p class="sub">اكتب رابط صفحة، والسيرفر يفتحها بمتصفح حقيقي ويقولك هو شاف إيه: العنوان، طول النص، والعناصر اللي تقدر تدوس عليها. لو مش قادر يفتحها هيقولك كده بالخطأ نفسه.</p>
+<div class="card">
+  <input id="u" placeholder="https://example.com" value="https://example.com" spellcheck="false">
+  <button id="go">افتح من السيرفر</button>
+</div>
+<div class="card" id="out"><pre>لسه مفيش نتيجة.</pre></div>
+<script>
+const $ = (id) => document.getElementById(id);
+function row(k, v, cls) { return '<div class="row"><b>' + k + '</b><span class="' + (cls || '') + '">' + v + '</span></div>'; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+$('go').onclick = async () => {
+  const url = $('u').value.trim();
+  $('out').innerHTML = '<pre>بيفتح…</pre>';
+  try {
+    const r = await fetch('https://ayoub-ai-wa.vercel.app/api/probe', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url })
+    });
+    const j = await r.json();
+    if (!j.ok) {
+      $('out').innerHTML = row('النتيجة', 'مش قادر يفتحها', 'bad') + row('الخطأ', esc(j.error || 'بدون تفاصيل'), 'bad') + row('الوقت', (j.ms || 0) + ' مللي ثانية');
+      return;
+    }
+    const els = Array.isArray(j.els) ? j.els : [];
+    $('out').innerHTML = row('النتيجة', 'فتحها', 'ok') + row('الرابط', esc(j.url)) + row('العنوان', esc(j.title)) +
+      row('طول النص', String((j.text || '').length)) + row('العناصر', String(els.length)) + row('الوقت', (j.ms || 0) + ' مللي ثانية') +
+      row('فيه باسورد', j.hasPassword ? 'أيوة' : 'لأ') +
+      (els.length ? els.slice(0, 40).map((e) => '<div class="el">#' + e.i + ' · ' + esc(e.tag) + ' · ' + esc(e.t) + (e.href ? '<br><span style="color:#7a6a5a">' + esc(e.href) + '</span>' : '') + '</div>').join('') : '<div class="el">مفيش عناصر قابلة للضغط.</div>');
+  } catch (e) {
+    $('out').innerHTML = row('النتيجة', 'الطلب نفسه فشل', 'bad') + row('الخطأ', esc(e && e.message), 'bad');
+  }
+};
+</script>
+</html>
