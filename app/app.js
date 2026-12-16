@@ -7953,7 +7953,8 @@ function maybePageActNow(text, force) {
     if (!N || !N.pageCmd) return false;
     // The server path owns page work unless it is switched off, or it just refused and this is
     // the second attempt (force), which is the only way back to the on-device loop.
-    const actHost = hostOfText(text) || normHost((PG && PG.url) || "");
+    let actHost = "";
+    try { actHost = hostOfText(text) || normHost((typeof PG !== "undefined" && PG && PG.url) || ""); } catch (e) {}
     if (!force && serverPagesOn() && !deviceOnly(actHost)) return false;
     // A sign-in request with no element named belongs to the vault path. "دوس على تسجيل الدخول"
     // names the element, so it is an action even though it says sign-in.
