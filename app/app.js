@@ -864,6 +864,9 @@ async function aiReply(job) {
       };
       // Model-only context for this turn: sent with it, never stored, never drawn, never exported.
       if (job.context) payload.messages.push({ role: "user", text: String(job.context) });
+      // What is in the vault, so it can say what exists instead of guessing or asking him twice.
+      const vctx = vaultContext();
+      if (vctx) payload.messages.push({ role: "user", text: vctx });
       // The app already opened the page and acted on it: the server has nothing to do on the web.
       if (job.paged) payload.paged = true;
       try { if (S.user) payload.token = await S.user.getIdToken(); } catch (e) {}
@@ -1896,36 +1899,68 @@ function normHost(u) {
     .replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0].split("?")[0].split(":")[0];
 }
 
+/* The part of a host that a site actually owns: an entry saved under me-portal.qureo.education
+   still answers for login.qureo.education, because they are one site to him. */
+function regDomain(h) {
+  const p = String(h || "").toLowerCase().split(".").filter(Boolean);
+  if (p.length <= 2) return p.join(".");
+  const two = p.slice(-2).join(".");
+  return /^(co|com|net|org|edu|gov|ac|or|ne)\./.test(two) ? p.slice(-3).join(".") : two;
+}
+
 /* Every saved login, whether the vault is open or not. The site name is stored in the clear, so a
    locked vault can still say "there is an account for this site, unlock it" instead of pretending
    there is none — which is exactly what it did to him this morning. */
+/* The model's picture of the vault: which sites have a saved login and whether it is open, as
+   names only. Never a password, never a full username. It rides with the turn as context, so it
+   is never drawn, never exported, and never quoted back into the chat. */
+function vaultContext() {
+  try {
+    const rec = vaultRec();
+    const list = vaultAllLogins();
+    const open = V.key ? "الخزنة مفتوحة على الموبايل" : (rec ? "الخزنة موجودة ومقفولة" : "مفيش خزنة متظبطة");
+    if (!list.length) return "[خزنة التطبيق — " + open + ": مفيش أي حساب محفوظ]";
+    const items = list.slice(0, 20).map((e) => {
+      // The username is his, and the model needs it to say which account it is about to use.
+      // The password never leaves the vault, and is not even part of this list.
+      const u = e.user ? " " + String(e.user) : "";
+      return normHost(e.site) + u + (e.locked ? " — مقفول" : "");
+    });
+    return "[خزنة التطبيق — " + open + ". الحسابات المحفوظة: " + items.join("، ") + "]";
+  } catch (e) { return ""; }
+}
+
 function vaultAllLogins() {
   if (V.entries && V.entries.length) return V.entries;
   const rec = vaultRec();
   return ((rec && rec.entries) || []).map((e) => ({ id: e.id, site: e.site, user: "", pass: "", locked: true }));
 }
 
-function savedLoginFor(text) {
+function savedLoginFor(text, hostOverride) {
   const t = String(text || "").toLowerCase();
-  if (!t) return null;
   const list = vaultAllLogins();
   if (!list.length) return null;
-  const asked = normHost(siteFromText(text) || "");
-  let best = null, bestScore = 0;
+  // The page he is looking at is the strongest hint there is: «سجل دخول» names no site, but the
+  // open page does.
+  const asked = normHost(hostOverride || siteFromText(text) || "");
+  let best = null, bestScore = 0, bestHow = "";
   for (const e of list) {
     const h = normHost(e.site);
     if (!h) continue;
-    let score = 0;
-    if (asked && h === asked) score = 100;
-    else if (asked && (h.endsWith("." + asked) || asked.endsWith("." + h))) score = 80;
-    else if (t.includes(h)) score = 70;
-    else if (asked && h.split(".")[0] === asked.split(".")[0]) score = 60;
-    else if (asked && (asked.includes(h) || h.includes(asked))) score = 50;
-    else if (t.includes(h.split(".")[0])) score = 40;
-    if (score > bestScore) { bestScore = score; best = e; }
+    let score = 0, how = "";
+    if (asked && h === asked) { score = 100; how = "exact"; }
+    else if (asked && regDomain(h) === regDomain(asked)) { score = 95; how = "domain"; }
+    else if (asked && (h.endsWith("." + asked) || asked.endsWith("." + h))) { score = 80; how = "near"; }
+    else if (t.includes(h)) { score = 70; how = "text"; }
+    else if (asked && h.split(".")[0] === asked.split(".")[0]) { score = 60; how = "name"; }
+    else if (asked && (asked.includes(h) || h.includes(asked))) { score = 50; how = "near"; }
+    else if (t.includes(h.split(".")[0])) { score = 40; how = "name"; }
+    if (score > bestScore) { bestScore = score; best = e; bestHow = how; }
   }
   // A near match is offered, not denied: anything that shares the site's first name counts.
-  return bestScore >= 40 ? best : null;
+  if (bestScore < 40) return null;
+  try { best._how = bestHow; } catch (e) {}
+  return best;
 }
 
 function signInIntent(text) {
@@ -1942,7 +1977,8 @@ function siteFromText(text) {
 function maybeSiteSignIn(askedText) {
   try {
     if (!signInIntent(askedText)) return;
-    const e = savedLoginFor(askedText);
+    const pageHost = normHost((typeof PG !== "undefined" && PG && PG.url) || "");
+    const e = savedLoginFor(askedText, pageHost);
     if (!V.key) {
       // A login is saved on this phone but the vault is locked. Offer to open it; the password
       // itself is never shown and never leaves the device.
@@ -1955,15 +1991,31 @@ function maybeSiteSignIn(askedText) {
       }
       return;
     }
-    if (e) { askSiteSignIn(e); return; }
+    if (e) {
+      // A match that is not the exact host is said out loud, so a wrong entry is easy to correct.
+      if (e._how && e._how !== "exact") { try { sysSay("هستخدم الحساب المحفوظ لـ " + normHost(e.site) + "."); } catch (err) {} }
+      // The page is already open in front of him: sign in now, in the hidden browser, and let the
+      // verdict line be the answer. No sheet, no "press this".
+      if (pageHost) { runSiteSignIn(e); return; }
+      askSiteSignIn(e); return;
+    }
     // Nothing saved for that site: say so and offer to save it now, instead of refusing.
-    const site = siteFromText(askedText);
+    const site = siteFromText(askedText) || pageHost;
     if (!site) return;
     // Needed and missing: say it and open the entry window in the same beat. He types it once
     // here, and every sign-in on that site happens invisibly from then on.
     if (typeof sysSay === "function") sysSay("مفيش بيانات دخول محفوظة لـ " + site + ". اكتبها في الشاشة اللي فتحتها لك مرة واحدة، وأنا أسجّل الدخول لوحدي بعدها.");
     vaultAddSheet(site);
   } catch (err) {}
+}
+
+function runSiteSignIn(e) {
+  if (!e) return;
+  const url = /^https?:\/\//.test(e.site) ? e.site : "https://" + e.site;
+  const host = String(e.site).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const N = window.Native;
+  if (N && N.openSite) { N.openSite(url, e.user || "", e.pass || "", host); return true; }
+  return false;
 }
 
 function askSiteSignIn(e) {
@@ -1977,8 +2029,7 @@ function askSiteSignIn(e) {
     '<button class="srow" id="siNo"><span class="ic">✕</span><span>لأ، مفيش دخول</span></button>');
   $("siGo").onclick = () => {
     closeSheet();
-    const N = window.Native;
-    if (N && N.openSite) { N.openSite(url, e.user || "", e.pass || "", host); return; }
+    if (runSiteSignIn(e)) return;
     toast("الدخول من جوه التطبيق في نسخة الأندرويد بس — هفتحه في تاب");
     window.open(url, "_blank", "noopener");
   };
