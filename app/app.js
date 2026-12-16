@@ -621,6 +621,15 @@ async function blobToB64(blob) {
 let lastAiId = "";
 
 async function aiSay(text, media) {
+  // An internal limit is the app's business, not an answer: it goes out once as an app line and
+  // never as the assistant's own words. And the same sentence twice in a row is one message.
+  const body = String(text || "").trim();
+  if (/(حد الرسايل|وصلت لحد|rate limit|too many requests)/i.test(body)) {
+    try { await sysSay(body); } catch (e) {}
+    return "";
+  }
+  if (body && body === lastAiText.text && now() - lastAiText.ts < 90000) return "";
+  if (body) lastAiText = { text: body, ts: now() };
   const id = nid();
   const rec = { id, role: "ai", ts: now(), text, threadId: S.thread || null };
   if (media) rec.media = media;
@@ -2127,7 +2136,15 @@ async function runSiteSignIn(e) {
   if (!N || !N.openSite) return false;
   try {
     if (PG.url && !/password:/i.test(String(PG.els || ""))) {
-      const moved = await followSignInLink(["تسجيل الدخول للتعلم", "تسجيل الدخول", "تسجيل دخول", "Sign in", "Log in", "Login"]);
+      // qureo's /login is a stage chooser plus a button: the stage is picked first, then the
+      // button that leads to the page with the fields. Both are tried in order, and the fill
+      // only happens once a password field actually exists.
+      const stage = String((settings() && settings().stage) || "الصف الأول الثانوي التعليم العام");
+      const moved = await followSignInLink([
+        stage, "الصف الأول الثانوي", "الصف الأول",
+        "الانتقال إلى تسجيل الدخول للتعلم", "تسجيل الدخول للتعلم", "تسجيل الدخول", "تسجيل دخول",
+        "Sign in", "Log in", "Login"
+      ]);
       if (moved && PG.url) { url = PG.url; sysSay("الصفحة اللي فيها خانة الباسورد: " + String(PG.url).replace(/^https?:\/\//, "")); }
       else if (!moved) sysSay("الصفحة دي مفيهاش خانة باسورد ومفيش لينك دخول واضح، هجرّب أدخل من نفس الصفحة.");
     }
@@ -4418,6 +4435,16 @@ function openSendSheet(c, body) {
   document.getElementById("cSms").onclick = () => {
     const txt = val();
     if (!N || !N.sms) { toast("الإرسال من الموبايل بيشتغل في تطبيق الأندرويد بس"); return; }
+    // The words and the number he gave are shown back to him before anything opens.
+    const who = c.name || num;
+    const ask = 'هبعت رسالة لـ <b>' + esc(who) + '</b> (' + esc(num) + ') بالنص ده:<br><br>«' + esc(txt) + '»';
+    sheet("تأكيد الإرسال",
+      '<div class="empty">' + ask + '</div>' +
+      '<button class="srow" id="smGo"><span class="ic">✉️</span><span>ابعت</span></button>' +
+      '<button class="srow" id="smNo"><span class="ic">✕</span><span>لأ</span></button>');
+    $("smGo").onclick = () => { closeSheet(); N.sms(num, txt); };
+    $("smNo").onclick = () => { closeSheet(); aiSay("تمام، مش هبعت."); };
+    return;
     closeSheet();
     N.sms(num, txt);
     aiSay("فتحت تطبيق الرسايل ومعاه الرسالة لـ " + (c.name || num) + ". دوس إرسال هناك.");
@@ -7013,6 +7040,8 @@ function startSignIn(N, url, user, pass, host) {
   try { return String(N.signIn(url, user || "", pass || "", host || "") || ""); }
   catch (e) { return "err:" + e; }
 }
+
+let lastAiText = { text: "", ts: 0 };
 
 async function sysSay(text) {
   const body = String(text || "").trim();
