@@ -384,7 +384,7 @@ function render() {
     if (day !== lastDay) { frag.push('<div class="empty" style="padding:8px">' + day + "</div>"); lastDay = day; }
     // A fact the app observed is its own line, not a bubble in the assistant's voice.
     if (m.role === "sys") {
-      frag.push('<div class="sysfact">' + esc(stripStrayTags(String(m.text || ""))) + "</div>");
+      if (!isMachineLine(m.text)) frag.push('<div class="sysfact">' + esc(stripStrayTags(String(m.text || ""))) + "</div>");
       continue;
     }
     const me = m.role === "user";
@@ -908,6 +908,16 @@ async function aiReply(job) {
       // What is in the vault, so it can say what exists instead of guessing or asking him twice.
       const planctx = pagePlanContext();
       if (planctx) payload.messages.push({ role: "user", text: planctx });
+      // The page the app is holding right now. Asked «شايف إيه قدامك», it answers about this page —
+      // never about his phone's screen, which it does not use.
+      try {
+        if (PG && (PG.url || PG.text)) {
+          payload.messages.push({ role: 'user', text: '[الصفحة اللي التطبيق فاتحها دلوقتي — ' + String(PG.url || '') +
+            (PG.title ? ' — ' + String(PG.title) : '') +
+            (PG.text ? '\nنص منها: ' + String(PG.text).slice(0, 1500) : '') +
+            (PG.els ? '\nعناصر تقدر تدوس عليها: ' + String(PG.els).replace(/\n/g, ' | ').slice(0, 600) : '') + ']' });
+        }
+      } catch (e) {}
       const vctx = vaultContext();
       if (vctx) payload.messages.push({ role: "user", text: vctx });
       // The device's own clock, so a turn composed elsewhere never guesses the date.
@@ -7302,9 +7312,14 @@ function startSignIn(N, url, user, pass, host) {
 
 let lastAiText = { text: "", ts: 0 };
 
+// A native command name ("aready", "atree", "click") is machinery, not a fact. It leaked into the
+// chat once as «.aready 📱»; it must never render, whoever passes it here.
+const MACHINE_WORDS = /^[.\s]*(aready|anotify|ainfo|aset|atree|aopen|click|type|scroll|wait|find|shot|open|close|press|back|els|diag|read|list|state)[.\s]*$/i;
+function isMachineLine(t) { return MACHINE_WORDS.test(String(t || "").trim()); }
+
 async function sysSay(text) {
   const body = String(text || "").trim();
-  if (!body) return;
+  if (!body || isMachineLine(body)) return;
   // The native side can report the same fact several times (a redirect fires onPageFinished again,
   // a check is re-run), and he saw six identical lines for one tap. One fact, one line.
   if (body === lastFact.text && now() - lastFact.ts < 90000) return;
