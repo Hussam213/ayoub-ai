@@ -524,8 +524,9 @@ export default {
           ok: true, mode: 'keyless-scrape',
           shot: (typeof out.shot === 'string' && out.shot.length < 3000000) ? out.shot : '',
           url: out.url || start, title: out.title || '',
-          text: String(out.text || '').slice(0, 1200),
-          els: Array.isArray(out.els) ? out.els.slice(0, 60) : [],
+          text: String(out.text || '').slice(0, MAX_OUT),
+          textLen: String(out.text || '').length,
+          els: Array.isArray(out.els) ? out.els.slice(0, 80) : [],
           trace: Array.isArray(out.trace) ? out.trace : [],
           hasPassword: !!out.pw
         }, 200, origin);

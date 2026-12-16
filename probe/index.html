@@ -62,7 +62,14 @@ $('go').onclick = async () => {
       row('فيه باسورد', j.hasPassword ? 'أيوة' : 'لأ') +
       '<div class="shot">' + shot + '</div>' +
       (els.length ? els.slice(0, 40).map((e) => '<div class="el">#' + e.i + ' · ' + esc(e.tag) + ' · ' + esc(e.t) + (e.href ? '<br><span style="color:#7a6a5a">' + esc(e.href) + '</span>' : '') + '</div>').join('') : '<div class="el">مفيش عناصر قابلة للضغط.</div>') +
-      '<div class="el"><b>النص اللي الموديل بيقراه:</b><br>' + esc(String(j.text || '').slice(0, 600)) + '</div>';
+      '<div class="el"><b>العناصر كما تصل للموديل (' + els.length + ' عنصر، بنفس الأرقام):</b><br>' +
+        (els.length ? els.map((e) => '#' + e.i + ' · ' + esc(e.tag) + ' · ' + esc(e.t) + (e.href ? ' → ' + esc(e.href) : '')).join('<br>') : 'مفيش') +
+        (els.length >= 80 ? '<br><span style="color:#8a3b2e">السيرفر بيرجّع أول 80 عنصر بس — الباقي متقصّ.</span>' : '') + '</div>' +
+      '<div class="el"><b>النص كما يصل للموديل:</b> ' + String(j.textLen || (j.text || '').length) + ' حرف، من غير أي قص' +
+        ((j.textLen || 0) > (j.text || '').length ? ' <span style="color:#8a3b2e">(السيرفر قصّه عند ' + (j.text || '').length + ')</span>' : '') +
+        '</div><pre>' + esc(j.text || '') + '</pre>' +
+      '<div class="el"><b>الحمولة كاملة (JSON) — الصورة مشمولة في الرد بس مش معروضة هنا:</b></div>' +
+      '<pre>' + esc(JSON.stringify({ ok: j.ok, mode: j.mode, url: j.url, title: j.title, textLen: j.textLen, els: j.els, hasPassword: j.hasPassword, ms: j.ms, shot: j.shot ? '[صورة ' + Math.round(j.shot.length / 1024) + ' كيلو]' : '' }, null, 2)) + '</pre>';
   } catch (e) {
     $('out').innerHTML = row('النتيجة', 'الطلب نفسه فشل', 'bad') + row('الخطأ', esc(e && e.message), 'bad');
   }
