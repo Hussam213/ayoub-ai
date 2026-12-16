@@ -88,8 +88,15 @@ public class Page {
         + "if(!t)t=e.tagName.toLowerCase();t=t.slice(0,60);"
         + "var kind=e.tagName==='INPUT'?(e.type||'field'):(e.tagName==='A'?'link':(e.tagName==='BUTTON'?'button':'button'));"
         + "var k=kind+'|'+t;if(seen[k])continue;seen[k]=1;out.push(kind+': '+t+off);}"
-        + "var dh=Math.round((document.body?document.body.scrollHeight:0)||0);var sc='scroll='+(Math.round(window.scrollY||0))+'/'+dh+' view='+(window.innerHeight||0)+' full='+(dh>CAP?1:0);"
-        + "return sc+'\\n'+out.join('\\n');}catch(e){return ''}})()";
+        // A chooser built inside a frame, or rendered a beat late, is still the page: the frames are
+        // read too, and the count says so, so an empty list is never mistaken for an empty page.
+        + "var frames=document.querySelectorAll('iframe,frame'),fcount=frames.length,fin=0;"
+        + "for(var fi=0;fi<frames.length&&out.length<160;fi++){try{var fd=frames[fi].contentDocument;if(!fd)continue;fin++;"
+        + "var fe=fd.querySelectorAll(sel);for(var fj=0;fj<fe.length&&out.length<160;fj++){var fx=fe[fj];"
+        + "var ft=(fx.innerText||fx.value||fx.getAttribute('aria-label')||fx.getAttribute('placeholder')||fx.title||'').replace(/\\s+/g,' ').trim();"
+        + "if(!ft)continue;var fk='frame: '+ft.slice(0,60);if(seen[fk])continue;seen[fk]=1;out.push(fk);}}catch(x){}}"
+        + "var dh=Math.round((document.body?document.body.scrollHeight:0)||0);var sc='scroll='+(Math.round(window.scrollY||0))+'/'+dh+' view='+(window.innerHeight||0)+' full='+(dh>CAP?1:0)+' els='+out.length+' frames='+fcount+' read='+fin+' ready='+(document.readyState||'');"
+        + "return sc+'\\n'+out.join('\\n');}catch(e){return 'err:'+String(e&&e.message||e)}})()";
 
     public static void cmd(final Context ctx, final String cmd, final String arg) {
         h.post(new Runnable() {
@@ -238,9 +245,7 @@ public class Page {
             return;
         }
         if (cmd.equals("elements")) {
-            eval(ELEMENTS_JS, new ValueCallback<String>() {
-                public void onReceiveValue(String v) { out("elements", true, "", url(), title(), "", unq(v), ""); }
-            });
+            elementsRetry(id, 0);
             return;
         }
         if (cmd.equals("js")) {
@@ -561,6 +566,24 @@ public class Page {
                         }
                     });
                 } }, 1200);
+            }
+        });
+    }
+
+    /* A page that renders late is not an empty page: an empty control list is retried a few times
+       before it is reported, and the line always carries the counts and the frames. */
+    private static void elementsRetry(final long id, final int attempt) {
+        eval(ELEMENTS_JS, new ValueCallback<String>() {
+            public void onReceiveValue(String v) {
+                final String text = unq(v);
+                boolean empty = text.indexOf('\n') < 0 || text.indexOf('\n') == text.length() - 1;
+                if (empty && attempt < 3) {
+                    diag("els-retry", "attempt=" + (attempt + 1) + " " + text);
+                    h.postDelayed(new Runnable() { public void run() { elementsRetry(id, attempt + 1); } }, 700);
+                    return;
+                }
+                diag("els", url() + " :: " + (text.length() > 700 ? text.substring(0, 700) : text));
+                out("elements", true, "", url(), title(), "", text, "");
             }
         });
     }
