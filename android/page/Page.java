@@ -460,27 +460,7 @@ public class Page {
                             int doc = 0;
                             try { doc = Integer.parseInt(unq(v).trim()); } catch (Throwable t) {}
                             if (doc <= 0) doc = hei;
-                            int total = Math.min(cap, Math.max(hei, doc));
-                            int slice = hei;
-                            int n = Math.min(6, Math.max(1, (int) Math.ceil(total / (double) slice)));
-                            int startY = 0;
-                            try { startY = view.getScrollY(); } catch (Throwable t) {}
-                            StringBuilder all = new StringBuilder();
-                            int got = 0, kb = 0;
-                            for (int i = 0; i < n; i++) {
-                                int y = Math.min(i * slice, Math.max(0, total - slice));
-                                try { view.scrollTo(0, y); } catch (Throwable t) {}
-                                String one = null;
-                                try { one = snap(hei); } catch (Throwable t) { diag("cap-fail", t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage())); }
-                                if (one == null) continue;
-                                if (all.length() > 0) all.append('\u0001');
-                                all.append(one);
-                                got++; kb += one.length() / 1024;
-                            }
-                            try { view.scrollTo(0, startY); } catch (Throwable t) {}
-                            if (got == 0) { diag("cap-reject", "doc=" + doc + " cap=" + cap + " slices=" + n + " none drawn"); cb.onPic(""); return; }
-                            diag("cap-done", "doc=" + doc + " cap=" + cap + " slices=" + got + "/" + n + " kb=" + kb);
-                            cb.onPic(all.toString());
+                            captureSlices(cb, doc, cap, 0);
                         } catch (Throwable t) {
                             diag("cap-reject", t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage()));
                             cb.onPic("");
@@ -491,6 +471,44 @@ public class Page {
             diag("cap-fail", t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage()));
             cb.onPic("");
         }
+    }
+
+    /* A frame is only a picture once the renderer has actually painted it: the same page came back
+       with diff=0 pixels a minute after it painted fine, because the draw ran before the frame
+       existed. So a blank slice is retried, four times, with the view nudged to force a paint;
+       only after four blank attempts does the capture give up and send the page's words instead. */
+    private static void captureSlices(final PicCb cb, final int doc, final int cap, final int attempt) {
+        if (view == null) { diag("cap-reject", "view=null"); cb.onPic(""); return; }
+        int total = Math.min(cap, Math.max(hei, doc));
+        int n = Math.min(6, Math.max(1, (int) Math.ceil(total / (double) hei)));
+        int startY = 0;
+        try { startY = view.getScrollY(); } catch (Throwable t) {}
+        StringBuilder all = new StringBuilder();
+        int got = 0, kb = 0;
+        for (int i = 0; i < n; i++) {
+            int y = Math.min(i * hei, Math.max(0, total - hei));
+            try { view.scrollTo(0, y); view.invalidate(); } catch (Throwable t) {}
+            String one = null;
+            try { one = snap(hei); } catch (Throwable t) { diag("cap-fail", t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage())); }
+            if (one == null) continue;
+            if (all.length() > 0) all.append('\u0001');
+            all.append(one);
+            got++; kb += one.length() / 1024;
+        }
+        if (got == 0) {
+            if (attempt < 3) {
+                diag("cap-retry", "attempt=" + (attempt + 1) + " doc=" + doc + " cap=" + cap + " n=" + n);
+                try { view.scrollTo(0, attempt % 2 == 0 ? 1 : 0); view.invalidate(); } catch (Throwable t) {}
+                h.postDelayed(new Runnable() { public void run() { captureSlices(cb, doc, cap, attempt + 1); } }, 400);
+                return;
+            }
+            diag("cap-reject", "blank after " + (attempt + 1) + " attempts doc=" + doc + " cap=" + cap);
+            cb.onPic("");
+            return;
+        }
+        try { view.scrollTo(0, startY); } catch (Throwable t) {}
+        diag("cap-done", "doc=" + doc + " cap=" + cap + " slices=" + got + "/" + n + " kb=" + kb + " try=" + (attempt + 1));
+        cb.onPic(all.toString());
     }
 
     public static String SNAP_DIAG = "";
