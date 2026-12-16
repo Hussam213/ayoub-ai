@@ -2146,6 +2146,20 @@ async function followSignInLink(words) {
   return false;
 }
 
+/* One primitive, awaited: send it, then wait for the page's own answer. */
+async function pgDo(cmd, arg) {
+  const N = window.Native;
+  if (!N || !N.pageCmd) return false;
+  try { PG.on = true; PG.dead = null; N.pageCmd(cmd, String(arg == null ? "" : arg)); } catch (e) { return false; }
+  for (let i = 0; i < 15; i++) {
+    await new Promise((r) => setTimeout(r, 400));
+    if (!PG.on) break;
+  }
+  const failed = !!PG.dead;
+  PG.on = false;
+  return !failed;
+}
+
 async function runSiteSignIn(e) {
   if (!e) return false;
   let url = /^https?:\/\//.test(e.site) ? e.site : "https://" + e.site;
@@ -2158,13 +2172,27 @@ async function runSiteSignIn(e) {
       // button that leads to the page with the fields. Both are tried in order, and the fill
       // only happens once a password field actually exists.
       const stage = String((settings() && settings().stage) || "الصف الأول الثانوي التعليم العام");
-      const moved = await followSignInLink([
+      const hadForm = /password:/i.test(String(PG.els || ""));
+      const moved = hadForm ? true : await followSignInLink([
         stage, "الصف الأول الثانوي", "الصف الأول",
         "الانتقال إلى تسجيل الدخول للتعلم", "تسجيل الدخول للتعلم", "تسجيل الدخول", "تسجيل دخول",
         "Sign in", "Log in", "Login"
       ]);
-      if (moved && PG.url) { url = PG.url; sysSay("الصفحة اللي فيها خانة الباسورد: " + String(PG.url).replace(/^https?:\/\//, "")); }
-      else if (!moved) sysSay("الصفحة دي مفيهاش خانة باسورد ومفيش لينك دخول واضح، هجرّب أدخل من نفس الصفحة.");
+      if (moved) {
+        // The form appeared in place, on the same address: fill it here and submit, then let the
+        // page itself say whether it worked. No second window, no URL change to wait for.
+        sysSay("لاقيت خانة الباسورد بعد ما دوست «" + String((PG.log || []).slice(-1)[0] || "تسجيل الدخول") + "»، بملأ وأسلّم.");
+        const okUser = await pgDo("type", JSON.stringify({ field: "Login ID", value: e.user || "" }));
+        const okPass = await pgDo("type", JSON.stringify({ field: "Password", value: e.pass || "" }));
+        const okGo = await pgDo("click", "Login");
+        try { await pgDo("elements", ""); } catch (x) {}
+        const stillPw = /password:/i.test(String(PG.els || ""));
+        const len = String(PG.text || "").length;
+        const kind = (!okUser || !okPass || !okGo) ? "unknown" : (stillPw ? "needslogin" : (len >= 200 ? "signedin" : "unknown"));
+        sayVerdict(host, kind, "url=" + String(PG.url || "") + " pw=" + (stillPw ? "1" : "0") + " len=" + len);
+        return true;
+      }
+      sysSay("الصفحة دي مفيهاش خانة باسورد ومفيش لينك دخول واضح، هجرّب أدخل من نفس الصفحة.");
     }
   } catch (x) {}
   N.openSite(url, e.user || "", e.pass || "", host);
