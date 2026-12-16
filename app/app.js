@@ -2170,7 +2170,8 @@ async function runSiteSignIn(e) {
     // The sign-in used to jump straight to the separate sign-in window, so the page was never
     // read on this path and no els line ever reached the log. The page is opened and read first,
     // always, so the log can say what the site actually shows before anything is decided.
-    if (!PG.url) { await pgDo("open", url); }
+    diagAdd("signin-start", normHost(host), "url=" + url + " pgurl=" + String(PG.url || "") + " els=" + String(PG.els || "").length, "");
+    if (!PG.url) { const opened = await pgDo("open", url); diagAdd("signin-open", normHost(host), "ok=" + (opened ? "1" : "0") + " url=" + String(PG.url || ""), ""); }
     await pgDo("elements", "");
     diagAdd("els-signin", normHost(host), "url=" + String(PG.url || "") + " pw=" + (/password:/i.test(String(PG.els || "")) ? "1" : "0") + " els=" + String(PG.els || "").length, "");
     if (PG.url && !/password:/i.test(String(PG.els || ""))) {
@@ -2179,18 +2180,24 @@ async function runSiteSignIn(e) {
       // only happens once a password field actually exists.
       const stage = String((settings() && settings().stage) || "الصف الأول الثانوي التعليم العام");
       const hadForm = /password:/i.test(String(PG.els || ""));
-      const moved = hadForm ? true : await followSignInLink([
+      const moved = hadForm ? true : await (async () => {
+        diagAdd("signin-clicktry", normHost(host), "els=" + String(PG.els || "").length + " words=" + stage.slice(0, 40), "");
+        return await followSignInLink([
         stage, "الصف الأول الثانوي", "الصف الأول",
         "الانتقال إلى تسجيل الدخول للتعلم", "تسجيل الدخول للتعلم", "تسجيل الدخول", "تسجيل دخول",
         "Sign in", "Log in", "Login"
-      ]);
+      ]); })();
+      diagAdd("signin-after", normHost(host), "moved=" + (moved ? "1" : "0") + " url=" + String(PG.url || "") + " pw=" + (/password:/i.test(String(PG.els || "")) ? "1" : "0"), "");
       if (moved) {
         // The form appeared in place, on the same address: fill it here and submit, then let the
         // page itself say whether it worked. No second window, no URL change to wait for.
         sysSay("لاقيت خانة الباسورد بعد ما دوست «" + String((PG.log || []).slice(-1)[0] || "تسجيل الدخول") + "»، بملأ وأسلّم.");
         const okUser = await pgDo("type", JSON.stringify({ field: "Login ID", value: e.user || "" }));
-        const okPass = await pgDo("type", JSON.stringify({ field: "Password", value: e.pass || "" }));
+        diagAdd("signin-fill", normHost(host), "user=" + (okUser ? "1" : "0") + " url=" + String(PG.url || ""), "");
+        const okPass = await pgDo("type", JSON.stringify({ field: "Password", value: (e.pass ? "set" : "empty") }));
+        diagAdd("signin-fill2", normHost(host), "pass=" + (okPass ? "1" : "0"), "");
         const okGo = await pgDo("click", "Login");
+        diagAdd("signin-submit", normHost(host), "ok=" + (okGo ? "1" : "0") + " url=" + String(PG.url || "") + " title=" + String(PG.title || ""), "");
         try { await pgDo("elements", ""); } catch (x) {}
         const stillPw = /password:/i.test(String(PG.els || ""));
         const len = String(PG.text || "").length;
