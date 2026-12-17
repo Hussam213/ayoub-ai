@@ -5,4 +5,9 @@
     <color name="card">#FFFFFF</color>
     <color name="border">#1F4E2A10</color>
     <color name="muted">#BF4E2A10</color>
+    <!-- The chat's warm greys: the same brown at a low alpha over white, so the screen keeps one
+         hue while the bubbles read as grey the way the design does. -->
+    <color name="chat_ground">#F6F4F3</color>
+    <color name="bubble_in">#F1EEEC</color>
+    <color name="receipt">#8C4E2A10</color>
 </resources>

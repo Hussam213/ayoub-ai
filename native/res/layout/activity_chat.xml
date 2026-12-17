@@ -1,7 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@color/ground" android:layoutDirection="rtl">
+    android:orientation="vertical" android:background="@color/ground" android:layoutDirection="rtl">
+
+    <!-- One slim line when a newer build is published. Gone by default, dismissed for the
+         session, and it never covers the chat: it takes its own row or it takes nothing. -->
+    <LinearLayout android:id="@+id/updateBar" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="horizontal"
+        android:gravity="right|center_vertical" android:visibility="gone"
+        android:paddingStart="16dp" android:paddingEnd="10dp" android:paddingTop="10dp"
+        android:paddingBottom="10dp">
+        <TextView android:id="@+id/updateText" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="@string/update_line"
+            android:textColor="@color/brown" android:textSize="12sp" android:gravity="right"/>
+        <TextView android:id="@+id/updateGo" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginStart="10dp"
+            android:text="@string/update_get" android:textColor="@color/brown" android:textSize="12sp"
+            android:background="@drawable/bg_pill" android:paddingStart="14dp"
+            android:paddingEnd="14dp" android:paddingTop="6dp" android:paddingBottom="6dp"/>
+        <TextView android:id="@+id/updateX" android:layout_width="34dp" android:layout_height="34dp"
+            android:layout_marginStart="4dp" android:text="@string/update_close"
+            android:textColor="@color/muted" android:textSize="15sp" android:gravity="center"/>
+    </LinearLayout>
+    <View android:id="@+id/updateRule" android:layout_width="match_parent"
+        android:layout_height="1dp" android:background="#1F4E2A10" android:visibility="gone"/>
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1">
 
     <ScrollView android:id="@+id/scroll" android:layout_width="match_parent"
         android:layout_height="match_parent" android:fillViewport="true"
@@ -11,20 +36,25 @@
             android:paddingStart="16dp" android:paddingEnd="16dp"/>
     </ScrollView>
 
-    <LinearLayout android:id="@+id/header" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:orientation="horizontal"
-        android:gravity="center_vertical" android:background="@drawable/bg_frost"
-        android:paddingStart="18dp" android:paddingEnd="14dp" android:paddingTop="14dp"
-        android:paddingBottom="12dp">
-        <TextView android:id="@+id/wordmark" android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="wrap_content" android:text="@string/app_name"
-            android:textColor="@color/brown" android:textSize="21sp" android:textStyle="bold"
-            android:gravity="right"
-            android:letterSpacing="-0.02"/>
+    <FrameLayout android:id="@+id/header" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:background="@drawable/bg_frost"
+        android:paddingStart="18dp" android:paddingEnd="14dp" android:paddingTop="12dp"
+        android:paddingBottom="10dp">
+        <TextView android:id="@+id/wordmark" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_gravity="right|center_vertical"
+            android:text="@string/app_name" android:textColor="@color/brown" android:textSize="21sp"
+            android:textStyle="bold" android:letterSpacing="-0.02"/>
+        <FrameLayout android:id="@+id/avatar" android:layout_width="48dp" android:layout_height="48dp"
+            android:layout_gravity="center" android:background="@drawable/bg_circle_white">
+            <ImageView android:layout_width="28dp" android:layout_height="28dp"
+                android:layout_gravity="center" android:src="@drawable/ic_mark"
+                android:contentDescription="@string/nav_settings"/>
+        </FrameLayout>
         <ImageView android:id="@+id/newChat" android:layout_width="42dp" android:layout_height="42dp"
+            android:layout_gravity="left|center_vertical"
             android:background="@drawable/bg_icon_btn" android:src="@drawable/ic_pen"
             android:padding="10dp" android:contentDescription="@string/new_chat"/>
-    </LinearLayout>
+    </FrameLayout>
 
     <LinearLayout android:id="@+id/bottom" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:orientation="vertical"
@@ -76,3 +106,4 @@
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>
+</LinearLayout>

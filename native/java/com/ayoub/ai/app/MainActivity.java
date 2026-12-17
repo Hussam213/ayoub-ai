@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private TextView live;
     private StringBuilder liveText;
     private View greetCard, inspHead, inspRow;
+
     private long lastChunk;
     private final android.os.Handler tick = new android.os.Handler(android.os.Looper.getMainLooper());
     /** While a reply is open, the bubble keeps showing that it is still being written. */
@@ -68,6 +69,13 @@ public class MainActivity extends Activity {
                 mic.setVisibility(View.GONE);
             }
         }
+        checkUpdate();
+        // The mark in the middle of the header is the way into settings.
+        findViewById(R.id.avatar).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, SettingsActivity.class));
+            }
+        });
         findViewById(R.id.modelChip).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { modelSheet(); }
         });
@@ -409,5 +417,61 @@ public class MainActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
         msgs.addView(t);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        checkUpdate();   // a build published while he was away shows up when he comes back
+        if (Auth.prefs(this).getBoolean("clearChat", false)) {
+            Auth.prefs(this).edit().putBoolean("clearChat", false).apply();
+            resetChat();
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req == Update.REQ_NOTIFY) checkUpdate();   // answered: the check runs once more, quietly
+    }
+
+    /** One slim line, only when a newer build is published, and never in the way. */
+    private void checkUpdate() {
+        Update.check(this, new Update.Got() { @Override public void on(final int code, final String link) {
+            final View bar = findViewById(R.id.updateBar);
+            final View rule = findViewById(R.id.updateRule);
+            if (bar == null || rule == null) return;
+            Update.maybeNotify(MainActivity.this, code, link);
+            if (code <= Update.installed(MainActivity.this) || Update.dismissed() || link.length() == 0) {
+                bar.setVisibility(View.GONE);
+                rule.setVisibility(View.GONE);
+                return;
+            }
+            bar.setVisibility(View.VISIBLE);
+            rule.setVisibility(View.VISIBLE);
+            bar.findViewById(R.id.updateGo).setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { Update.open(MainActivity.this, link); }
+            });
+            bar.findViewById(R.id.updateX).setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Update.dismissVersion(MainActivity.this, code);
+                    bar.setVisibility(View.GONE);
+                    rule.setVisibility(View.GONE);
+                }
+            });
+        }});
+    }
+
+    /** Settings can wipe the conversation on this device: the account and the login stay. */
+    private void resetChat() {
+        if (msgs == null) return;
+        tick.removeCallbacks(typing);
+        live = null;
+        liveText = null;
+        history.clear();
+        msgs.removeAllViews();
+        greetCard = null;
+        inspHead = null;
+        inspRow = null;
+        greeting();
+        inspiration();
     }
 }

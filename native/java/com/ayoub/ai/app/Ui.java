@@ -116,10 +116,57 @@ final class Ui {
         return t;
     }
 
+    /** Small, medium, large: the chat text only, remembered between launches. */
+    static int textSize(Context c) {
+        return c.getSharedPreferences("ayoub", Context.MODE_PRIVATE).getInt("textSize", 1);
+    }
+    static void setTextSize(Context c, int v) {
+        c.getSharedPreferences("ayoub", Context.MODE_PRIVATE).edit().putInt("textSize", v).apply();
+    }
+    static float bubbleSp(Context c) {
+        int v = textSize(c);
+        return v == 0 ? 14f : (v == 2 ? 17f : 15f);
+    }
+
     static String version(Activity a) {
         try {
             android.content.pm.PackageInfo pi = a.getPackageManager().getPackageInfo(a.getPackageName(), 0);
             return pi.versionName + " (" + pi.versionCode + ")";
         } catch (Exception e) { return "—"; }
+    }
+
+    /** One confirmation, in the app's own clothes: a card, a plain question, and two actions. */
+    static void confirm(final Activity a, String title, String body, String yes, final Runnable run) {
+        final android.app.Dialog d = new android.app.Dialog(a);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundResource(R.drawable.bg_card);
+        box.setPadding(dp(a, 18), dp(a, 18), dp(a, 18), dp(a, 18));
+        TextView t = new TextView(a);
+        t.setText(title);
+        t.setTextColor(a.getColor(R.color.brown));
+        t.setTextSize(16);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setGravity(Gravity.RIGHT);
+        box.addView(t);
+        if (body != null && body.length() > 0) {
+            TextView b = new TextView(a);
+            b.setText(body);
+            b.setTextColor(a.getColor(R.color.muted));
+            b.setTextSize(13);
+            b.setGravity(Gravity.RIGHT);
+            b.setLineSpacing(dp(a, 2), 1f);
+            b.setPadding(0, dp(a, 8), 0, 0);
+            box.addView(b);
+        }
+        TextView go = button(a, yes);
+        box.addView(go);
+        TextView no = buttonQuiet(a, a.getString(R.string.cancel));
+        box.addView(no);
+        d.setContentView(box);
+        go.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { d.dismiss(); run.run(); } });
+        no.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { d.dismiss(); } });
+        d.show();
     }
 }
