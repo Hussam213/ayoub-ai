@@ -211,9 +211,9 @@ final class Markdown {
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFFFFFFFF);
+        bg.setColor(a.getColor(R.color.card));
         bg.setCornerRadius(Ui.dp(a, 12));
-        bg.setStroke(Ui.dp(a, 1), 0x1F49372D);
+        bg.setStroke(Ui.dp(a, 1), a.getColor(R.color.border));
         card.setBackground(bg);
         card.setPadding(Ui.dp(a, 12), Ui.dp(a, 10), Ui.dp(a, 12), Ui.dp(a, 12));
 
@@ -262,7 +262,7 @@ final class Markdown {
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFFF1EEEC);
+        bg.setColor(a.getColor(R.color.bubble_in));
         bg.setCornerRadius(Ui.dp(a, 12));
         card.setBackground(bg);
         card.setPadding(Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12));
@@ -300,7 +300,7 @@ final class Markdown {
                 out.setSpan(new StyleSpan(Typeface.BOLD), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
             } else if (m.group(2) != null) {
                 out.setSpan(new TypefaceSpan("monospace"), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                out.setSpan(new BackgroundColorSpan(0xFFF1EEEC), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                out.setSpan(new BackgroundColorSpan(a.getColor(R.color.bubble_in)), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
             } else if (m.group(3) != null) {
                 out.setSpan(new TypefaceSpan("monospace"), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                 out.setSpan(new StyleSpan(Typeface.ITALIC), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);

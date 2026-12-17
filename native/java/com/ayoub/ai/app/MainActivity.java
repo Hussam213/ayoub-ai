@@ -728,7 +728,7 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFFF1EEEC);
+        bg.setColor(getColor(R.color.bubble_in));
         bg.setCornerRadius(Ui.dp(this, 18));
         row.setBackground(bg);
         row.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));

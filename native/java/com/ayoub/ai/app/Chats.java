@@ -252,6 +252,13 @@ final class Chats {
         update(c, id, new Edit() { @Override public void on(Conv cv) { cv.title = title.trim(); } });
     }
 
+    /** Everything gone, on purpose: the file itself, and the conversation he was in. */
+    static void wipe(Context c) {
+        File f = new File(c.getFilesDir(), FILE);
+        f.delete();
+        new File(c.getFilesDir(), FILE + ".tmp").delete();
+    }
+
     static void delete(Context c, String id) {
         JSONObject root = read(c);
         JSONArray arr = root.optJSONArray("convs");

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Night: the same brown, warmed into the dark instead of laid on white. Nothing here is a
+         different colour, only the same family turned down, so the app keeps its one hue. -->
+    <color name="brown">#D9B08C</color>
+    <color name="ink">#F3EFEA</color>
+    <color name="muted">#A2988F</color>
+    <color name="ground">#171310</color>
+    <color name="card">#201B17</color>
+    <color name="border">#2ED9B08C</color>
+    <color name="chat_ground">#171310</color>
+    <color name="bubble_in">#241F1B</color>
+    <color name="receipt">#B3D9B08C</color>
+    <color name="icon">#D9B08C</color>
+    <color name="on_brown">#171310</color>
+</resources>

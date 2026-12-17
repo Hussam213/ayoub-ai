@@ -137,4 +137,16 @@
     <string name="voice_stop">وقف</string>
     <string name="voice_failed">مش قادر أسمعك. جرّب تاني.</string>
     <string name="voice_listening">بسمعك…</string>
+    <string name="set_profile">الملف الشخصي</string>
+    <string name="set_name">الاسم</string>
+    <string name="set_name_q">اسمك</string>
+    <string name="set_appearance">المظهر</string>
+    <string name="set_theme_auto">حسب النظام</string>
+    <string name="set_theme_light">فاتح</string>
+    <string name="set_theme_dark">داكن</string>
+    <string name="set_theme_old">جهازك هو اللي بيحدد المظهر</string>
+    <string name="set_clear_all">مسح كل المحادثات</string>
+    <string name="set_clear_all_q">مسح كل المحادثات؟</string>
+    <string name="set_clear_all_body">كل المحادثات اللي على الجهاز هتتمسح، ومش هترجع تاني. الحساب وتسجيل الدخول مش هيتأثروا.</string>
+    <string name="set_cleared_all">اتمسحت كل المحادثات</string>
 </resources>

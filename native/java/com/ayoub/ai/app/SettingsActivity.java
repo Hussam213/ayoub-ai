@@ -38,30 +38,213 @@ public class SettingsActivity extends Activity {
         identity();
         account();
         preferences();
+        appearance();
         conversation();
+        data();
         about();
         signOut();
     }
 
+    /** Who he is, in the app's own words: his name, his initial as his face, his account under it. */
     private void identity() {
-        ImageView mark = new ImageView(this);
-        mark.setImageResource(R.drawable.ic_mark);
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(Ui.dp(this, 54), Ui.dp(this, 54));
-        mp.gravity = Gravity.CENTER_HORIZONTAL;
-        mp.topMargin = Ui.dp(this, 6);
-        box.addView(mark, mp);
+        final LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 22), Ui.dp(this, 16), Ui.dp(this, 18));
 
-        TextView name = new TextView(this);
-        name.setText(R.string.app_name);
-        name.setTextColor(getColor(R.color.brown));
-        name.setTextSize(20);
-        name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        name.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        np.topMargin = Ui.dp(this, 10);
-        np.bottomMargin = Ui.dp(this, 6);
-        box.addView(name, np);
+        TextView face = new TextView(this);
+        String name = displayName();
+        face.setText(initial(name));
+        face.setTextColor(getColor(R.color.ground));
+        face.setTextSize(24);
+        face.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        face.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+        circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        circle.setColor(getColor(R.color.brown));
+        face.setBackground(circle);
+        card.addView(face, new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 64)));
+
+        TextView who = new TextView(this);
+        who.setText(name);
+        who.setTextColor(getColor(R.color.ink));
+        who.setTextSize(18);
+        who.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        who.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wp.topMargin = Ui.dp(this, 10);
+        card.addView(who, wp);
+
+        String mail = Auth.prefs(this).getString("lastEmail", "");
+        if (mail.length() > 0) {
+            TextView sub = new TextView(this);
+            sub.setText(mail);
+            sub.setTextColor(getColor(R.color.muted));
+            sub.setTextSize(12);
+            sub.setGravity(Gravity.CENTER);
+            sub.setPadding(0, Ui.dp(this, 4), 0, 0);
+            card.addView(sub);
+        }
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { askName(); }
+        });
+        box.addView(card);
     }
+
+    /** His name: what he typed, or the front of his email until he does. */
+    private String displayName() {
+        String set = Auth.prefs(this).getString("displayName", "");
+        if (set.length() > 0) return set;
+        String mail = Auth.prefs(this).getString("lastEmail", "");
+        int at = mail.indexOf('@');
+        return at > 0 ? mail.substring(0, at) : getString(R.string.app_name);
+    }
+
+    private String initial(String name) {
+        String t = name == null ? "" : name.trim();
+        return t.length() > 0 ? t.substring(0, 1).toUpperCase() : "A";
+    }
+
+    private void askName() {
+        final android.app.Dialog d = new android.app.Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setBackgroundResource(R.drawable.bg_card);
+        sheet.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 10));
+        TextView t = new TextView(this);
+        t.setText(R.string.set_name_q);
+        t.setTextColor(getColor(R.color.ink));
+        t.setTextSize(15);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setGravity(Gravity.RIGHT);
+        sheet.addView(t);
+        final android.widget.EditText field = new android.widget.EditText(this);
+        field.setText(displayName());
+        field.setSingleLine(true);
+        field.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        field.setTextColor(getColor(R.color.ink));
+        field.setTextSize(14);
+        field.setBackgroundResource(R.drawable.bg_search);
+        field.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44));
+        fp.topMargin = Ui.dp(this, 10);
+        sheet.addView(field, fp);
+        TextView save = new TextView(this);
+        save.setText(R.string.conv_save);
+        save.setTextColor(getColor(R.color.brown));
+        save.setTextSize(14);
+        save.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        save.setMinHeight(Ui.dp(this, 44));
+        save.setClickable(true);
+        save.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Auth.prefs(SettingsActivity.this).edit()
+                    .putString("displayName", field.getText().toString().trim()).apply();
+                d.dismiss();
+                paint();
+            }
+        });
+        sheet.addView(save);
+        d.setContentView(sheet);
+        d.show();
+    }
+
+    /** Light, dark, or whatever the phone is doing. */
+    private void appearance() {
+        LinearLayout g = group();
+        row(g, R.drawable.ic_type, getString(R.string.set_appearance), themeLabel(), true,
+            new View.OnClickListener() {
+                @Override public void onClick(View v) { chooseTheme(); }
+            });
+    }
+
+    private int themeMode() {
+        return Auth.prefs(this).getInt("themeMode", 0);   // 0 follows the phone, 1 light, 2 dark
+    }
+
+    private String themeLabel() {
+        int m = themeMode();
+        return getString(m == 1 ? R.string.set_theme_light
+            : m == 2 ? R.string.set_theme_dark : R.string.set_theme_auto);
+    }
+
+    private void chooseTheme() {
+        final android.app.Dialog d = new android.app.Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_card);
+        card.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 10));
+        TextView title = new TextView(this);
+        title.setText(R.string.set_appearance);
+        title.setTextColor(getColor(R.color.ink));
+        title.setTextSize(15);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.RIGHT);
+        card.addView(title);
+        String[] labels = { getString(R.string.set_theme_auto), getString(R.string.set_theme_light),
+            getString(R.string.set_theme_dark) };
+        for (int i = 0; i < labels.length; i++) {
+            final int mode = i;
+            TextView t = new TextView(this);
+            t.setText(labels[i]);
+            t.setTextColor(getColor(mode == themeMode() ? R.color.brown : R.color.ink));
+            t.setTextSize(14);
+            t.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+            t.setMinHeight(Ui.dp(this, 44));
+            t.setClickable(true);
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Auth.prefs(SettingsActivity.this).edit().putInt("themeMode", mode).apply();
+                    d.dismiss();
+                    applyTheme(mode);
+                    paint();
+                }
+            });
+            card.addView(t);
+        }
+        d.setContentView(card);
+        d.show();
+    }
+
+    /** Android 12+ switches the app's own night mode without restarting it. */
+    private void applyTheme(int mode) {
+        if (Build.VERSION.SDK_INT < 31) {
+            android.widget.Toast.makeText(this, R.string.set_theme_old, android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            android.app.UiModeManager m = (android.app.UiModeManager) getSystemService(UI_MODE_SERVICE);
+            if (m != null) m.setApplicationNightMode(
+                mode == 1 ? android.app.UiModeManager.MODE_NIGHT_NO
+                : mode == 2 ? android.app.UiModeManager.MODE_NIGHT_YES
+                : android.app.UiModeManager.MODE_NIGHT_AUTO);
+        } catch (Throwable ignored) { }
+    }
+
+    /** What the app keeps on the phone, and the one way to take all of it away. */
+    private void data() {
+        LinearLayout g = group();
+        row(g, R.drawable.ic_trash, getString(R.string.set_clear_all), null, true,
+            new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Ui.confirm(SettingsActivity.this, getString(R.string.set_clear_all_q),
+                        getString(R.string.set_clear_all_body), getString(R.string.set_clear_all),
+                        new Runnable() { @Override public void run() {
+                            Chats.wipe(SettingsActivity.this);
+                            Auth.prefs(SettingsActivity.this).edit().putBoolean("clearChat", true).apply();
+                            android.widget.Toast.makeText(SettingsActivity.this, R.string.set_cleared_all,
+                                android.widget.Toast.LENGTH_SHORT).show();
+                            paint();
+                        }});
+                }
+            });
+    }
+
 
     private void account() {
         String mail = Auth.prefs(this).getString("lastEmail", "");
@@ -202,7 +385,7 @@ public class SettingsActivity extends Activity {
         final Switch sw = new Switch(this);
         sw.setChecked(on);
         sw.setThumbTintList(ColorStateList.valueOf(on ? getColor(R.color.brown) : getColor(R.color.muted)));
-        sw.setTrackTintList(ColorStateList.valueOf(on ? 0x2E49372D : 0x1F49372D));
+        sw.setTrackTintList(ColorStateList.valueOf(getColor(on ? R.color.border : R.color.bubble_in)));
         r.addView(sw);
         card.addView(r);
         sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
@@ -228,7 +411,7 @@ public class SettingsActivity extends Activity {
 
     private View divider() {
         View v = new View(this);
-        v.setBackgroundColor(0x1F49372D);
+        v.setBackgroundColor(getColor(R.color.border));
         v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 1)));
         return v;
     }

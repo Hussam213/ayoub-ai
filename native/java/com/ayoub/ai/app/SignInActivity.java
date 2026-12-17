@@ -141,7 +141,7 @@ public class SignInActivity extends AuthScreen {
     }
 
     private Drawable ripple(int bg) {
-        return new RippleDrawable(ColorStateList.valueOf(0x1F49372D), getDrawable(bg), null);
+        return new RippleDrawable(ColorStateList.valueOf(getColor(R.color.border)), getDrawable(bg), null);
     }
 
     /** The primary: white card, hairline border, Google's own four-colour mark on the leading edge. */

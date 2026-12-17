@@ -134,7 +134,7 @@ final class Sidebar {
         LinearLayout p = new LinearLayout(act);
         p.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFFFFFFFF);
+        bg.setColor(act.getColor(R.color.card));
         float r = Ui.dp(act, 26);
         // rounded on the side that faces the chat: top-left and bottom-left in Arabic
         bg.setCornerRadii(new float[] { r, r, 0, 0, 0, 0, r, r });
@@ -556,7 +556,7 @@ final class Sidebar {
 
     private View rule(int margin) {
         View v = new View(act);
-        v.setBackgroundColor(0x1F49372D);
+        v.setBackgroundColor(act.getColor(R.color.border));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(act, 1));
         p.topMargin = margin;
