@@ -14,7 +14,7 @@ import android.widget.TextView;
  * one button that cannot be pressed twice, and a line under it that says what really happened.
  */
 abstract class AuthScreen extends Activity {
-    static final int BAD = 0xFF8A3B2E;
+    static final int BAD = 0xFF4E2A10;
     protected LinearLayout box;
 
     @Override protected void onCreate(Bundle b) {
@@ -79,11 +79,13 @@ abstract class AuthScreen extends Activity {
     }
 
     protected void fail(TextView say, String why) {
+        say.setVisibility(View.VISIBLE);
         say.setTextColor(BAD);
         say.setText(why);
     }
 
     protected void note(TextView say, int res) {
+        say.setVisibility(View.VISIBLE);
         say.setTextColor(getColor(R.color.brown));
         say.setText(res);
     }

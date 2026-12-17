@@ -79,6 +79,18 @@ final class Account {
         return made.ok ? made : in;
     }
 
+    /** A Google id token from the phone's own picker, exchanged for a Firebase session. */
+    static Res googleSignIn(String idToken) {
+        try {
+            JSONObject b = body();
+            b.put("postBody", "id_token=" + java.net.URLEncoder.encode(idToken, "UTF-8") + "&providerId=google.com");
+            b.put("requestUri", "http://localhost");
+            b.put("returnIdpCredential", true);
+            b.put("returnSecureToken", true);
+            return token("accounts:signInWithIdp", b);
+        } catch (Exception e) { return Res.bad(GENERIC); }
+    }
+
     private static final class Reply {
         final int code; final JSONObject json;
         Reply(int code, JSONObject json) { this.code = code; this.json = json; }
@@ -174,6 +186,7 @@ final class Account {
         if (c.contains("TOO_MANY_ATTEMPTS")) return "محاولات كتير، استنى شوية وجرّب تاني.";
         if (c.contains("OPERATION_NOT_ALLOWED")) return "الدخول بالإيميل مش مفعّل على المشروع ده.";
         if (c.contains("MISSING_PASSWORD")) return "اكتب كلمة السر.";
+        if (c.contains("INVALID_IDP_RESPONSE") || c.contains("INVALID_ID_TOKEN")) return "جوجل مش راضي يكمّل دلوقتي. جرّب تاني أو ادخل بالإيميل تحت.";
         return GENERIC;
     }
 

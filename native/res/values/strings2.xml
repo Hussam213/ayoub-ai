@@ -58,4 +58,10 @@
     <string name="code_screen_sub">هنبعتلك كود ٦ أرقام على إيميلك، ومجاني.</string>
     <string name="new_screen_sub">اكتب إيميلك، واختار كلمة سر. هتدخل على طول.</string>
     <string name="reset_screen_sub">هنبعتلك لينك على إيميلك تحدّد بيه كلمة سر جديدة.</string>
+    <string name="choose_google">الدخول بجوجل</string>
+    <string name="google_opening">بفتح حساب جوجل…</string>
+    <string name="google_working">بسجّل دخول…</string>
+    <string name="google_unavailable">جوجل مش راضي يفتح دلوقتي. ادخل بالإيميل تحت.</string>
+    <string name="google_misconfigured">جوجل مش متظبط على النسخة دي. ادخل بالإيميل تحت.</string>
+    <string name="or_word">أو</string>
 </resources>
