@@ -54,7 +54,8 @@ public class CodeSignInActivity extends AuthScreen {
                 work(go, getString(R.string.login_go), say, new Job() {
                     @Override public Account.Res run() { return Account.codeSignIn(m, c); }
                     @Override public void done(Account.Res r, TextView s) {
-                        if (r.ok) enter(m); else fail(s, r.error);
+                        if (r.ok && enter(m, r.id, r.refresh)) return;
+                        fail(s, r.ok ? Account.GENERIC : r.error);
                     }
                 });
             }

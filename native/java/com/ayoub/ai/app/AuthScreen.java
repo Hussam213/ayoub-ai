@@ -40,7 +40,10 @@ abstract class AuthScreen extends Activity {
         button.setText(R.string.wait);
         say.setText("");
         new Thread(new Runnable() { @Override public void run() {
-            final Account.Res r = job.run();
+            Account.Res got;
+            try { got = job.run(); }
+            catch (Throwable t) { got = Account.Res.bad(Account.GENERIC); }
+            final Account.Res r = got;
             runOnUiThread(new Runnable() { @Override public void run() {
                 button.setEnabled(true);
                 button.setText(label);
@@ -97,11 +100,20 @@ abstract class AuthScreen extends Activity {
         say.setText(res);
     }
 
-    /** Signed in: the chat, and this screen is gone from the back stack. */
-    protected void enter(String email) {
+    /**
+     * Signed in: store the session, then open the chat and take this screen off the back stack.
+     * The chat decides its first screen from the stored session, so the session has to be written
+     * here or the app comes straight back to sign-in. False means nothing was stored: the caller
+     * must say so on screen instead of navigating into a loop.
+     */
+    protected boolean enter(String email, String id, String refresh) {
+        if (id == null || id.length() == 0) return false;
+        Auth.save(this, id, refresh == null ? "" : refresh);
+        if (!Auth.signedIn(this)) return false;
         Auth.prefs(this).edit().putString("lastEmail", email).apply();
         startActivity(new Intent(this, MainActivity.class));
         finish();
+        return true;
     }
 
     /** The address he used last time, or his own address the first time. */

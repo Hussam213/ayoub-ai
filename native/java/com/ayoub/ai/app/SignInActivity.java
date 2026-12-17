@@ -276,7 +276,8 @@ public class SignInActivity extends AuthScreen {
             final Account.Res r = Account.googleSignIn(idToken);
             runOnUiThread(new Runnable() { @Override public void run() {
                 googleButton.setEnabled(true);
-                if (r.ok) enter(mail); else fail(say, r.error);
+                if (r.ok && enter(mail, r.id, r.refresh)) return;
+                fail(say, r.ok ? Account.GENERIC : r.error);
             }});
         }}).start();
     }

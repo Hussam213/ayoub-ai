@@ -24,7 +24,8 @@ public class CreateAccountActivity extends AuthScreen {
                 work(make, getString(R.string.make_account), say, new Job() {
                     @Override public Account.Res run() { return Account.signUp(m, p); }
                     @Override public void done(Account.Res r, TextView s) {
-                        if (r.ok) enter(m); else fail(s, r.error);
+                        if (r.ok && enter(m, r.id, r.refresh)) return;
+                        fail(s, r.ok ? Account.GENERIC : r.error);
                     }
                 });
             }
