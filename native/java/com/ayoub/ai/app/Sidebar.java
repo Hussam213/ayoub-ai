@@ -32,6 +32,7 @@ final class Sidebar {
         void onNewChat();
         void onOpen(String id);
         void onVault();
+        void onTasks();
         void onSettings();
         void onAbout();
         void onSignOut();
@@ -209,6 +210,9 @@ final class Sidebar {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         p.addView(rule(Ui.dp(act, 12)));
+        p.addView(row(R.drawable.ic_tasks, act.getString(R.string.nav_tasks), new View.OnClickListener() {
+            @Override public void onClick(View v) { pick.onTasks(); }
+        }));
         p.addView(row(R.drawable.ic_lock, act.getString(R.string.hub_vault), new View.OnClickListener() {
             @Override public void onClick(View v) { pick.onVault(); }
         }));

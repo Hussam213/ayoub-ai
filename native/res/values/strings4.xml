@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The tasks screen: what the assistant really did, in the words he would use. -->
+    <string name="nav_tasks">المهام</string>
+    <string name="tasks_loading">بجيب المهام…</string>
+    <string name="tasks_empty">مفيش مهام لسه</string>
+    <string name="tasks_empty_sub">أي حاجة أطلبها في المتصفح، بحث أو صفحة أفتحها أو خطوة على موقع، هتظهر هنا بحالتها.</string>
+    <string name="tasks_failed">مش قادر أجيب المهام</string>
+    <string name="tasks_failed_sub">يمكن النت واقف. اللي اتسجل قبل كده لسه هنا، وجرّب تاني لما النت يرجع.</string>
+    <string name="tasks_retry">جرّب تاني</string>
+    <string name="tasks_cancel">أوقفها</string>
+    <string name="tasks_cancel_failed">معرفتش أوقفها. جرّب تاني.</string>
+    <string name="task_no_site">بدون موقع</string>
+    <string name="task_no_what">مهمة</string>
+    <string name="task_st_running">بتشتغل</string>
+    <string name="task_st_queued">في الانتظار</string>
+    <string name="task_st_done">خلصت</string>
+    <string name="task_st_failed">فشلت</string>
+    <string name="task_st_approval">محتاجة موافقتك</string>
+    <string name="task_st_paused">واقفة</string>
+    <string name="task_st_canceled">اتلغت</string>
+    <string name="task_st_unknown">حالة مش معروفة</string>
+
+    <!-- Revoking a saved site: the entry stays, the access goes. -->
+    <string name="vault_revoke">ألغي الوصول</string>
+    <string name="vault_revoked">الوصول ملغي · الباسورد اتشال</string>
+    <string name="vault_revoke_done">اتلغى الوصول لـ %1$s، والجلسة المحفوظة اتمسحت.</string>
+</resources>

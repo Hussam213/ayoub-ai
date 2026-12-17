@@ -30,6 +30,37 @@ public class VaultActivity extends Activity {
         paint();
     }
 
+    /**
+     * Revoke: the row stays, the access goes. The password is dropped and the site's own cookies
+     * are expired, which is what ends a session a page was holding. Page storage can only be
+     * cleared wholesale from the browser screen, so that stays there.
+     */
+    private void revokeSite(String site) {
+        Secrets.remove(this, site);
+        Vault.revoke(this, site);
+        expireCookies(site);
+        android.widget.Toast.makeText(this, Lang.t(R.string.vault_revoke_done, site), android.widget.Toast.LENGTH_SHORT).show();
+        paint();
+    }
+
+    private void expireCookies(String site) {
+        try {
+            android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+            String[] urls = { "https://" + site, "https://www." + site };
+            for (String u : urls) {
+                String have = cm.getCookie(u);
+                if (have == null || have.length() == 0) continue;
+                for (String pair : have.split(";")) {
+                    String name = pair.split("=")[0].trim();
+                    if (name.length() == 0) continue;
+                    cm.setCookie(u, name + "=; Max-Age=0; Path=/");
+                    cm.setCookie(u, name + "=; Max-Age=0; Path=/; Domain=." + site);
+                }
+            }
+            cm.flush();
+        } catch (Throwable t) { }
+    }
+
     /** Adds or changes one site's password. Masked by default, with the same show/hide. */
     private void askPassword(final String site) {
         LinearLayout wrap = new LinearLayout(this);
@@ -59,7 +90,10 @@ public class VaultActivity extends Activity {
             @Override public void onShow(android.content.DialogInterface dlg) {
                 d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        if (Secrets.put(VaultActivity.this, site, pass.getText().toString())) { d.dismiss(); paint(); }
+                        if (Secrets.put(VaultActivity.this, site, pass.getText().toString())) {
+                            Vault.restore(VaultActivity.this, site);
+                            d.dismiss(); paint();
+                        }
                     }
                 });
             }
@@ -75,9 +109,11 @@ public class VaultActivity extends Activity {
             Ui.card(this, box, getString(R.string.vault_empty), getString(R.string.vault_empty_sub));
         } else {
             for (final String[] row : rows) {
+                boolean revoked = row.length > 2 && "1".equals(row[2]);
                 String sub = (row[1].length() > 0 ? row[1] : "")
                     + (row[1].length() > 0 ? " · " : "")
-                    + getString(Secrets.has(this, row[0]) ? R.string.vault_pass_saved : R.string.vault_pass_none);
+                    + getString(revoked ? R.string.vault_revoked
+                        : (Secrets.has(this, row[0]) ? R.string.vault_pass_saved : R.string.vault_pass_none));
                 LinearLayout card = Ui.card(this, box, row[0], sub);
                 LinearLayout actions = new LinearLayout(this);
                 actions.setOrientation(LinearLayout.HORIZONTAL);
@@ -89,12 +125,31 @@ public class VaultActivity extends Activity {
                 LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
                 p3.setMarginStart(Ui.dp(this, 10));
                 passBtn.setLayoutParams(p3);
+                actions.addView(open); actions.addView(passBtn);
+                card.addView(actions);
+                // Revoke and delete sit on their own line: one keeps the site and cuts the access,
+                // the other takes the site away. They must never read as the same button.
+                LinearLayout second = new LinearLayout(this);
+                second.setOrientation(LinearLayout.HORIZONTAL);
+                second.setPaddingRelative(0, Ui.dp(this, 8), 0, 0);
                 TextView del = Ui.buttonQuiet(this, getString(R.string.vault_remove));
                 LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-                p2.setMarginStart(Ui.dp(this, 10));
                 del.setLayoutParams(p2);
-                actions.addView(open); actions.addView(passBtn); actions.addView(del);
-                card.addView(actions);
+                if (revoked) {
+                    del.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+                    second.addView(del);
+                } else {
+                    final TextView rev = Ui.buttonQuiet(this, getString(R.string.vault_revoke));
+                    LinearLayout.LayoutParams pr = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                    pr.setMarginEnd(Ui.dp(this, 10));
+                    rev.setLayoutParams(pr);
+                    second.addView(rev);
+                    second.addView(del);
+                    rev.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) { revokeSite(row[0]); }
+                    });
+                }
+                card.addView(second);
                 open.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         Intent i = new Intent(VaultActivity.this, MainActivity.class);
@@ -140,6 +195,8 @@ public class VaultActivity extends Activity {
                 String secret = pass.getText().toString();
                 if (secret.length() > 0 && !Secrets.put(VaultActivity.this, s, secret)) {
                     Ui.title(VaultActivity.this, box, getString(R.string.vault_enc_failed));
+                } else if (secret.length() > 0) {
+                    Vault.restore(VaultActivity.this, s);
                 }
                 paint();
             }

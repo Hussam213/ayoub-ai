@@ -70,6 +70,54 @@ final class ChatClient {
     }
 
     /** Trades the stored refresh token for a new id token. Null when the login is gone for good. */
+    /**
+     * One short request to the same endpoint for the actions that are not a chat turn: the task
+     * list, a cancel, an open being logged. Returns the server's JSON, or null when it did not
+     * answer at all. A 401 is renewed once and retried, exactly like a chat turn.
+     */
+    static JSONObject call(Context ctx, JSONObject body) {
+        String token = Auth.token(ctx);
+        if (token.length() == 0 || Auth.stale(ctx)) {
+            String fresh = renew(ctx);
+            if (fresh != null) token = fresh;
+        }
+        JSONObject r = postJson(body, token);
+        if (r != null && r.optInt("_status", 200) == 401) {
+            String fresh = renew(ctx);
+            if (fresh != null && fresh.length() > 0) {
+                r = postJson(body, fresh);
+            } else {
+                Auth.clear(ctx);
+            }
+        }
+        return r;
+    }
+
+    private static JSONObject postJson(JSONObject body, String token) {
+        HttpURLConnection c = null;
+        try {
+            if (token != null && token.length() > 0) body.put("token", token);
+            c = (HttpURLConnection) new URL(ENDPOINT).openConnection();
+            c.setRequestMethod("POST");
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setDoOutput(true);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(20000);
+            OutputStream os = c.getOutputStream();
+            os.write(body.toString().getBytes("UTF-8"));
+            os.close();
+            int code = c.getResponseCode();
+            String raw = read(code == 200 ? c.getInputStream() : c.getErrorStream());
+            JSONObject j;
+            try { j = new JSONObject(raw); } catch (Exception e) { j = new JSONObject(); }
+            j.put("_status", code);
+            return j;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
     /** The same token trade, for the other calls that need a fresh one. */
     static String renewPublic(Context ctx) { return renew(ctx); }
 

@@ -236,4 +236,28 @@
     <string name="update_allow">Allow Aybo to install unknown apps on the page that opens, then come back and I will finish on my own.</string>
     <string name="update_not_allowed">The permission is still off, so I cannot install the update.</string>
     <string name="keep_too_big">This file is bigger than the space for saved files, so it stays in the chat only.</string>
+
+    <string name="nav_tasks">Tasks</string>
+    <string name="tasks_loading">Getting the tasks…</string>
+    <string name="tasks_empty">No tasks yet</string>
+    <string name="tasks_empty_sub">Anything I do in the browser, a search or a page I open or a step on a site, shows up here with its state.</string>
+    <string name="tasks_failed">I cannot get the tasks</string>
+    <string name="tasks_failed_sub">The connection may be down. What was already recorded is still here, and you can try again.</string>
+    <string name="tasks_retry">Try again</string>
+    <string name="tasks_cancel">Stop it</string>
+    <string name="tasks_cancel_failed">I could not stop it. Try again.</string>
+    <string name="task_no_site">No site</string>
+    <string name="task_no_what">Task</string>
+    <string name="task_st_running">Running</string>
+    <string name="task_st_queued">Waiting</string>
+    <string name="task_st_done">Done</string>
+    <string name="task_st_failed">Failed</string>
+    <string name="task_st_approval">Needs your approval</string>
+    <string name="task_st_paused">Paused</string>
+    <string name="task_st_canceled">Canceled</string>
+    <string name="task_st_unknown">Unknown state</string>
+
+    <string name="vault_revoke">Revoke access</string>
+    <string name="vault_revoked">Access revoked · password removed</string>
+    <string name="vault_revoke_done">Access to %1$s is revoked and its saved session is cleared.</string>
 </resources>

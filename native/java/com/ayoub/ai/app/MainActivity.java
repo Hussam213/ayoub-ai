@@ -139,6 +139,7 @@ public class MainActivity extends Activity {
                 if (convId.length() == 0 || Chats.get(MainActivity.this, convId) == null) fresh();
             }
             @Override public void onVault() { side.hide(); startActivity(new Intent(MainActivity.this, VaultActivity.class)); }
+            @Override public void onTasks() { side.hide(); startActivity(new Intent(MainActivity.this, TasksActivity.class)); }
             @Override public void onSettings() { side.hide(); startActivity(new Intent(MainActivity.this, SettingsActivity.class)); }
             @Override public void onAbout() { side.hide(); startActivity(new Intent(MainActivity.this, AboutActivity.class)); }
             @Override public void onSignOut() { side.hide(); askSignOut(); }

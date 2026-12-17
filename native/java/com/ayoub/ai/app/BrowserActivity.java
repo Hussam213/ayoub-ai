@@ -98,6 +98,9 @@ public class BrowserActivity extends Activity {
         });
 
         String url = getIntent() != null ? getIntent().getStringExtra(EXTRA_URL) : null;
+        // An open he asked for is a task like any other, so it goes in the list with the site and
+        // the time. Once per screen: a rotation is not a second open.
+        if (b == null && url != null && url.length() > 0) Tasks.log(this, url);
         if (url == null || url.length() == 0) url = "https://www.bing.com";
         go(url);
     }
