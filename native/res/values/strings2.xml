@@ -33,4 +33,21 @@
     <string name="close">قفل</string>
     <string name="back">رجوع</string>
     <string name="email_hint">name@mail.com</string>
+    <string name="signin_in">الدخول</string>
+    <string name="signin_new">إنشاء حساب</string>
+    <string name="signin_new_sub">اختار إيميل وكلمة سر، وهتدخل على طول.</string>
+    <string name="signin_reset">نسيت كلمة السر</string>
+    <string name="signin_reset_sub">هنبعتلك لينك على إيميلك تحدّد بيه كلمة سر جديدة.</string>
+    <string name="make_account">اعمل الحساب</string>
+    <string name="send_link">ابعتلي لينك</string>
+    <string name="reset_sent">بعتنالك لينك على الإيميل. افتحه وحدّد كلمة سر جديدة.</string>
+    <string name="reset_need_email">اكتب إيميلك الأول.</string>
+    <string name="phone_off">الدخول بكود تيليجرام اتقفل من السيرفر. الكود بقى بيوصلك على إيميلك، ومجاني.</string>
+    <string name="code_in">الدخول بكود على الإيميل</string>
+    <string name="code_in_sub">هنبعتلك كود ٦ أرقام على إيميلك. مفيش SMS ومفيش فلوس.</string>
+    <string name="send_code">ابعتلي كود</string>
+    <string name="code_sent">بعتنالك كود ٦ أرقام على الإيميل. اكتبه هنا. بص في الـ Spam لو مش لاقيه.</string>
+    <string name="code_label">الكود</string>
+    <string name="code_hint">٦ أرقام</string>
+    <string name="wait">بستنى…</string>
 </resources>

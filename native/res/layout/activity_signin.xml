@@ -1,37 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:background="@color/ground"
-    android:gravity="center_vertical" android:paddingStart="28dp" android:paddingEnd="28dp">
-
-    <ImageView android:layout_width="86dp" android:layout_height="86dp"
-        android:src="@drawable/ic_mark" android:layout_gravity="center_horizontal"
-        android:contentDescription="@string/app_name"/>
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="@string/app_name" android:textColor="@color/brown" android:textSize="26sp"
-        android:layout_gravity="center_horizontal" android:layout_marginTop="14dp"
-        android:textStyle="bold" android:letterSpacing="-0.02"/>
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="@string/signin_line" android:textColor="@color/muted" android:textSize="14sp"
-        android:gravity="center" android:layout_marginTop="8dp" android:layout_marginBottom="22dp"/>
-
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="@string/email" android:textColor="@color/muted" android:textSize="12sp"
-        android:paddingStart="6dp" android:paddingBottom="6dp"/>
-    <EditText android:id="@+id/mail" android:layout_width="match_parent" android:layout_height="52dp"
-        android:background="@drawable/bg_pill" android:hint="@string/email_hint" android:paddingStart="18dp"
-        android:paddingEnd="18dp" android:textColor="@color/brown" android:textColorHint="@color/muted"
-        android:inputType="textEmailAddress" android:textSize="15sp"/>
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="@string/password" android:textColor="@color/muted" android:textSize="12sp"
-        android:paddingStart="6dp" android:paddingBottom="6dp" android:layout_marginTop="14dp"/>
-    <EditText android:id="@+id/pass" android:layout_width="match_parent" android:layout_height="52dp"
-        android:background="@drawable/bg_pill"
-        android:paddingStart="18dp" android:paddingEnd="18dp" android:textColor="@color/brown"
-        android:textColorHint="@color/muted" android:inputType="textPassword" android:textSize="15sp"/>
-    <TextView android:id="@+id/go" android:layout_width="match_parent" android:layout_height="52dp"
-        android:layout_marginTop="18dp" android:background="@drawable/bg_send_round" android:gravity="center"
-        android:text="@string/login_go" android:textColor="#FCF5E5" android:textSize="16sp"/>
-    <TextView android:id="@+id/err" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:gravity="center" android:textColor="#8A3B2E" android:textSize="13sp" android:layout_marginTop="12dp"/>
-</LinearLayout>
+    android:background="@color/ground" android:paddingStart="22dp" android:paddingEnd="22dp"
+    android:clipToPadding="false">
+    <LinearLayout android:id="@+id/box" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical"
+        android:paddingTop="34dp" android:paddingBottom="30dp"/>
+</ScrollView>
