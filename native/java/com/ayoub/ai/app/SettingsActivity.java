@@ -36,7 +36,6 @@ public class SettingsActivity extends Activity {
     private void paint() {
         box.removeAllViews();
         identity();
-        doors();
         account();
         preferences();
         conversation();
@@ -62,22 +61,6 @@ public class SettingsActivity extends Activity {
         np.topMargin = Ui.dp(this, 10);
         np.bottomMargin = Ui.dp(this, 6);
         box.addView(name, np);
-    }
-
-    /** What the tab bar used to do, now one card in the hub. */
-    private void doors() {
-        LinearLayout g = group();
-        row(g, R.drawable.ic_pen, getString(R.string.hub_new), null, false, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                Auth.prefs(SettingsActivity.this).edit().putBoolean("freshChat", true).apply();
-                finish();
-            }
-        });
-        row(g, R.drawable.ic_lock, getString(R.string.hub_vault), null, true, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                startActivity(new Intent(SettingsActivity.this, VaultActivity.class));
-            }
-        });
     }
 
     private void account() {
@@ -170,7 +153,7 @@ public class SettingsActivity extends Activity {
         r.addView(i, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
         TextView t = new TextView(this);
         t.setText(label);
-        t.setTextColor(getColor(R.color.brown));
+        t.setTextColor(getColor(R.color.ink));
         t.setTextSize(15);
         t.setGravity(Gravity.RIGHT);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -208,7 +191,7 @@ public class SettingsActivity extends Activity {
         r.addView(i, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
         TextView t = new TextView(this);
         t.setText(label);
-        t.setTextColor(getColor(R.color.brown));
+        t.setTextColor(getColor(R.color.ink));
         t.setTextSize(15);
         t.setGravity(Gravity.RIGHT);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -219,7 +202,7 @@ public class SettingsActivity extends Activity {
         final Switch sw = new Switch(this);
         sw.setChecked(on);
         sw.setThumbTintList(ColorStateList.valueOf(on ? getColor(R.color.brown) : getColor(R.color.muted)));
-        sw.setTrackTintList(ColorStateList.valueOf(on ? 0x2E4E2A10 : 0x1F4E2A10));
+        sw.setTrackTintList(ColorStateList.valueOf(on ? 0x2E49372D : 0x1F49372D));
         r.addView(sw);
         card.addView(r);
         sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
@@ -245,7 +228,7 @@ public class SettingsActivity extends Activity {
 
     private View divider() {
         View v = new View(this);
-        v.setBackgroundColor(0x1F4E2A10);
+        v.setBackgroundColor(0x1F49372D);
         v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 1)));
         return v;
     }
@@ -259,7 +242,7 @@ public class SettingsActivity extends Activity {
         card.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18));
         TextView title = new TextView(this);
         title.setText(R.string.set_text);
-        title.setTextColor(getColor(R.color.brown));
+        title.setTextColor(getColor(R.color.ink));
         title.setTextSize(16);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.RIGHT);
@@ -273,7 +256,7 @@ public class SettingsActivity extends Activity {
             t.setText(labels[i]);
             t.setGravity(Gravity.CENTER);
             t.setTextSize(14);
-            t.setTextColor(sel ? getColor(R.color.ground) : getColor(R.color.brown));
+            t.setTextColor(sel ? getColor(R.color.ground) : getColor(R.color.ink));
             t.setBackgroundResource(sel ? R.drawable.bg_btn_primary : R.drawable.bg_quiet);
             t.setClickable(true);
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44));

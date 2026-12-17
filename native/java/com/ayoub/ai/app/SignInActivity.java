@@ -141,7 +141,7 @@ public class SignInActivity extends AuthScreen {
     }
 
     private Drawable ripple(int bg) {
-        return new RippleDrawable(ColorStateList.valueOf(0x1F4E2A10), getDrawable(bg), null);
+        return new RippleDrawable(ColorStateList.valueOf(0x1F49372D), getDrawable(bg), null);
     }
 
     /** The primary: white card, hairline border, Google's own four-colour mark on the leading edge. */
@@ -159,7 +159,7 @@ public class SignInActivity extends AuthScreen {
         row.addView(g, gp);
         TextView t = new TextView(this);
         t.setText(label);
-        t.setTextColor(getColor(R.color.brown));
+        t.setTextColor(getColor(R.color.ink));
         t.setTextSize(16);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setGravity(Gravity.CENTER);
@@ -175,7 +175,7 @@ public class SignInActivity extends AuthScreen {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         View left = new View(this);
-        left.setBackgroundColor(0x2E4E2A10);
+        left.setBackgroundColor(0x2E49372D);
         LinearLayout.LayoutParams lpl = new LinearLayout.LayoutParams(0, Ui.dp(this, 1), 1f);
         row.addView(left, lpl);
         TextView or = new TextView(this);
@@ -190,7 +190,7 @@ public class SignInActivity extends AuthScreen {
         op.setMarginEnd(Ui.dp(this, 12));
         row.addView(or, op);
         View right = new View(this);
-        right.setBackgroundColor(0x2E4E2A10);
+        right.setBackgroundColor(0x2E49372D);
         LinearLayout.LayoutParams rpl = new LinearLayout.LayoutParams(0, Ui.dp(this, 1), 1f);
         row.addView(right, rpl);
         return row;
@@ -208,8 +208,8 @@ public class SignInActivity extends AuthScreen {
         t.setBackground(ripple(R.drawable.bg_btn_primary));
         t.setElevation(Ui.dp(this, 6));
         if (Build.VERSION.SDK_INT >= 28) {
-            t.setOutlineAmbientShadowColor(0x2E4E2A10);
-            t.setOutlineSpotShadowColor(0x2E4E2A10);
+            t.setOutlineAmbientShadowColor(0x2E49372D);
+            t.setOutlineSpotShadowColor(0x2E49372D);
         }
         t.setClickable(true);
         return t;
@@ -218,7 +218,7 @@ public class SignInActivity extends AuthScreen {
     private TextView outlineButton(int label) {
         TextView t = new TextView(this);
         t.setText(label);
-        t.setTextColor(getColor(R.color.brown));
+        t.setTextColor(getColor(R.color.ink));
         t.setTextSize(15);
         t.setGravity(Gravity.CENTER);
         t.setBackground(ripple(R.drawable.bg_btn_outline));

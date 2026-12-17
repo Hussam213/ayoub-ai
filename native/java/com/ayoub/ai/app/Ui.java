@@ -21,7 +21,7 @@ final class Ui {
     static TextView title(Context c, LinearLayout box, String text) {
         TextView t = new TextView(c);
         t.setText(text);
-        t.setTextColor(c.getColor(R.color.brown));
+        t.setTextColor(c.getColor(R.color.ink));
         t.setTextSize(22);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setGravity(Gravity.RIGHT);
@@ -38,7 +38,7 @@ final class Ui {
         if (head != null && head.length() > 0) {
             TextView h = new TextView(c);
             h.setText(head);
-            h.setTextColor(c.getColor(R.color.brown));
+            h.setTextColor(c.getColor(R.color.ink));
             h.setTextSize(15);
             h.setTypeface(Typeface.DEFAULT_BOLD);
             h.setGravity(Gravity.RIGHT);
@@ -79,7 +79,7 @@ final class Ui {
     static EditText input(Context c, String hint) {
         EditText e = new EditText(c);
         e.setHint(hint);
-        e.setTextColor(c.getColor(R.color.brown));
+        e.setTextColor(c.getColor(R.color.ink));
         e.setHintTextColor(c.getColor(R.color.muted));
         e.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         e.setHorizontallyScrolling(false);
@@ -145,7 +145,7 @@ final class Ui {
         box.setPadding(dp(a, 18), dp(a, 18), dp(a, 18), dp(a, 18));
         TextView t = new TextView(a);
         t.setText(title);
-        t.setTextColor(a.getColor(R.color.brown));
+        t.setTextColor(a.getColor(R.color.ink));
         t.setTextSize(16);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setGravity(Gravity.RIGHT);

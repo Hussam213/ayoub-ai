@@ -23,7 +23,7 @@
             android:textColor="@color/muted" android:textSize="15sp" android:gravity="center"/>
     </LinearLayout>
     <View android:id="@+id/updateRule" android:layout_width="match_parent"
-        android:layout_height="1dp" android:background="#1F4E2A10" android:visibility="gone"/>
+        android:layout_height="1dp" android:background="#1F49372D" android:visibility="gone"/>
 
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1">

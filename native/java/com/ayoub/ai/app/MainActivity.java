@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private TextView live;
     private StringBuilder liveText;
     private View greetCard, inspHead, inspRow;
+    private Sidebar side;
 
     private long lastChunk;
     private TextView lastReceipt;
@@ -87,11 +88,18 @@ public class MainActivity extends Activity {
         });
 
         checkUpdate();
-        // The mark in the middle of the header is the way into settings.
+        // The mark in the middle of the header opens the sidebar.
+        side = Sidebar.attach(this, new Sidebar.Pick() {
+            @Override public void onNewChat() { side.hide(); fresh(); }
+            @Override public void onVault() { side.hide(); startActivity(new Intent(MainActivity.this, VaultActivity.class)); }
+            @Override public void onSettings() { side.hide(); startActivity(new Intent(MainActivity.this, SettingsActivity.class)); }
+            @Override public void onAbout() { side.hide(); startActivity(new Intent(MainActivity.this, AboutActivity.class)); }
+            @Override public void onSignOut() { side.hide(); askSignOut(); }
+        });
+        ((ViewGroup) findViewById(android.R.id.content)).addView(side.view(),
+            new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         findViewById(R.id.avatar).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                startActivity(new Intent(MainActivity.this, SettingsActivity.class));
-            }
+            @Override public void onClick(View v) { if (side != null) side.show(); }
         });
         fresh();
         String ask = getIntent() != null ? getIntent().getStringExtra("ask") : null;
@@ -141,7 +149,7 @@ public class MainActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         TextView t = new TextView(this);
         t.setText(R.string.greet_plain);
-        t.setTextColor(getColor(R.color.brown));
+        t.setTextColor(getColor(R.color.ink));
         t.setTextSize(19);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setGravity(Gravity.RIGHT);
@@ -164,7 +172,7 @@ public class MainActivity extends Activity {
     private void inspiration() {
         TextView head = new TextView(this);
         head.setText(R.string.insp_title);
-        head.setTextColor(getColor(R.color.brown));
+        head.setTextColor(getColor(R.color.ink));
         head.setTextSize(14);
         head.setTypeface(Typeface.DEFAULT_BOLD);
         head.setGravity(Gravity.RIGHT);
@@ -180,7 +188,7 @@ public class MainActivity extends Activity {
         for (final String item : items) {
             TextView card = new TextView(this);
             card.setText(item);
-            card.setTextColor(getColor(R.color.brown));
+            card.setTextColor(getColor(R.color.ink));
             card.setTextSize(12);
             card.setGravity(Gravity.RIGHT);
             card.setLineSpacing(Ui.dp(this, 2), 1f);
@@ -225,7 +233,7 @@ public class MainActivity extends Activity {
                     if (lastReceipt != null) lastReceipt.setText(getString(R.string.read_at) + " " + clock());
                     liveText.append(delta);
                     live.setText(liveText.toString());
-                    live.setTextColor(getColor(R.color.brown));
+                    live.setTextColor(getColor(R.color.ink));
                     scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
                 }});
             }
@@ -360,7 +368,7 @@ public class MainActivity extends Activity {
             t.setTextColor(getColor(R.color.ground));
         } else {
             t.setBackgroundResource(R.drawable.bg_bubble_in);
-            t.setTextColor(getColor(R.color.brown));
+            t.setTextColor(getColor(R.color.ink));
         }
         t.setTag("msg");
         t.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
@@ -469,6 +477,7 @@ public class MainActivity extends Activity {
     private long backAt;
 
     @Override public void onBackPressed() {
+        if (side != null && side.isOpen()) { side.hide(); return; }
         long now = System.currentTimeMillis();
         if (backAt > 0 && now - backAt < 2500) {
             backAt = 0;
@@ -522,6 +531,24 @@ public class MainActivity extends Activity {
             String text = v instanceof TextView ? ((TextView) v).getText().toString() : "";
             v.setVisibility(text.contains(needle) ? View.VISIBLE : View.GONE);
         }
+    }
+
+    /** Leaving the account asks once, in the app's own dialog. */
+    private void askSignOut() {
+        Ui.confirm(this, getString(R.string.set_signout_q), getString(R.string.set_signout_body),
+            getString(R.string.set_signout), new Runnable() {
+                @Override public void run() {
+                    Auth.clear(MainActivity.this);
+                    startActivity(new Intent(MainActivity.this, SignInActivity.class));
+                    finish();
+                }
+            });
+    }
+
+    /** The sidebar's settled state, without the slide, so a render shows what he sees. */
+    void sidebarNow(boolean open) {
+        if (side == null) return;
+        if (open) side.showNow(); else side.hideNow();
     }
 
     private static String clock() {

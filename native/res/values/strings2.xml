@@ -97,4 +97,5 @@
     <string name="back_ask">دوس رجوع تاني لو عايز تخرج</string>
     <string name="hub_new">محادثة جديدة</string>
     <string name="hub_vault">الخزنة</string>
+    <string name="drawer_version">الإصدار %1$s</string>
 </resources>
