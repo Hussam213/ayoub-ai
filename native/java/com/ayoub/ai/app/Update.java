@@ -104,7 +104,7 @@ final class Update {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(a, CHANNEL) : new Notification.Builder(a);
-            b.setSmallIcon(R.drawable.ic_mark)
+            b.setSmallIcon(R.drawable.ic_note)
              .setContentTitle(a.getString(R.string.note_title))
              .setContentText(a.getString(R.string.note_body))
              .setContentIntent(pi)
