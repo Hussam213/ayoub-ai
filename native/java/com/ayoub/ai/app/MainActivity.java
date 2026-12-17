@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     private StringBuilder liveText;
     private View greetCard, inspHead, inspRow;
     private Sidebar side;
+    private String convId = "";
 
     private long lastChunk;
     private TextView lastReceipt;
@@ -86,11 +87,18 @@ public class MainActivity extends Activity {
         findViewById(R.id.plus).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { pickImage(); }
         });
+        findViewById(R.id.newChat).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { fresh(); }
+        });
 
         checkUpdate();
         // The mark in the middle of the header opens the sidebar.
         side = Sidebar.attach(this, new Sidebar.Pick() {
             @Override public void onNewChat() { side.hide(); fresh(); }
+            @Override public void onOpen(String id) { side.hide(); open(id); }
+            @Override public void onChanged() {
+                if (convId.length() == 0 || Chats.get(MainActivity.this, convId) == null) fresh();
+            }
             @Override public void onVault() { side.hide(); startActivity(new Intent(MainActivity.this, VaultActivity.class)); }
             @Override public void onSettings() { side.hide(); startActivity(new Intent(MainActivity.this, SettingsActivity.class)); }
             @Override public void onAbout() { side.hide(); startActivity(new Intent(MainActivity.this, AboutActivity.class)); }
@@ -101,7 +109,8 @@ public class MainActivity extends Activity {
         findViewById(R.id.avatar).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { if (side != null) side.show(); }
         });
-        fresh();
+        String last = Chats.current(this);
+        if (last.length() > 0 && Chats.get(this, last) != null) open(last); else fresh();
         String ask = getIntent() != null ? getIntent().getStringExtra("ask") : null;
         if (ask != null && ask.length() > 0) { input.setText(ask); input.setSelection(ask.length()); }
 
@@ -128,10 +137,37 @@ public class MainActivity extends Activity {
     };
 
     private void fresh() {
+        convId = Chats.start(this);
         msgs.removeAllViews();
         history.clear();
+        greetCard = null;
+        inspHead = null;
+        inspRow = null;
         greeting();
         inspiration();
+    }
+
+    /** Puts a saved conversation back on screen, word for word, and carries on from its end. */
+    private void open(String id) {
+        Chats.Conv c = Chats.get(this, id);
+        if (c == null) { fresh(); return; }
+        convId = id;
+        Chats.setCurrent(this, id);
+        tick.removeCallbacks(typing);
+        live = null;
+        liveText = null;
+        msgs.removeAllViews();
+        history.clear();
+        greetCard = null;
+        inspHead = null;
+        inspRow = null;
+        if (c.msgs.isEmpty()) { greeting(); inspiration(); return; }
+        for (String[] m : c.msgs) {
+            boolean mine = "user".equals(m[0]);
+            bubble(m[1], mine);
+            history.add(new String[] { m[0], m[1] });
+        }
+        scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
     }
 
     /** Greeting with the mark as the assistant's face — the logo, not an invented mascot. */
@@ -220,6 +256,7 @@ public class MainActivity extends Activity {
         input.setText("");
         bubble(said, true);
         history.add(new String[] { "user", said });
+        Chats.append(this, convId, "user", said);
         liveText = new StringBuilder();
         live = waiting();
         lastChunk = System.currentTimeMillis();
@@ -246,6 +283,7 @@ public class MainActivity extends Activity {
                     if (liveText != null && liveText.length() > 0) {
                         live.setText(liveText.toString());
                         history.add(new String[] { "ai", liveText.toString() });
+                        Chats.append(MainActivity.this, convId, "ai", liveText.toString());
                     } else if (live != null && live.getParent() != null) {
                         // Nothing came back: take the empty bubble away rather than leave it hanging.
                         ((ViewGroup) live.getParent()).removeView(live);
@@ -262,6 +300,7 @@ public class MainActivity extends Activity {
                         // «كمّل» carries on from it instead of starting again.
                         live.setText(liveText.toString());
                         history.add(new String[] { "ai", liveText.toString() });
+                        Chats.append(MainActivity.this, convId, "ai", liveText.toString());
                     } else if (live != null && live.getParent() != null) {
                         ((ViewGroup) live.getParent()).removeView(live);
                     }
@@ -464,6 +503,7 @@ public class MainActivity extends Activity {
         greetCard = null;
         inspHead = null;
         inspRow = null;
+        convId = Chats.start(this);
         greeting();
         inspiration();
     }

@@ -98,4 +98,20 @@
     <string name="hub_new">محادثة جديدة</string>
     <string name="hub_vault">الخزنة</string>
     <string name="drawer_version">الإصدار %1$s</string>
+    <string name="conv_search">ابحث في المحادثات</string>
+    <string name="conv_empty">لسه مفيش محادثات. أول رسالة بتتسجل لوحدها.</string>
+    <string name="conv_no_match">مفيش محادثة فيها الكلمة دي</string>
+    <string name="conv_pinned">مثبتة</string>
+    <string name="conv_saved">محفوظة</string>
+    <string name="conv_yesterday">امبارح</string>
+    <string name="conv_rename">إعادة تسمية</string>
+    <string name="conv_pin">تثبيت</string>
+    <string name="conv_unpin">إلغاء التثبيت</string>
+    <string name="conv_fav">حفظ في المفضلة</string>
+    <string name="conv_unfav">إزالة من المفضلة</string>
+    <string name="conv_delete">حذف</string>
+    <string name="conv_delete_q">حذف المحادثة؟</string>
+    <string name="conv_delete_body">هتتمسح من الجهاز، ومش هترجع تاني.</string>
+    <string name="conv_save">حفظ</string>
+    <string name="conv_untitled">محادثة جديدة</string>
 </resources>
