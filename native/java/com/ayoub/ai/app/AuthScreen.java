@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -53,13 +54,18 @@ abstract class AuthScreen extends Activity {
         l.setText(label);
         l.setTextColor(getColor(R.color.muted));
         l.setTextSize(12);
+        l.setGravity(Gravity.RIGHT);
         l.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 5));
         card.addView(l);
         EditText e = Ui.input(this, hint == 0 ? "" : getString(hint));
+        e.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         e.setTextSize(15);
         e.setInputType(password
             ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
             : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        // A field that scrolls sideways lays its text out at its own full length, which pushes
+        // right-aligned text off the field. Keeping it inside the field width keeps it visible.
+        e.setHorizontallyScrolling(false);
         if (value != null && value.length() > 0) e.setText(value);
         LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) e.getLayoutParams();
         p.topMargin = 0;
@@ -72,6 +78,7 @@ abstract class AuthScreen extends Activity {
         t.setId(R.id.say);
         t.setTextSize(12);
         t.setTextColor(BAD);
+        t.setGravity(Gravity.RIGHT);
         t.setLineSpacing(Ui.dp(this, 2), 1f);
         t.setPadding(0, Ui.dp(this, 10), 0, 0);
         card.addView(t);

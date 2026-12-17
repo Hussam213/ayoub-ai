@@ -24,6 +24,7 @@ final class Ui {
         t.setTextColor(c.getColor(R.color.brown));
         t.setTextSize(22);
         t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setGravity(Gravity.RIGHT);
         t.setPadding(0, 0, 0, dp(c, 12));
         box.addView(t);
         return t;
@@ -40,6 +41,7 @@ final class Ui {
             h.setTextColor(c.getColor(R.color.brown));
             h.setTextSize(15);
             h.setTypeface(Typeface.DEFAULT_BOLD);
+            h.setGravity(Gravity.RIGHT);
             l.addView(h);
         }
         if (sub != null && sub.length() > 0) {
@@ -47,6 +49,7 @@ final class Ui {
             s.setText(sub);
             s.setTextColor(c.getColor(R.color.muted));
             s.setTextSize(13);
+            s.setGravity(Gravity.RIGHT);
             s.setPadding(0, dp(c, 6), 0, 0);
             l.addView(s);
         }
@@ -78,6 +81,8 @@ final class Ui {
         e.setHint(hint);
         e.setTextColor(c.getColor(R.color.brown));
         e.setHintTextColor(c.getColor(R.color.muted));
+        e.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        e.setHorizontallyScrolling(false);
         e.setTextSize(14);
         e.setBackgroundResource(R.drawable.bg_pill);
         e.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));

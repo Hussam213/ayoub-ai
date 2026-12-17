@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@color/ground">
+    android:background="@color/ground" android:layoutDirection="rtl">
 
     <ScrollView android:id="@+id/scroll" android:layout_width="match_parent"
         android:layout_height="match_parent" android:fillViewport="true"
@@ -19,6 +19,7 @@
         <TextView android:id="@+id/wordmark" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content" android:text="@string/app_name"
             android:textColor="@color/brown" android:textSize="21sp" android:textStyle="bold"
+            android:gravity="right"
             android:letterSpacing="-0.02"/>
         <ImageView android:id="@+id/newChat" android:layout_width="42dp" android:layout_height="42dp"
             android:background="@drawable/bg_icon_btn" android:src="@drawable/ic_pen"
@@ -42,7 +43,7 @@
             <EditText android:id="@+id/input" android:layout_width="0dp" android:layout_weight="1"
                 android:layout_height="46dp" android:layout_marginStart="8dp" android:layout_marginEnd="8dp"
                 android:background="@drawable/bg_pill" android:hint="@string/hint"
-                android:paddingStart="16dp" android:paddingEnd="16dp" android:textColor="@color/brown"
+                android:paddingStart="16dp" android:paddingEnd="16dp" android:gravity="right|center_vertical" android:textColor="@color/brown"
                 android:textColorHint="@color/muted" android:textSize="15sp" android:inputType="textMultiLine"
                 android:maxLines="4"/>
             <ImageView android:id="@+id/mic" android:layout_width="42dp" android:layout_height="42dp"

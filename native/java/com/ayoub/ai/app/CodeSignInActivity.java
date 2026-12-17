@@ -21,6 +21,7 @@ public class CodeSignInActivity extends AuthScreen {
         step.setOrientation(LinearLayout.VERTICAL);
         final EditText code = field(step, getString(R.string.code_label), false, R.string.code_hint, "");
         code.setInputType(InputType.TYPE_CLASS_NUMBER);
+        code.setHorizontallyScrolling(false);
         final TextView go = Ui.button(this, getString(R.string.login_go));
         step.addView(go);
         step.setVisibility(View.GONE);

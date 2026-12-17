@@ -127,10 +127,12 @@ public class MainActivity extends Activity {
         t.setTextColor(getColor(R.color.brown));
         t.setTextSize(19);
         t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setGravity(Gravity.RIGHT);
         TextView s = new TextView(this);
         s.setText(R.string.greet_sub);
         s.setTextColor(getColor(R.color.muted));
         s.setTextSize(13);
+        s.setGravity(Gravity.RIGHT);
         s.setLineSpacing(Ui.dp(this, 2), 1f);
         s.setPadding(0, Ui.dp(this, 6), 0, 0);
         col.addView(t); col.addView(s);
@@ -148,6 +150,7 @@ public class MainActivity extends Activity {
         head.setTextColor(getColor(R.color.brown));
         head.setTextSize(14);
         head.setTypeface(Typeface.DEFAULT_BOLD);
+        head.setGravity(Gravity.RIGHT);
         head.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 8));
         msgs.addView(head);
         inspHead = head;
@@ -162,6 +165,7 @@ public class MainActivity extends Activity {
             card.setText(item);
             card.setTextColor(getColor(R.color.brown));
             card.setTextSize(12);
+            card.setGravity(Gravity.RIGHT);
             card.setLineSpacing(Ui.dp(this, 2), 1f);
             card.setBackgroundResource(R.drawable.bg_card);
             card.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));
@@ -266,6 +270,7 @@ public class MainActivity extends Activity {
             cap.setText(title != null && title.length() > 0 ? title : getString(R.string.image_caption));
             cap.setTextColor(getColor(R.color.muted));
             cap.setTextSize(11);
+            cap.setGravity(Gravity.RIGHT);
             cap.setPadding(0, Ui.dp(this, 6), 0, 0);
             msgs.addView(cap);
             scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
@@ -322,6 +327,7 @@ public class MainActivity extends Activity {
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextSize(15);
+        t.setGravity(Gravity.RIGHT);
         t.setLineSpacing(Ui.dp(this, 3), 1f);
         if (mine) {
             GradientDrawable g = new GradientDrawable();
@@ -336,7 +342,7 @@ public class MainActivity extends Activity {
         t.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin = Ui.dp(this, 10);
-        p.gravity = mine ? Gravity.START : Gravity.END;
+        p.gravity = mine ? Gravity.RIGHT : Gravity.LEFT;
         msgs.addView(t, p);
         scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
         return t;
