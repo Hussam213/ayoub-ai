@@ -29,6 +29,19 @@ public class MainActivity extends Activity {
     private TextView live;
     private StringBuilder liveText;
     private View greetCard, inspHead, inspRow;
+    private long lastChunk;
+    private final android.os.Handler tick = new android.os.Handler(android.os.Looper.getMainLooper());
+    /** While a reply is open, the bubble keeps showing that it is still being written. */
+    private final Runnable typing = new Runnable() { @Override public void run() {
+        if (live == null) return;
+        if (liveText == null || liveText.length() == 0) {
+            live.setText(R.string.working);
+        } else {
+            boolean quiet = System.currentTimeMillis() - lastChunk > 1500;
+            live.setText(quiet ? liveText.toString() + "…" : liveText.toString());
+        }
+        tick.postDelayed(this, 600);
+    }};
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -197,10 +210,14 @@ public class MainActivity extends Activity {
         history.add(new String[] { "user", said });
         liveText = new StringBuilder();
         live = waiting();
+        lastChunk = System.currentTimeMillis();
+        tick.removeCallbacks(typing);
+        tick.post(typing);
         ChatClient.send(this, history, said, new ChatClient.Sink() {
             @Override public void onText(final String delta) {
                 runOnUiThread(new Runnable() { @Override public void run() {
                     if (live == null) return;
+                    lastChunk = System.currentTimeMillis();
                     liveText.append(delta);
                     live.setText(liveText.toString());
                     live.setTextColor(getColor(R.color.brown));
@@ -212,7 +229,9 @@ public class MainActivity extends Activity {
             }
             @Override public void onDone() {
                 runOnUiThread(new Runnable() { @Override public void run() {
+                    tick.removeCallbacks(typing);
                     if (liveText != null && liveText.length() > 0) {
+                        live.setText(liveText.toString());
                         history.add(new String[] { "ai", liveText.toString() });
                     } else if (live != null && live.getParent() != null) {
                         // Nothing came back: take the empty bubble away rather than leave it hanging.
@@ -221,8 +240,25 @@ public class MainActivity extends Activity {
                     live = null;
                 }});
             }
+            @Override public void onCut() {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    tick.removeCallbacks(typing);
+                    boolean partial = liveText != null && liveText.length() > 0;
+                    if (partial) {
+                        // What did arrive is worth keeping, and it stays in the conversation so
+                        // «كمّل» carries on from it instead of starting again.
+                        live.setText(liveText.toString());
+                        history.add(new String[] { "ai", liveText.toString() });
+                    } else if (live != null && live.getParent() != null) {
+                        ((ViewGroup) live.getParent()).removeView(live);
+                    }
+                    live = null;
+                    sysLine(getString(partial ? R.string.cut_partial : R.string.cut_empty));
+                }});
+            }
             @Override public void onSignedOut() {
                 runOnUiThread(new Runnable() { @Override public void run() {
+                    tick.removeCallbacks(typing);
                     Auth.clear(MainActivity.this);
                     startActivity(new Intent(MainActivity.this, SignInActivity.class));
                     finish();
@@ -230,6 +266,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onError(final String message) {
                 runOnUiThread(new Runnable() { @Override public void run() {
+                    tick.removeCallbacks(typing);
                     if (live != null && (liveText == null || liveText.length() == 0)) {
                         ViewGroup parent = (ViewGroup) live.getParent();
                         if (parent != null) parent.removeView(live);

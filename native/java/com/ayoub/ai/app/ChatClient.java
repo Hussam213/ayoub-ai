@@ -19,6 +19,8 @@ final class ChatClient {
         void onText(String delta);
         void onImage(String base64);
         void onDone();
+        /** The stream stopped before its last frame: what arrived is all there is. */
+        void onCut();
         void onError(String message);
         /** The stored login cannot be renewed: the app must show the sign-in screen again. */
         void onSignedOut();
@@ -95,7 +97,8 @@ final class ChatClient {
             c.setRequestProperty("Accept", "text/event-stream");
             c.setDoOutput(true);
             c.setConnectTimeout(20000);
-            c.setReadTimeout(120000);
+            // A stream that says nothing for this long is over, whatever the socket thinks.
+            c.setReadTimeout(45000);
             OutputStream os = c.getOutputStream();
             os.write(body.toString().getBytes("UTF-8"));
             os.close();
@@ -111,6 +114,7 @@ final class ChatClient {
             }
             BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
             String line;
+            boolean sawDone = false;
             while ((line = r.readLine()) != null) {
                 if (!line.startsWith("data:")) continue;
                 String payload = line.substring(5).trim();
@@ -120,10 +124,16 @@ final class ChatClient {
                 if (j.has("t")) sink.onText(j.optString("t"));
                 if (j.has("shot")) sink.onImage(j.optString("shot"));
                 if (j.has("error")) { sink.onError(j.optString("msg", "حصلت مشكلة")); return 200; }
+                if (j.has("done")) sawDone = true;
             }
             r.close();
-            sink.onDone();
+            // The server always ends a turn with a done frame. No frame means the stream was cut,
+            // and saying nothing there is what leaves him looking at half a sentence.
+            if (sawDone) sink.onDone(); else sink.onCut();
             return 200;
+        } catch (java.net.SocketTimeoutException e) {
+            sink.onCut();
+            return 0;
         } catch (Exception e) {
             sink.onError("مش قادر أوصل للسيرفر. اتأكد من النت.");
             return -1;

@@ -64,4 +64,6 @@
     <string name="google_unavailable">جوجل مش راضي يفتح دلوقتي. ادخل بالإيميل تحت.</string>
     <string name="google_misconfigured">جوجل مش متظبط على النسخة دي. ادخل بالإيميل تحت.</string>
     <string name="or_word">أو</string>
+    <string name="cut_partial">الرد وقف قبل ما يخلص. اكتب «كمّل» وأنا هكمّل من مكانه.</string>
+    <string name="cut_empty">الرد ماجاتش خالص. جرّب تبعت تاني.</string>
 </resources>
