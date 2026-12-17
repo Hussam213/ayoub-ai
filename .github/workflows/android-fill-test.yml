@@ -82,10 +82,16 @@ jobs:
           echo no | avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
           emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emu.log" 2>&1 &
           adb wait-for-device
-          for i in $(seq 1 90); do
+          for i in $(seq 1 150); do
             if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
             sleep 2
           done
+          if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
+            echo "BOOT FAILED"
+            adb devices || true
+            tail -n 80 "$RUNNER_TEMP/emu.log" || true
+            exit 1
+          fi
           echo "booted: android $(adb shell getprop ro.build.version.release | tr -d '\r') sdk $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
           adb install -r "$RUNNER_TEMP/fixture/filltest/out/fixture.apk"
           adb logcat -c
