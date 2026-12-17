@@ -391,6 +391,17 @@ public class MainActivity extends Activity {
             return;
         }
         if (!Voice.available(this)) return;
+        // The recogniser runs inside the app, so the microphone is ours to ask for — once, and
+        // only when he actually presses the button.
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, 12);
+            return;
+        }
+        startListening();
+    }
+
+    private void startListening() {
         draft = input.getText().toString();     // nothing he typed is thrown away by the microphone
         listening = true;
         input.setText("");
@@ -895,6 +906,12 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
         if (req == Update.REQ_NOTIFY) checkUpdate();   // answered: the check runs once more, quietly
+        if (req == 12) {
+            boolean ok = res != null && res.length > 0
+                && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (ok) startListening();
+            else sysLine(getString(R.string.voice_failed));
+        }
     }
 
     /** One slim line, only when a newer build is published, and never in the way. */

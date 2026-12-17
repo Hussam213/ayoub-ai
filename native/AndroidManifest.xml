@@ -3,6 +3,9 @@
     package="com.ayoub.ai.app" android:versionCode="17" android:versionName="1.16">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Talking instead of typing: the phone's own recogniser runs inside the app, so the app
+         itself needs the microphone, and only while the mic button is on. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Android 11+ hides other apps' services unless they are declared here: without this the
          phone's own speech recogniser looks missing and the mic button would never appear. -->
