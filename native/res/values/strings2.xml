@@ -130,4 +130,11 @@
     <string name="att_too_big">الملف كبير، جرّب ملف أصغر من 6 ميجا</string>
     <string name="att_failed">مش قادر أقرأ الملف ده</string>
     <string name="att_reading">بقرا الملف…</string>
+    <string name="voice_mode">المحادثة الصوتية</string>
+    <string name="voice_on">مفتوحة</string>
+    <string name="voice_off">مقفولة</string>
+    <string name="voice_play">اسمع</string>
+    <string name="voice_stop">وقف</string>
+    <string name="voice_failed">مش قادر أسمعك. جرّب تاني.</string>
+    <string name="voice_listening">بسمعك…</string>
 </resources>

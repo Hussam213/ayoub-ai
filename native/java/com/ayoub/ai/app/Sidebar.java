@@ -35,6 +35,7 @@ final class Sidebar {
         void onSettings();
         void onAbout();
         void onSignOut();
+        void onVoiceMode();
         /** A conversation was deleted or renamed: the chat may be showing something that moved. */
         void onChanged();
     }
@@ -49,6 +50,7 @@ final class Sidebar {
 
     private LinearLayout list;
     private EditText search;
+    private TextView voiceState;
 
     static Sidebar attach(Activity a, Pick pick) {
         return new Sidebar(a, pick);
@@ -210,6 +212,7 @@ final class Sidebar {
         p.addView(row(R.drawable.ic_lock, act.getString(R.string.hub_vault), new View.OnClickListener() {
             @Override public void onClick(View v) { pick.onVault(); }
         }));
+        p.addView(voiceRow(pick));
         p.addView(row(R.drawable.ic_gear, act.getString(R.string.nav_settings), new View.OnClickListener() {
             @Override public void onClick(View v) { pick.onSettings(); }
         }));
@@ -228,6 +231,51 @@ final class Sidebar {
         build.setPadding(0, Ui.dp(act, 6), 0, 0);
         p.addView(build);
         return p;
+    }
+
+    /** The voice conversation: one row that says whether it is on, and turns it on. */
+    private View voiceRow(final Pick pick) {
+        LinearLayout r = new LinearLayout(act);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(Ui.dp(act, 48));
+        r.setClickable(true);
+        TypedValue tv = new TypedValue();
+        act.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
+        if (tv.resourceId != 0) r.setBackgroundResource(tv.resourceId);
+
+        ImageView i = new ImageView(act);
+        i.setImageResource(R.drawable.ic_mic);
+        r.addView(i, new LinearLayout.LayoutParams(Ui.dp(act, 20), Ui.dp(act, 20)));
+
+        TextView t = new TextView(act);
+        t.setText(R.string.voice_mode);
+        t.setTextColor(act.getColor(R.color.ink));
+        t.setTextSize(15);
+        t.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tp.setMarginStart(Ui.dp(act, 14));
+        r.addView(t, tp);
+
+        voiceState = new TextView(act);
+        voiceState.setText(voiceOn() ? R.string.voice_on : R.string.voice_off);
+        voiceState.setTextColor(act.getColor(R.color.muted));
+        voiceState.setTextSize(12);
+        r.addView(voiceState);
+
+        r.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { pick.onVoiceMode(); }
+        });
+        return r;
+    }
+
+    private boolean voiceOn() {
+        return Auth.prefs(act).getBoolean("voiceMode", false);
+    }
+
+    void refreshVoice() {
+        if (voiceState != null) voiceState.setText(voiceOn() ? R.string.voice_on : R.string.voice_off);
     }
 
     /** Who is signed in: the account the app already holds, with the mark as the app's face. */

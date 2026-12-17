@@ -39,6 +39,8 @@ public class MainActivity extends Activity {
     private TextView editBar;
     private final List<Files.Att> pending = new ArrayList<Files.Att>();
     private LinearLayout attachBar;
+    private boolean listening;
+    private String draft = "";
     private final android.os.Handler tick = new android.os.Handler(android.os.Looper.getMainLooper());
     /** While a reply is open, the bubble keeps showing that it is still being written. */
     private final Runnable typing = new Runnable() { @Override public void run() {
@@ -67,7 +69,7 @@ public class MainActivity extends Activity {
         final View mic = findViewById(R.id.mic);
         if (mic != null && Voice.available(this)) {
             mic.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { Voice.listen(MainActivity.this); }
+                @Override public void onClick(View v) { toggleListening(); }
             });
         }
         // One circle at the end of the field: the microphone while it is empty, the arrow the
@@ -126,6 +128,13 @@ public class MainActivity extends Activity {
             @Override public void onSettings() { side.hide(); startActivity(new Intent(MainActivity.this, SettingsActivity.class)); }
             @Override public void onAbout() { side.hide(); startActivity(new Intent(MainActivity.this, AboutActivity.class)); }
             @Override public void onSignOut() { side.hide(); askSignOut(); }
+            @Override public void onVoiceMode() {
+                boolean on = !voiceMode();
+                setVoiceMode(on);
+                side.refreshVoice();
+                if (on) { side.hide(); toggleListening(); }
+                else { Voice.hush(); Voice.stop(); listening = false; paintComposer(); }
+            }
         });
         ((ViewGroup) findViewById(android.R.id.content)).addView(side.view(),
             new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -357,6 +366,11 @@ public class MainActivity extends Activity {
                 liveBox.removeAllViews();
                 Markdown.render(this, liveBox, text);
                 actions(text, true);
+                if (voiceMode()) {
+                    Voice.say(this, text, new Runnable() {
+                        @Override public void run() { if (voiceMode()) toggleListening(); }
+                    });
+                }
             }
         } else if (liveBox != null && liveBox.getParent() != null) {
             // Nothing came back: take the empty bubble away rather than leave it hanging.
@@ -365,6 +379,63 @@ public class MainActivity extends Activity {
         live = null;
         liveBox = null;
         paintComposer();
+    }
+
+    /** The microphone, in the field: the words appear as he speaks, then the message goes. */
+    private void toggleListening() {
+        if (listening) {
+            Voice.stop();
+            listening = false;
+            if (input.getText().length() == 0) input.setText(draft);   // his typed words come back
+            paintComposer();
+            return;
+        }
+        if (!Voice.available(this)) return;
+        draft = input.getText().toString();     // nothing he typed is thrown away by the microphone
+        listening = true;
+        input.setText("");
+        paintComposer();
+        Voice.start(this, new Voice.Heard() {
+            @Override public void onPartial(final String text) {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    if (!listening) return;
+                    input.setText(text);
+                    input.setSelection(text.length());
+                }});
+            }
+            @Override public void onFinal(final String text) {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    listening = false;
+                    input.setText(text);
+                    input.setSelection(text.length());
+                    paintComposer();
+                    if (voiceMode()) send();
+                }});
+            }
+            @Override public void onQuiet() {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    listening = false;
+                    if (input.getText().length() == 0) input.setText(draft);
+                    paintComposer();
+                }});
+            }
+            @Override public void onError(final String message) {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    listening = false;
+                    if (input.getText().length() == 0) input.setText(draft);
+                    paintComposer();
+                    sysLine(message);
+                }});
+            }
+        });
+    }
+
+    boolean voiceMode() {
+        return Auth.prefs(this).getBoolean("voiceMode", false);
+    }
+
+    void setVoiceMode(boolean on) {
+        Auth.prefs(this).edit().putBoolean("voiceMode", on).apply();
     }
 
     /** He pressed stop: what arrived stays, the turn ends, nothing is invented. */
@@ -384,6 +455,20 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         row.setPadding(Ui.dp(this, 6), Ui.dp(this, 2), 0, 0);
+        final TextView speak = action(getString(R.string.voice_play), new View.OnClickListener() {
+            @Override public void onClick(View v) { }
+        });
+        speak.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (Voice.speaking()) { Voice.hush(); speak.setText(R.string.voice_play); return; }
+                speak.setText(R.string.voice_stop);
+                Voice.say(MainActivity.this, text, new Runnable() {
+                    @Override public void run() { speak.setText(R.string.voice_play); }
+                });
+            }
+        });
+        row.addView(speak);
+        row.addView(dot());
         row.addView(action(getString(R.string.md_copy), new View.OnClickListener() {
             @Override public void onClick(View v) { Ui.copy(MainActivity.this, text); }
         }));
@@ -702,14 +787,6 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == Voice.REQ) {
-            String said = Voice.text(data);
-            if (said != null && said.trim().length() > 0) {
-                input.setText(said.trim());
-                input.setSelection(input.getText().length());
-            }
-            return;
-        }
         if ((req == 7 || req == 8) && res == RESULT_OK && data != null && data.getData() != null) {
             attach(data.getData());
         }
@@ -793,6 +870,13 @@ public class MainActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
         msgs.addView(t);
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        Voice.stop();
+        Voice.hush();
+        listening = false;
     }
 
     @Override protected void onResume() {
@@ -892,6 +976,15 @@ public class MainActivity extends Activity {
         View mic = findViewById(R.id.mic);
         TextView send = (TextView) findViewById(R.id.send);
         if (mic == null || send == null || input == null) return;
+        if (listening) {
+            mic.setVisibility(View.VISIBLE);
+            mic.setBackgroundResource(R.drawable.bg_circle_brown);
+            ((ImageView) mic).setColorFilter(getColor(R.color.ground));
+            send.setVisibility(View.GONE);
+            return;
+        }
+        if (mic instanceof ImageView) ((ImageView) mic).clearColorFilter();
+        mic.setBackgroundResource(R.drawable.bg_circle_white);
         if (live != null) {   // an answer is arriving: the circle is the way to stop it
             send.setText("■");
             send.setTextSize(13);
@@ -940,6 +1033,12 @@ public class MainActivity extends Activity {
                     finish();
                 }
             });
+    }
+
+    /** Test hook: the listening look, without a microphone. */
+    void listeningNow(boolean on) {
+        listening = on;
+        paintComposer();
     }
 
     /** The sidebar's settled state, without the slide, so a render shows what he sees. */
