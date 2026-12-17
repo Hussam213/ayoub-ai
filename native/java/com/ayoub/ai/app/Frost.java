@@ -15,7 +15,7 @@ import android.view.View;
  * consolation prize — it is what a Go edition phone shows, so it is designed to stand on its own.
  */
 final class Frost {
-    private static final int SCRIM = 0xD1FCF5E5;   // cream at 82%
+    private static final int SCRIM = 0xD1FFFFFF;   // white at 82%
     private static final float RADIUS = 22f;
 
     static void apply(final View panel, final View behind) {

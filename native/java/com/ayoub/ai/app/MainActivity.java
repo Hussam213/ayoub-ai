@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     private View greetCard, inspHead, inspRow;
 
     private long lastChunk;
+    private TextView lastReceipt;
     private final android.os.Handler tick = new android.os.Handler(android.os.Looper.getMainLooper());
     /** While a reply is open, the bubble keeps showing that it is still being written. */
     private final Runnable typing = new Runnable() { @Override public void run() {
@@ -56,19 +57,35 @@ public class MainActivity extends Activity {
         findViewById(R.id.send).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { send(); }
         });
+        final View mic = findViewById(R.id.mic);
+        if (mic != null && Voice.available(this)) {
+            mic.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { Voice.listen(MainActivity.this); }
+            });
+        }
+        // One circle at the end of the field: the microphone while it is empty, the arrow the
+        // moment there is something to send.
+        input.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void afterTextChanged(android.text.Editable e) { paintComposer(); }
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+        });
+        paintComposer();
+        findViewById(R.id.search).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleSearch(); }
+        });
+        findViewById(R.id.searchClose).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleSearch(); }
+        });
+        ((EditText) findViewById(R.id.searchInput)).addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void afterTextChanged(android.text.Editable e) { filter(e.toString()); }
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+        });
         findViewById(R.id.plus).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { pickImage(); }
         });
-        View mic = findViewById(R.id.mic);
-        if (mic != null) {
-            if (Voice.available(this)) {
-                mic.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) { Voice.listen(MainActivity.this); }
-                });
-            } else {
-                mic.setVisibility(View.GONE);
-            }
-        }
+
         checkUpdate();
         // The mark in the middle of the header is the way into settings.
         findViewById(R.id.avatar).setOnClickListener(new View.OnClickListener() {
@@ -76,13 +93,6 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(MainActivity.this, SettingsActivity.class));
             }
         });
-        findViewById(R.id.modelChip).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { modelSheet(); }
-        });
-        findViewById(R.id.newChat).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { fresh(); }
-        });
-
         fresh();
         String ask = getIntent() != null ? getIntent().getStringExtra("ask") : null;
         if (ask != null && ask.length() > 0) { input.setText(ask); input.setSelection(ask.length()); }
@@ -212,6 +222,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() { @Override public void run() {
                     if (live == null) return;
                     lastChunk = System.currentTimeMillis();
+                    if (lastReceipt != null) lastReceipt.setText(getString(R.string.read_at) + " " + clock());
                     liveText.append(delta);
                     live.setText(liveText.toString());
                     live.setTextColor(getColor(R.color.brown));
@@ -308,25 +319,6 @@ public class MainActivity extends Activity {
         } catch (Exception e) { sysLine(getString(R.string.image_failed)); }
     }
 
-    /** The model chip: one honest row, because there is one model behind the app today. */
-    private void modelSheet() {
-        final android.app.Dialog d = new android.app.Dialog(this);
-        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundResource(R.drawable.bg_card);
-        box.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18));
-        Ui.title(this, box, getString(R.string.model_title));
-        Ui.card(this, box, getString(R.string.model_name), getString(R.string.model_sub));
-        TextView close = Ui.button(this, getString(R.string.close));
-        box.addView(close);
-        close.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { d.dismiss(); }
-        });
-        d.setContentView(box);
-        d.show();
-    }
-
     private void pickImage() {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
         i.setType("image/*");
@@ -367,14 +359,33 @@ public class MainActivity extends Activity {
             t.setBackground(g);
             t.setTextColor(getColor(R.color.ground));
         } else {
-            t.setBackgroundResource(R.drawable.bg_card);
+            t.setBackgroundResource(R.drawable.bg_bubble_in);
             t.setTextColor(getColor(R.color.brown));
         }
+        t.setTag("msg");
         t.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin = Ui.dp(this, 10);
         p.gravity = mine ? Gravity.RIGHT : Gravity.LEFT;
         msgs.addView(t, p);
+        if (mine) {
+            // The small line under his own message: the time, and «اتقرت» once the answer began.
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+            line.setPadding(0, Ui.dp(this, 4), Ui.dp(this, 4), 0);
+            ImageView tick = new ImageView(this);
+            tick.setImageResource(R.drawable.ic_check);
+            line.addView(tick, new LinearLayout.LayoutParams(Ui.dp(this, 12), Ui.dp(this, 12)));
+            TextView r = new TextView(this);
+            r.setText(clock());
+            r.setTextColor(getColor(R.color.receipt));
+            r.setTextSize(11);
+            r.setPadding(Ui.dp(this, 5), 0, 0, 0);
+            line.addView(r);
+            msgs.addView(line);
+            lastReceipt = r;
+        }
         scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
         return t;
     }
@@ -477,5 +488,47 @@ public class MainActivity extends Activity {
         if (e.getAction() == android.view.KeyEvent.ACTION_DOWN
             && e.getKeyCode() != android.view.KeyEvent.KEYCODE_BACK) backAt = 0;
         return super.dispatchKeyEvent(e);
+    }
+
+    /** One circle, two jobs: the microphone while the field is empty, the arrow once he types. */
+    private void paintComposer() {
+        View mic = findViewById(R.id.mic);
+        View send = findViewById(R.id.send);
+        if (mic == null || send == null || input == null) return;
+        boolean typed = input.getText().toString().trim().length() > 0;
+        send.setVisibility(typed ? View.VISIBLE : View.GONE);
+        mic.setVisibility(!typed && Voice.available(this) ? View.VISIBLE : View.GONE);
+    }
+
+    private void toggleSearch() {
+        View row = findViewById(R.id.searchRow);
+        if (row == null) return;
+        boolean open = row.getVisibility() != View.VISIBLE;
+        row.setVisibility(open ? View.VISIBLE : View.GONE);
+        EditText q = (EditText) findViewById(R.id.searchInput);
+        if (q == null) return;
+        if (open) q.requestFocus();
+        else { q.setText(""); filter(""); }
+    }
+
+    /** Keeps the messages whose words match, hides the rest. Nothing else is touched. */
+    private void filter(String words) {
+        if (msgs == null) return;
+        String needle = words.trim();
+        for (int i = 0; i < msgs.getChildCount(); i++) {
+            View v = msgs.getChildAt(i);
+            if (!"msg".equals(v.getTag())) continue;
+            if (needle.length() == 0) { v.setVisibility(View.VISIBLE); continue; }
+            String text = v instanceof TextView ? ((TextView) v).getText().toString() : "";
+            v.setVisibility(text.contains(needle) ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private static String clock() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        int h = c.get(java.util.Calendar.HOUR_OF_DAY);
+        int h12 = h % 12;
+        if (h12 == 0) h12 = 12;
+        return h12 + ":" + String.format("%02d", c.get(java.util.Calendar.MINUTE)) + " " + (h < 12 ? "ص" : "م");
     }
 }
