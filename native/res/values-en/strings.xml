@@ -214,6 +214,7 @@
     <string name="keep_full_body">The space set aside for saved files is full. Delete the oldest files so the new one can be kept?</string>
     <string name="keep_full_yes">Delete the oldest</string>
     <string name="keep_full_no">Not now</string>
+    <string name="browser_opening">Opened %1$s in the browser</string>
     <string name="browser_hint">Address or search words</string>
     <string name="browser_clear">Clear session</string>
     <string name="browser_cleared">Session and cookies cleared</string>

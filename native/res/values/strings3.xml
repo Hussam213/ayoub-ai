@@ -51,6 +51,7 @@
     <string name="keep_full_body">المساحة المخصصة للملفات المحفوظة وصلت الحد. أمسح أقدم الملفات عشان أحفظ الجديد؟</string>
     <string name="keep_full_yes">امسح الأقدم</string>
     <string name="keep_full_no">مش دلوقتي</string>
+    <string name="browser_opening">فتحت %1$s في المتصفح</string>
     <string name="browser_hint">اكتب لينك أو كلمة للبحث</string>
     <string name="browser_clear">امسح الجلسة</string>
     <string name="browser_cleared">اتمسحت الجلسة والكوكيز</string>

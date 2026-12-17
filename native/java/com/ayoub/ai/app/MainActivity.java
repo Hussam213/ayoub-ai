@@ -302,6 +302,19 @@ public class MainActivity extends Activity {
     private void send() {
         final String typed = input.getText().toString().trim();
         if (typed.length() == 0 && pending.isEmpty()) return;
+        // «افتح الموقع» is a navigation, not a sign-in and not a question: it goes straight to the
+        // in-app browser. A message that also asks to sign in goes to the server instead.
+        String openTo = openTarget(typed);
+        if (openTo.length() > 0 && pending.isEmpty()) {
+            input.setText("");
+            String host = openTo.replaceAll("^https?://", "").replaceAll("/.*$", "");
+            history.add(new String[] { "user", typed, "" });
+            Chats.append(this, convId, "user", typed, "");
+            bubble(typed, true);
+            sysLine(getString(R.string.browser_opening, host));
+            BrowserActivity.open(this, openTo);
+            return;
+        }
         final List<Files.Att> sending = new ArrayList<Files.Att>(pending);
         long need = 0;
         for (Files.Att a : sending) need += rawSize(a);
@@ -1168,6 +1181,26 @@ public class MainActivity extends Activity {
         p.gravity = Ui.other();
         msgs.addView(box, p);
         scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
+    }
+
+    /**
+     * The page an «افتح …» message asks for, or "" when it is not that kind of message.
+     * A message that also asks to sign in returns "" so it keeps going to the server.
+     */
+    static String openTarget(String text) {
+        String t = String.valueOf(text);
+        if (t.length() == 0 || t.length() > 200) return "";
+        boolean open = t.matches("(?is).*(افتح|افتحلي|روح|خش|open|go\\s+to|visit).*");
+        // The word "login" inside a link is part of the address, not a request to sign in.
+        String noLinks = t.replaceAll("(?i)https?://\\S+", " ");
+        boolean signin = noLinks.matches("(?is).*(سجل|سجّل|دخول|login|log\\s?in|sign\\s?in|بحساب).*");
+        if (!open || signin) return "";
+        java.util.regex.Matcher m = java.util.regex.Pattern
+            .compile("https?://[^\\s\"'<>)]+", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(t);
+        if (m.find()) return m.group();
+        java.util.regex.Matcher d = java.util.regex.Pattern
+            .compile("((?:[a-z0-9-]+\\.)+[a-z]{2,}(?:/[^\\s\"'<>]*)?)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(t);
+        return d.find() ? "https://" + d.group(1) : "";
     }
 
     /** The first web address in a message, or "" when it carries none. */
