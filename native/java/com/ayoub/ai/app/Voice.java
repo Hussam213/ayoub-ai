@@ -170,8 +170,17 @@ final class Voice {
         try { if (tts != null) { tts.shutdown(); tts = null; ttsReady = false; } } catch (Throwable ignored) { }
     }
 
-    /** Whether this phone can read Arabic out loud at all, asked without starting anything. */
+    /**
+     * Whether this phone has a voice at all. Asked by looking for a text-to-speech service, which
+     * is the question Android 11+ requires the app to declare interest in before it will answer.
+     */
     static boolean canSpeak(Context c) {
-        return !ttsFailed;
+        if (ttsFailed) return false;
+        try {
+            android.content.Intent i = new android.content.Intent("android.intent.action.TTS_SERVICE");
+            return c.getPackageManager().queryIntentServices(i, 0).size() > 0;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 }

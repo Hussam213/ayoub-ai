@@ -366,7 +366,7 @@ public class MainActivity extends Activity {
                 liveBox.removeAllViews();
                 Markdown.render(this, liveBox, text);
                 actions(text, true);
-                if (voiceMode()) {
+                if (voiceMode() && Voice.canSpeak(this)) {
                     Voice.say(this, text, new Runnable() {
                         @Override public void run() { if (voiceMode()) toggleListening(); }
                     });
@@ -466,20 +466,23 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         row.setPadding(Ui.dp(this, 6), Ui.dp(this, 2), 0, 0);
-        final TextView speak = action(getString(R.string.voice_play), new View.OnClickListener() {
-            @Override public void onClick(View v) { }
-        });
-        speak.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (Voice.speaking()) { Voice.hush(); speak.setText(R.string.voice_play); return; }
-                speak.setText(R.string.voice_stop);
-                Voice.say(MainActivity.this, text, new Runnable() {
-                    @Override public void run() { speak.setText(R.string.voice_play); }
-                });
-            }
-        });
-        row.addView(speak);
-        row.addView(dot());
+        // No voice on the phone means no button that promises one: the row simply is not there.
+        if (Voice.canSpeak(this)) {
+            final TextView speak = action(getString(R.string.voice_play), new View.OnClickListener() {
+                @Override public void onClick(View v) { }
+            });
+            speak.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (Voice.speaking()) { Voice.hush(); speak.setText(R.string.voice_play); return; }
+                    speak.setText(R.string.voice_stop);
+                    Voice.say(MainActivity.this, text, new Runnable() {
+                        @Override public void run() { speak.setText(R.string.voice_play); }
+                    });
+                }
+            });
+            row.addView(speak);
+            row.addView(dot());
+        }
         row.addView(action(getString(R.string.md_copy), new View.OnClickListener() {
             @Override public void onClick(View v) { Ui.copy(MainActivity.this, text); }
         }));

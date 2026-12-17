@@ -9,9 +9,19 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Android 11+ hides other apps' services unless they are declared here: without this the
          phone's own speech recogniser looks missing and the mic button would never appear. -->
+    <!-- Android 11+ hides other apps' services unless they are named here. The recogniser and
+         the text-to-speech engine are both services, and without these the app looks at a phone
+         full of voices and sees none of them. -->
     <queries>
-        <intent><action android:name="android.speech.RecognitionService"/></intent>
-        <intent><action android:name="android.intent.action.RECOGNIZE_SPEECH"/></intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
     <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher"
         android:supportsRtl="true" android:allowBackup="false" android:theme="@style/AppTheme">
