@@ -4,6 +4,13 @@ name: android-fill-test
 on:
   workflow_dispatch:
 permissions:
+# One bounded, disposable Android check of the synthetic fill fixture.
+# Manual dispatch only. No schedule, no push trigger, no artifacts, no secrets except the fixture source.
+# Toolchain pinned per the fixture README: javac 17 with build-tools 34.0.0 (D8 8.2.2). javac 21
+# output makes that D8 fail, so the JDK is pinned here rather than taken from the runner default.
+on:
+  workflow_dispatch:
+permissions:
   contents: read
 jobs:
   fill-test:
@@ -15,6 +22,12 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+
+      - name: Java 17 for javac
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
       - name: Android SDK pieces
         run: |
@@ -47,6 +60,8 @@ jobs:
           SDK="$HOME/android-sdk"
           BT="$SDK/build-tools/34.0.0"
           PLAT="$SDK/platforms/android-34/android.jar"
+          echo "javac: $(javac -version 2>&1)"
+          grep -E '^Pkg.Revision' "$BT/source.properties" || true
           cd "$RUNNER_TEMP/fixture/filltest"
           rm -rf out && mkdir -p out/cls
           "$BT/aapt2" link -o out/base.apk -I "$PLAT" \
@@ -76,6 +91,7 @@ jobs:
             if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
             sleep 2
           done
+          echo "booted: android $(adb shell getprop ro.build.version.release | tr -d '\r') sdk $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
           adb install -r "$RUNNER_TEMP/fixture/filltest/out/fixture.apk"
           adb logcat -c
           adb shell am start -n com.ayoub.fixture/com.ayoub.fixture.FillFixtureActivity
