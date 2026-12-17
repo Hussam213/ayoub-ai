@@ -40,6 +40,12 @@ final class ChatClient {
     }
 
     static void send(final Context ctx, final List<String[]> history, final String said, final Sink sink) {
+        send(ctx, history, said, null, sink);
+    }
+
+    /** The same turn, with pictures or PDFs riding along as the files themselves. */
+    static void send(final Context ctx, final List<String[]> history, final String said,
+                     final java.util.List<Files.Att> files, final Sink sink) {
         stopped = false;
         new Thread(new Runnable() {
             @Override public void run() {
@@ -48,12 +54,12 @@ final class ChatClient {
                     String fresh = renew(ctx);
                     if (fresh != null) token = fresh;
                 }
-                int code = post(token, history, said, sink);
+                int code = post(token, history, said, files, sink);
                 if (code == 401) {
                     // A signed-in hour is all a Firebase token lasts. Renew once, then retry the same turn.
                     String fresh = renew(ctx);
                     if (fresh != null && fresh.length() > 0 && !fresh.equals(token)) {
-                        post(fresh, history, said, sink);
+                        post(fresh, history, said, files, sink);
                     } else {
                         Auth.clear(ctx);
                         sink.onSignedOut();
@@ -94,13 +100,22 @@ final class ChatClient {
     }
 
     /** One request. Returns the HTTP status, or -1 when the network itself failed. */
-    private static int post(String token, List<String[]> history, String said, Sink sink) {
+    private static int post(String token, List<String[]> history, String said,
+                            java.util.List<Files.Att> files, Sink sink) {
         HttpURLConnection c = null;
         try {
             JSONArray msgs = new JSONArray();
             for (String[] m : history) msgs.put(new JSONObject().put("role", m[0]).put("text", m[1]));
             msgs.put(new JSONObject().put("role", "user").put("text", said));
             JSONObject body = new JSONObject().put("client", "app").put("messages", msgs);
+            if (files != null && !files.isEmpty()) {
+                JSONArray carry = new JSONArray();
+                for (Files.Att a : files) {
+                    if (a == null || a.data == null || a.data.length() == 0) continue;
+                    carry.put(new JSONObject().put("mime", a.mime).put("data", a.data).put("name", a.name));
+                }
+                if (carry.length() > 0) body.put("files", carry);
+            }
             if (token != null && token.length() > 0) body.put("token", token);
 
             c = (HttpURLConnection) new URL(ENDPOINT).openConnection();

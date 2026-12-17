@@ -123,4 +123,11 @@
     <string name="md_stopped_empty">وقفت قبل ما يبدأ</string>
     <string name="md_edit_hint">بتعدل رسالتك · اضغط هنا للإلغاء</string>
     <string name="md_share_title">شارك الإجابة</string>
+    <string name="att_title">إرفاق</string>
+    <string name="att_image">صورة</string>
+    <string name="att_file">ملف</string>
+    <string name="att_default">مرفق: %1$s</string>
+    <string name="att_too_big">الملف كبير، جرّب ملف أصغر من 6 ميجا</string>
+    <string name="att_failed">مش قادر أقرأ الملف ده</string>
+    <string name="att_reading">بقرا الملف…</string>
 </resources>

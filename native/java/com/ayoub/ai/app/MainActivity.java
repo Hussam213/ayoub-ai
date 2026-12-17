@@ -37,6 +37,8 @@ public class MainActivity extends Activity {
     private LinearLayout liveBox;
     private int editing = -1;
     private TextView editBar;
+    private final List<Files.Att> pending = new ArrayList<Files.Att>();
+    private LinearLayout attachBar;
     private final android.os.Handler tick = new android.os.Handler(android.os.Looper.getMainLooper());
     /** While a reply is open, the bubble keeps showing that it is still being written. */
     private final Runnable typing = new Runnable() { @Override public void run() {
@@ -88,7 +90,7 @@ public class MainActivity extends Activity {
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
         });
         findViewById(R.id.plus).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { pickImage(); }
+            @Override public void onClick(View v) { pickAttachment(); }
         });
         findViewById(R.id.newChat).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { fresh(); }
@@ -105,6 +107,12 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { endEdit(); }
         });
         ((LinearLayout) findViewById(R.id.bottom)).addView(editBar, 0);
+        attachBar = new LinearLayout(this);
+        attachBar.setOrientation(LinearLayout.HORIZONTAL);
+        attachBar.setGravity(Gravity.RIGHT);
+        attachBar.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), 0);
+        attachBar.setVisibility(View.GONE);
+        ((LinearLayout) findViewById(R.id.bottom)).addView(attachBar, 0);
 
         checkUpdate();
         // The mark in the middle of the header opens the sidebar.
@@ -153,6 +161,8 @@ public class MainActivity extends Activity {
 
     private void fresh() {
         convId = Chats.start(this);
+        pending.clear();
+        renderAttachBar();
         msgs.removeAllViews();
         history.clear();
         greetCard = null;
@@ -168,6 +178,8 @@ public class MainActivity extends Activity {
         if (c == null) { fresh(); return; }
         convId = id;
         Chats.setCurrent(this, id);
+        pending.clear();
+        renderAttachBar();
         history.clear();
         for (String[] m : c.msgs) history.add(new String[] { m[0], m[1] });
         renderHistory();
@@ -254,18 +266,32 @@ public class MainActivity extends Activity {
     }
 
     private void send() {
-        final String said = input.getText().toString().trim();
-        if (said.length() == 0) return;
+        final String typed = input.getText().toString().trim();
+        if (typed.length() == 0 && pending.isEmpty()) return;
+        final List<Files.Att> sending = new ArrayList<Files.Att>(pending);
+        pending.clear();
+        renderAttachBar();
         input.setText("");
         if (editing >= 0) { int at = editing; endEdit(); truncateTo(at); }
-        history.add(new String[] { "user", said });
-        Chats.append(this, convId, "user", said);
-        bubble(said, true);
-        stream(said);
+        // What the message says on screen, and what it carries to the server: a document's words
+        // go along with it, under the file's own name.
+        String shown = typed.length() > 0 ? typed
+            : getString(R.string.att_default, sending.get(0).name);
+        StringBuilder wire = new StringBuilder(shown);
+        for (Files.Att a : sending) wire.append(Files.words(a));
+        history.add(new String[] { "user", shown });
+        Chats.append(this, convId, "user", shown);
+        bubble(shown, true);
+        attachChips(sending);
+        stream(wire.toString(), sending);
     }
 
     /** Asks for the answer to a message that is already in the conversation. */
     private void stream(final String said) {
+        stream(said, null);
+    }
+
+    private void stream(final String said, final List<Files.Att> files) {
         liveText = new StringBuilder();
         live = waiting();
         paintComposer();
@@ -277,7 +303,7 @@ public class MainActivity extends Activity {
         List<String[]> prior = history.size() > 0
             ? new ArrayList<String[]>(history.subList(0, history.size() - 1))
             : new ArrayList<String[]>();
-        ChatClient.send(this, prior, said, new ChatClient.Sink() {
+        ChatClient.send(this, prior, said, files, new ChatClient.Sink() {
             @Override public void onText(final String delta) {
                 runOnUiThread(new Runnable() { @Override public void run() {
                     if (live == null) return;
@@ -511,30 +537,182 @@ public class MainActivity extends Activity {
         } catch (Exception e) { sysLine(getString(R.string.image_failed)); }
     }
 
-    private void pickImage() {
-        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-        i.setType("image/*");
-        startActivityForResult(Intent.createChooser(i, getString(R.string.pick_image)), 7);
+    /** The plus opens two doors: a picture from the gallery, or a document from the phone. */
+    private void pickAttachment() {
+        final android.app.Dialog d = new android.app.Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundResource(R.drawable.bg_card);
+        box.setPadding(Ui.dp(this, 18), Ui.dp(this, 14), Ui.dp(this, 18), Ui.dp(this, 12));
+
+        TextView title = new TextView(this);
+        title.setText(R.string.att_title);
+        title.setTextColor(getColor(R.color.ink));
+        title.setTextSize(14);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.RIGHT);
+        box.addView(title);
+
+        TextView pic = sheetRow(getString(R.string.att_image));
+        TextView doc = sheetRow(getString(R.string.att_file));
+        box.addView(pic);
+        box.addView(doc);
+        d.setContentView(box);
+
+        pic.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                d.dismiss();
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.setType("image/*");
+                startActivityForResult(Intent.createChooser(i, getString(R.string.att_image)), 7);
+            }
+        });
+        doc.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                d.dismiss();
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.setType("*/*");
+                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
+                    "application/pdf",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "text/plain", "text/markdown", "text/csv" });
+                startActivityForResult(Intent.createChooser(i, getString(R.string.att_file)), 8);
+            }
+        });
+        d.show();
+    }
+
+    private TextView sheetRow(String label) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextColor(getColor(R.color.ink));
+        t.setTextSize(14);
+        t.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        t.setMinHeight(Ui.dp(this, 46));
+        t.setClickable(true);
+        return t;
+    }
+
+    /** Reads the file off the phone once, so sending it never depends on the picker still being open. */
+    private void attach(final android.net.Uri uri) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final Files.Att a = Files.read(MainActivity.this, uri);
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    if (a == null) { sysLine(getString(R.string.att_too_big)); return; }
+                    addPending(a);
+                }});
+            }
+        }).start();
+    }
+
+    /** Package-visible so a render can put a file on the bar without a picker. */
+    void addPending(Files.Att a) {
+        if (a == null) return;
+        pending.add(a);
+        renderAttachBar();
+    }
+
+    private void renderAttachBar() {
+        if (attachBar == null) return;
+        attachBar.removeAllViews();
+        attachBar.setVisibility(pending.isEmpty() ? View.GONE : View.VISIBLE);
+        for (final Files.Att a : pending) {
+            attachBar.addView(chip(a, true));
+        }
+    }
+
+    /** One attachment as a small card: the picture itself when there is one, then its name and size. */
+    private View chip(final Files.Att a, boolean removable) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFFF1EEEC);
+        bg.setCornerRadius(Ui.dp(this, 18));
+        row.setBackground(bg);
+        row.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
+
+        if (a.thumb != null) {
+            ImageView iv = new ImageView(this);
+            iv.setImageBitmap(a.thumb);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(Ui.dp(this, 30), Ui.dp(this, 30));
+            ip.setMarginStart(Ui.dp(this, 8));
+            row.addView(iv, ip);
+        } else {
+            ImageView iv = new ImageView(this);
+            iv.setImageResource(R.drawable.ic_note);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18));
+            ip.setMarginStart(Ui.dp(this, 8));
+            row.addView(iv, ip);
+        }
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        TextView name = new TextView(this);
+        name.setText(a.name);
+        name.setTextColor(getColor(R.color.ink));
+        name.setTextSize(12);
+        name.setMaxLines(1);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setGravity(Gravity.RIGHT);
+        col.addView(name);
+        TextView meta = new TextView(this);
+        meta.setText(Files.size(a.size));
+        meta.setTextColor(getColor(R.color.muted));
+        meta.setTextSize(10);
+        meta.setGravity(Gravity.RIGHT);
+        col.addView(meta);
+        row.addView(col, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        if (removable) {
+            TextView x = new TextView(this);
+            x.setText("✕");
+            x.setTextColor(getColor(R.color.muted));
+            x.setTextSize(12);
+            x.setPadding(Ui.dp(this, 10), Ui.dp(this, 2), Ui.dp(this, 4), Ui.dp(this, 2));
+            x.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { pending.remove(a); renderAttachBar(); }
+            });
+            row.addView(x);
+        }
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.setMarginEnd(Ui.dp(this, 8));
+        row.setLayoutParams(p);
+        return row;
+    }
+
+    /** What the message carried, shown under it once it has been sent. */
+    private void attachChips(java.util.List<Files.Att> sent) {
+        if (sent == null || sent.isEmpty()) return;
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.RIGHT);
+        row.setPadding(0, Ui.dp(this, 6), 0, 0);
+        for (Files.Att a : sent) row.addView(chip(a, false));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.gravity = Gravity.RIGHT;
+        msgs.addView(row, p);
     }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == Voice.REQ) {
             String said = Voice.text(data);
-            if (said != null && said.trim().length() > 0) { input.setText(said.trim()); input.setSelection(input.getText().length()); }
+            if (said != null && said.trim().length() > 0) {
+                input.setText(said.trim());
+                input.setSelection(input.getText().length());
+            }
             return;
         }
-        if (req != 7 || res != RESULT_OK || data == null || data.getData() == null) return;
-        try {
-            java.io.InputStream in = getContentResolver().openInputStream(data.getData());
-            Bitmap bm = BitmapFactory.decodeStream(in);
-            if (in != null) in.close();
-            if (bm == null) { sysLine(getString(R.string.image_failed)); return; }
-            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-            bm.compress(Bitmap.CompressFormat.JPEG, 80, out);
-            addImage(Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP), getString(R.string.image_picked));
-            sysLine(getString(R.string.image_ready));
-        } catch (Exception e) { sysLine(getString(R.string.image_failed)); }
+        if ((req == 7 || req == 8) && res == RESULT_OK && data != null && data.getData() != null) {
+            attach(data.getData());
+        }
     }
 
     private void bubble(String text, boolean mine) {
