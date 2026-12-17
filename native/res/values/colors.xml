@@ -11,7 +11,7 @@
     <!-- The chat's warm greys: the same brown at a low alpha over white, so the screen keeps one
          hue while the bubbles read as grey the way the design does. -->
     <color name="chat_ground">#FFFFFF</color>
-    <color name="frost_scrim">#EAFFFFFF</color>
+    <color name="frost_scrim">#F7FFFFFF</color>
     <color name="bubble_in">#F1EEEC</color>
     <color name="icon">#49372D</color>
     <color name="on_brown">#FFFFFF</color>

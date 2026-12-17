@@ -2,35 +2,31 @@ package com.ayoub.ai.app;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.RenderEffect;
-import android.graphics.RenderNode;
-import android.graphics.Shader;
-import android.graphics.drawable.Drawable;
-import android.os.Build;
+import android.graphics.drawable.BitmapDrawable;
 import android.view.View;
 
 /**
- * Frosted glass chrome: the panel shows what is scrolling behind it, blurred on Android 12+ where
- * the platform can do it, and a translucent cream scrim everywhere else. The scrim is not a
- * consolation prize — it is what a Go edition phone shows, so it is designed to stand on its own.
+ * Fogged glass chrome: the panel shows what is scrolling behind it, blurred, with a scrim on top so
+ * text under it reads as a soft shape instead of competing with the icons.
+ *
+ * The blur is done in software on a small copy of the snapshot. That is deliberate: a RenderEffect
+ * draws nothing at all on some devices, and a header that silently loses its background is worse
+ * than one that blurs on the CPU. Same code on every Android version, and it can be rendered in a
+ * test, which is how it was checked.
  */
 final class Frost {
-    // Fogged, not clear: enough blur and scrim that what passes under is a soft shape rather than
-    // text fighting the icons. Choosing between more and less, more is the right side to err on.
-    // The scrim comes from the theme, so the fog is white by day and dark at night.
-    private static final float RADIUS = 34f;
+    private static final int DOWNSCALE = 8;      // blur on a small copy, then scale back up
+
+    private Frost() { }
 
     static void apply(final View panel, final View behind) {
         if (panel == null || behind == null) return;
-        if (Build.VERSION.SDK_INT < 31) { panel.setBackgroundResource(R.drawable.bg_frost); return; }
-        panel.post(new Runnable() {
-            @Override public void run() { refresh(panel, behind); }
-        });
+        panel.post(new Runnable() { @Override public void run() { refresh(panel, behind); } });
     }
 
-    /** Redraw the blurred copy of what sits behind the panel. Cheap enough to call on scroll idle. */
+    /** Redraw the fogged copy of what sits behind the panel. Called when the scroll settles. */
     static void refresh(final View panel, final View behind) {
-        if (panel == null || behind == null || Build.VERSION.SDK_INT < 31) return;
+        if (panel == null || behind == null) return;
         try {
             int w = panel.getWidth(), h = panel.getHeight();
             if (w <= 0 || h <= 0) return;
@@ -38,31 +34,42 @@ final class Frost {
             Canvas sc = new Canvas(snap);
             sc.translate(-panel.getLeft(), behind.getScrollY() - panel.getTop());
             behind.draw(sc);
-
-            RenderNode node = new RenderNode("frost");
-            node.setPosition(0, 0, w, h);
-            node.setRenderEffect(RenderEffect.createBlurEffect(RADIUS, RADIUS, Shader.TileMode.CLAMP));
-            android.graphics.RecordingCanvas rc = node.beginRecording();
-            rc.drawBitmap(snap, 0f, 0f, null);
-            node.endRecording();
-            panel.setBackground(new Layer(node, panel.getContext().getColor(R.color.frost_scrim)));
+            int sw = Math.max(1, w / DOWNSCALE), sh = Math.max(1, h / DOWNSCALE);
+            Bitmap small = Bitmap.createScaledBitmap(snap, sw, sh, true);
+            blur(small, 3);
+            Bitmap big = Bitmap.createScaledBitmap(small, w, h, true);
+            new Canvas(big).drawColor(panel.getContext().getColor(R.color.frost_scrim));
+            panel.setBackground(new BitmapDrawable(panel.getResources(), big));
         } catch (Throwable t) {
-            // Any device that cannot do this keeps the scrim, which is the designed fallback.
             panel.setBackgroundResource(R.drawable.bg_frost);
         }
     }
 
-    /** The blurred snapshot, with the cream scrim on top so text contrast never depends on content. */
-    private static final class Layer extends Drawable {
-        private final RenderNode node;
-        private final int scrim;
-        Layer(RenderNode n, int s) { node = n; scrim = s; }
-        @Override public void draw(Canvas c) {
-            c.drawRenderNode(node);
-            c.drawColor(scrim);
+    /** A box blur, three passes: cheap, and on a small copy it reads as real fog. */
+    private static void blur(Bitmap b, int passes) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        int[] out = new int[w * h];
+        for (int p = 0; p < passes; p++) {
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int r = 0, g = 0, bl = 0, n = 0;
+                    for (int dy = -1; dy <= 1; dy++) {
+                        int yy = y + dy;
+                        if (yy < 0 || yy >= h) continue;
+                        for (int dx = -1; dx <= 1; dx++) {
+                            int xx = x + dx;
+                            if (xx < 0 || xx >= w) continue;
+                            int c = px[yy * w + xx];
+                            r += (c >> 16) & 0xff; g += (c >> 8) & 0xff; bl += c & 0xff; n++;
+                        }
+                    }
+                    out[y * w + x] = 0xff000000 | ((r / n) << 16) | ((g / n) << 8) | (bl / n);
+                }
+            }
+            System.arraycopy(out, 0, px, 0, px.length);
         }
-        @Override public void setAlpha(int alpha) { }
-        @Override public void setColorFilter(android.graphics.ColorFilter cf) { }
-        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        b.setPixels(px, 0, w, 0, 0, w, h);
     }
 }

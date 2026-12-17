@@ -214,6 +214,14 @@
     <string name="keep_full_body">The space set aside for saved files is full. Delete the oldest files so the new one can be kept?</string>
     <string name="keep_full_yes">Delete the oldest</string>
     <string name="keep_full_no">Not now</string>
+    <string name="vault_pass_hint">Password</string>
+    <string name="vault_show">Show</string>
+    <string name="vault_hide">Hide</string>
+    <string name="vault_pass_saved">Password saved</string>
+    <string name="vault_pass_none">No password</string>
+    <string name="vault_pass_set">Password</string>
+    <string name="vault_pass_title">Password for %1$s</string>
+    <string name="vault_enc_failed">I cannot store the password safely on this device.</string>
     <string name="update_getting">Downloading the update…</string>
     <string name="update_percent">Downloading the update… %1$d%%</string>
     <string name="update_failed">The download did not finish, your version keeps working. Try again.</string>

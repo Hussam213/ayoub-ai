@@ -51,6 +51,14 @@
     <string name="keep_full_body">المساحة المخصصة للملفات المحفوظة وصلت الحد. أمسح أقدم الملفات عشان أحفظ الجديد؟</string>
     <string name="keep_full_yes">امسح الأقدم</string>
     <string name="keep_full_no">مش دلوقتي</string>
+    <string name="vault_pass_hint">الباسورد</string>
+    <string name="vault_show">إظهار</string>
+    <string name="vault_hide">إخفاء</string>
+    <string name="vault_pass_saved">الباسورد محفوظ</string>
+    <string name="vault_pass_none">مفيش باسورد</string>
+    <string name="vault_pass_set">الباسورد</string>
+    <string name="vault_pass_title">باسورد %1$s</string>
+    <string name="vault_enc_failed">مش قادر أحفظ الباسورد بأمان على الجهاز ده.</string>
     <string name="update_getting">بنزّل التحديث…</string>
     <string name="update_percent">بنزّل التحديث… %1$d%%</string>
     <string name="update_failed">التنزيل مكملش، النسخة اللي عندك شغالة زي ما هي. جرّب تاني.</string>
