@@ -200,4 +200,11 @@
     <string name="set_lang_en">English</string>
     <string name="time_am">AM</string>
     <string name="time_pm">PM</string>
+    <string name="draw_row">Image from a description</string>
+    <string name="draw_waiting">Drawing the image…</string>
+    <string name="draw_caption">The image you asked for</string>
+    <string name="draw_failed">Cannot make the image right now, try again.</string>
+    <string name="draw_ask">New image</string>
+    <string name="draw_hint">Describe the image</string>
+    <string name="draw_go">Draw</string>
 </resources>

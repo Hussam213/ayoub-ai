@@ -298,10 +298,32 @@ public class MainActivity extends Activity {
         Chats.append(this, convId, "user", shown);
         bubble(shown, true);
         attachChips(sending);
+        // A description of a picture is not a question: it goes to the picture maker, and the
+        // answer comes back as an image instead of words.
+        String wanted = sending.isEmpty() ? Draw.prompt(typed) : "";
+        if (wanted.length() > 0) { draw(wanted); return; }
         stream(wire.toString(), sending);
     }
 
-    /** Asks for the answer to a message that is already in the conversation. */
+    /** Draws one picture from the words he just typed, and puts it in the chat. */
+    private void draw(final String prompt) {
+        final TextView note = waiting();
+        note.setText(R.string.draw_waiting);
+        Draw.make(this, prompt, new Draw.Got() {
+            @Override public void on(final String base64, final String error) {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    if (liveBox != null) { msgs.removeView(liveBox); liveBox = null; }
+                    live = null;
+                    if (base64 == null) { sysLine(error == null ? getString(R.string.draw_failed) : error); return; }
+                    addImage(base64, getString(R.string.draw_caption));
+                    Chats.append(MainActivity.this, convId, "assistant", getString(R.string.draw_caption));
+                    history.add(new String[] { "assistant", getString(R.string.draw_caption) });
+                }});
+            }
+        });
+    }
+
+    /** Asks for the answer to a message that is already in the conversation. */    /** Asks for the answer to a message that is already in the conversation. */
     private void stream(final String said) {
         stream(said, null);
     }
@@ -661,8 +683,10 @@ public class MainActivity extends Activity {
 
         TextView pic = sheetRow(getString(R.string.att_image));
         TextView doc = sheetRow(getString(R.string.att_file));
+        TextView art = sheetRow(getString(R.string.draw_row));
         box.addView(pic);
         box.addView(doc);
+        box.addView(art);
         d.setContentView(box);
 
         pic.setOnClickListener(new View.OnClickListener() {
@@ -671,6 +695,14 @@ public class MainActivity extends Activity {
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT);
                 i.setType("image/*");
                 startActivityForResult(Intent.createChooser(i, getString(R.string.att_image)), 7);
+            }
+        });
+        art.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                d.dismiss();
+                String typed = input.getText().toString().trim();
+                if (typed.length() > 0) { send(); return; }
+                askDraw();
             }
         });
         doc.setOnClickListener(new View.OnClickListener() {
@@ -683,6 +715,52 @@ public class MainActivity extends Activity {
                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     "text/plain", "text/markdown", "text/csv" });
                 startActivityForResult(Intent.createChooser(i, getString(R.string.att_file)), 8);
+            }
+        });
+        d.show();
+    }
+
+    /** No words in the box yet: ask what the picture should be. */
+    private void askDraw() {
+        final android.app.Dialog d = new android.app.Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundResource(R.drawable.bg_card);
+        box.setPaddingRelative(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 12));
+        TextView t = new TextView(this);
+        t.setText(R.string.draw_ask);
+        t.setTextColor(getColor(R.color.ink));
+        t.setTextSize(14);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setGravity(Gravity.START);
+        box.addView(t);
+        final EditText e = new EditText(this);
+        e.setHint(R.string.draw_hint);
+        e.setTextColor(getColor(R.color.ink));
+        e.setHintTextColor(getColor(R.color.muted));
+        e.setTextSize(14);
+        e.setGravity(Gravity.START);
+        e.setBackgroundResource(R.drawable.bg_pill_white);
+        e.setPaddingRelative(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+        LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ep.topMargin = Ui.dp(this, 10);
+        box.addView(e, ep);
+        TextView go = sheetRow(getString(R.string.draw_go));
+        go.setTextColor(getColor(R.color.brown));
+        go.setTypeface(Typeface.DEFAULT_BOLD);
+        box.addView(go);
+        d.setContentView(box);
+        go.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String words = e.getText().toString().trim();
+                if (words.length() < 2) return;
+                d.dismiss();
+                bubble(words, true);
+                Chats.append(MainActivity.this, convId, "user", words);
+                history.add(new String[] { "user", words });
+                draw(words);
             }
         });
         d.show();

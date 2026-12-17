@@ -70,6 +70,9 @@ final class ChatClient {
     }
 
     /** Trades the stored refresh token for a new id token. Null when the login is gone for good. */
+    /** The same token trade, for the other calls that need a fresh one. */
+    static String renewPublic(Context ctx) { return renew(ctx); }
+
     private static String renew(Context ctx) {
         String rt = Auth.refreshToken(ctx);
         if (rt.length() == 0) return null;

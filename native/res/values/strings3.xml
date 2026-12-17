@@ -37,4 +37,11 @@
     <string name="set_lang_en">English</string>
     <string name="time_am">ص</string>
     <string name="time_pm">م</string>
+    <string name="draw_row">صورة من الوصف</string>
+    <string name="draw_waiting">برسم الصورة…</string>
+    <string name="draw_caption">الصورة اللي طلبتها</string>
+    <string name="draw_failed">مش قادر أعمل الصورة دلوقتي، جرّب تاني.</string>
+    <string name="draw_ask">صورة جديدة</string>
+    <string name="draw_hint">وصف الصورة</string>
+    <string name="draw_go">ارسم</string>
 </resources>
