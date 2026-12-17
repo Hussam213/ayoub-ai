@@ -1,0 +1,85 @@
+name: android-fill-test
+# One bounded, disposable Android check of the synthetic fill fixture.
+# Manual dispatch only. No schedule, no push trigger, no artifacts, no secrets except the fixture source.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fill-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Android SDK pieces
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          mkdir -p "$SDK/cmdline-tools"
+          curl -fsSL -o /tmp/cmdline.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q /tmp/cmdline.zip -d "$SDK/cmdline-tools"
+          mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
+          export ANDROID_HOME="$SDK"
+          export PATH="$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$SDK/emulator:$PATH"
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
+
+      - name: Unpack the fixture from the secret
+        env:
+          FIXTURE_SRC_B64: ${{ secrets.FIXTURE_SRC_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$FIXTURE_SRC_B64"
+          mkdir -p "$RUNNER_TEMP/fixture"
+          printf '%s' "$FIXTURE_SRC_B64" | base64 -d > "$RUNNER_TEMP/fixture/src.tgz"
+          tar xzf "$RUNNER_TEMP/fixture/src.tgz" -C "$RUNNER_TEMP/fixture"
+
+      - name: Build the fixture
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          BT="$SDK/build-tools/34.0.0"
+          PLAT="$SDK/platforms/android-34/android.jar"
+          cd "$RUNNER_TEMP/fixture/filltest"
+          rm -rf out && mkdir -p out/cls
+          "$BT/aapt2" link -o out/base.apk -I "$PLAT" \
+            --manifest app/src/main/AndroidManifest.xml \
+            --min-sdk-version 24 --target-sdk-version 34
+          javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$PLAT" -d out/cls \
+            $(find app/src/main/java -name '*.java')
+          "$BT/d8" --min-api 24 --lib "$PLAT" --output out $(find out/cls -name '*.class')
+          cp out/base.apk out/app.apk
+          (cd out && zip -q app.apk classes.dex)
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -storepass android -keypass android \
+            -alias fixture -keyalg RSA -keysize 2048 -validity 1 -dname "CN=fixture"
+          "$BT/zipalign" -f -p 4 out/app.apk out/aligned.apk
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/debug.keystore" --ks-pass pass:android \
+            --key-pass pass:android --out out/fixture.apk out/aligned.apk
+
+      - name: Boot the emulator and run the fixture once
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          export ANDROID_HOME="$SDK"
+          export PATH="$SDK/platform-tools:$SDK/emulator:$PATH"
+          echo no | avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
+          emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emu.log" 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
+            sleep 2
+          done
+          adb install -r "$RUNNER_TEMP/fixture/filltest/out/fixture.apk"
+          adb logcat -c
+          adb shell am start -n com.ayoub.fixture/com.ayoub.fixture.FillFixtureActivity
+          for i in $(seq 1 40); do
+            if adb logcat -d -s FILLFIXTURE:I | grep -q "verdict="; then break; fi
+            sleep 2
+          done
+          adb logcat -d -s FILLFIXTURE:I | grep "verdict=" || { echo "MARKER ABSENT"; exit 1; }
+          adb shell am force-stop com.ayoub.fixture || true
