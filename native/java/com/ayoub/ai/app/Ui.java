@@ -128,6 +128,14 @@ final class Ui {
         return v == 0 ? 14f : (v == 2 ? 17f : 15f);
     }
 
+    /** A copy to the clipboard, said out loud so he knows it landed. */
+    static void copy(Activity a, String text) {
+        android.content.ClipboardManager cm =
+            (android.content.ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("AYOUB Ai", text));
+        android.widget.Toast.makeText(a, a.getString(R.string.md_copied), android.widget.Toast.LENGTH_SHORT).show();
+    }
+
     static String version(Activity a) {
         try {
             android.content.pm.PackageInfo pi = a.getPackageManager().getPackageInfo(a.getPackageName(), 0);

@@ -34,6 +34,9 @@ public class MainActivity extends Activity {
 
     private long lastChunk;
     private TextView lastReceipt;
+    private LinearLayout liveBox;
+    private int editing = -1;
+    private TextView editBar;
     private final android.os.Handler tick = new android.os.Handler(android.os.Looper.getMainLooper());
     /** While a reply is open, the bubble keeps showing that it is still being written. */
     private final Runnable typing = new Runnable() { @Override public void run() {
@@ -57,7 +60,7 @@ public class MainActivity extends Activity {
         input = (EditText) findViewById(R.id.input);
 
         findViewById(R.id.send).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { send(); }
+            @Override public void onClick(View v) { if (live != null) stopGenerating(); else send(); }
         });
         final View mic = findViewById(R.id.mic);
         if (mic != null && Voice.available(this)) {
@@ -90,6 +93,18 @@ public class MainActivity extends Activity {
         findViewById(R.id.newChat).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { fresh(); }
         });
+
+        editBar = new TextView(this);
+        editBar.setTextColor(getColor(R.color.muted));
+        editBar.setTextSize(11);
+        editBar.setGravity(Gravity.RIGHT);
+        editBar.setText(R.string.md_edit_hint);
+        editBar.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), 0);
+        editBar.setVisibility(View.GONE);
+        editBar.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { endEdit(); }
+        });
+        ((LinearLayout) findViewById(R.id.bottom)).addView(editBar, 0);
 
         checkUpdate();
         // The mark in the middle of the header opens the sidebar.
@@ -153,21 +168,9 @@ public class MainActivity extends Activity {
         if (c == null) { fresh(); return; }
         convId = id;
         Chats.setCurrent(this, id);
-        tick.removeCallbacks(typing);
-        live = null;
-        liveText = null;
-        msgs.removeAllViews();
         history.clear();
-        greetCard = null;
-        inspHead = null;
-        inspRow = null;
-        if (c.msgs.isEmpty()) { greeting(); inspiration(); return; }
-        for (String[] m : c.msgs) {
-            boolean mine = "user".equals(m[0]);
-            bubble(m[1], mine);
-            history.add(new String[] { m[0], m[1] });
-        }
-        scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
+        for (String[] m : c.msgs) history.add(new String[] { m[0], m[1] });
+        renderHistory();
     }
 
     /** Greeting with the mark as the assistant's face — the logo, not an invented mascot. */
@@ -254,15 +257,27 @@ public class MainActivity extends Activity {
         final String said = input.getText().toString().trim();
         if (said.length() == 0) return;
         input.setText("");
-        bubble(said, true);
+        if (editing >= 0) { int at = editing; endEdit(); truncateTo(at); }
         history.add(new String[] { "user", said });
         Chats.append(this, convId, "user", said);
+        bubble(said, true);
+        stream(said);
+    }
+
+    /** Asks for the answer to a message that is already in the conversation. */
+    private void stream(final String said) {
         liveText = new StringBuilder();
         live = waiting();
+        paintComposer();
         lastChunk = System.currentTimeMillis();
         tick.removeCallbacks(typing);
         tick.post(typing);
-        ChatClient.send(this, history, said, new ChatClient.Sink() {
+        // The message itself is the last thing in the history, so the request carries the turns
+        // before it plus the message: once, not twice.
+        List<String[]> prior = history.size() > 0
+            ? new ArrayList<String[]>(history.subList(0, history.size() - 1))
+            : new ArrayList<String[]>();
+        ChatClient.send(this, prior, said, new ChatClient.Sink() {
             @Override public void onText(final String delta) {
                 runOnUiThread(new Runnable() { @Override public void run() {
                     if (live == null) return;
@@ -279,32 +294,13 @@ public class MainActivity extends Activity {
             }
             @Override public void onDone() {
                 runOnUiThread(new Runnable() { @Override public void run() {
-                    tick.removeCallbacks(typing);
-                    if (liveText != null && liveText.length() > 0) {
-                        live.setText(liveText.toString());
-                        history.add(new String[] { "ai", liveText.toString() });
-                        Chats.append(MainActivity.this, convId, "ai", liveText.toString());
-                    } else if (live != null && live.getParent() != null) {
-                        // Nothing came back: take the empty bubble away rather than leave it hanging.
-                        ((ViewGroup) live.getParent()).removeView(live);
-                    }
-                    live = null;
+                    settle(liveText != null && liveText.length() > 0 ? liveText.toString() : null);
                 }});
             }
             @Override public void onCut() {
                 runOnUiThread(new Runnable() { @Override public void run() {
-                    tick.removeCallbacks(typing);
                     boolean partial = liveText != null && liveText.length() > 0;
-                    if (partial) {
-                        // What did arrive is worth keeping, and it stays in the conversation so
-                        // «كمّل» carries on from it instead of starting again.
-                        live.setText(liveText.toString());
-                        history.add(new String[] { "ai", liveText.toString() });
-                        Chats.append(MainActivity.this, convId, "ai", liveText.toString());
-                    } else if (live != null && live.getParent() != null) {
-                        ((ViewGroup) live.getParent()).removeView(live);
-                    }
-                    live = null;
+                    settle(partial ? liveText.toString() : null);
                     sysLine(getString(partial ? R.string.cut_partial : R.string.cut_empty));
                 }});
             }
@@ -318,27 +314,176 @@ public class MainActivity extends Activity {
             }
             @Override public void onError(final String message) {
                 runOnUiThread(new Runnable() { @Override public void run() {
-                    tick.removeCallbacks(typing);
-                    if (live != null && (liveText == null || liveText.length() == 0)) {
-                        ViewGroup parent = (ViewGroup) live.getParent();
-                        if (parent != null) parent.removeView(live);
-                    }
-                    live = null;
+                    settle(null);
                     sysLine(message);
                 }});
             }
         });
     }
 
-    /** The bubble that appears the moment he sends, so the app never looks stuck while it thinks. */
-    private TextView waiting() {
-        TextView t = bubble("", false);
-        t.setText(R.string.working);
+    /** The answer is over, however it ended: keep what there is, lay it out, offer the actions. */
+    private void settle(String text) {
+        tick.removeCallbacks(typing);
+        if (text != null && text.length() > 0) {
+            history.add(new String[] { "ai", text });
+            Chats.append(this, convId, "ai", text);
+            if (liveBox != null) {
+                liveBox.removeAllViews();
+                Markdown.render(this, liveBox, text);
+                actions(text, true);
+            }
+        } else if (liveBox != null && liveBox.getParent() != null) {
+            // Nothing came back: take the empty bubble away rather than leave it hanging.
+            ((ViewGroup) liveBox.getParent()).removeView(liveBox);
+        }
+        live = null;
+        liveBox = null;
+        paintComposer();
+    }
+
+    /** He pressed stop: what arrived stays, the turn ends, nothing is invented. */
+    private void stopGenerating() {
+        ChatClient.cancel();
+        tick.removeCallbacks(typing);
+        boolean partial = liveText != null && liveText.length() > 0;
+        settle(partial ? liveText.toString() : null);
+        sysLine(getString(partial ? R.string.md_stopped : R.string.md_stopped_empty));
+    }
+
+    // ---- what an answer can do ----------------------------------------------
+
+    /** Copy, regenerate and share, in a quiet line under the answer they belong to. */
+    private void actions(final String text, boolean canRegenerate) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 6), Ui.dp(this, 2), 0, 0);
+        row.addView(action(getString(R.string.md_copy), new View.OnClickListener() {
+            @Override public void onClick(View v) { Ui.copy(MainActivity.this, text); }
+        }));
+        if (canRegenerate) {
+            row.addView(dot());
+            row.addView(action(getString(R.string.md_regen), new View.OnClickListener() {
+                @Override public void onClick(View v) { regenerate(); }
+            }));
+        }
+        row.addView(dot());
+        row.addView(action(getString(R.string.md_share), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(i, getString(R.string.md_share_title)));
+            }
+        }));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.gravity = Gravity.LEFT;
+        msgs.addView(row, p);
+    }
+
+    private TextView action(String label, View.OnClickListener click) {
+        TextView t = new TextView(this);
+        t.setText(label);
         t.setTextColor(getColor(R.color.muted));
+        t.setTextSize(11);
+        t.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+        t.setOnClickListener(click);
         return t;
     }
 
-    /** An image answer: the picture, its real title when there is one, and a thin caption line. */
+    private TextView dot() {
+        TextView t = new TextView(this);
+        t.setText("·");
+        t.setTextColor(getColor(R.color.muted));
+        t.setTextSize(11);
+        t.setPadding(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
+        return t;
+    }
+
+    /** Asks the same question again, from the message that produced this answer. */
+    private void regenerate() {
+        if (history.size() < 2) return;
+        int answer = history.size() - 1;
+        if (!"ai".equals(history.get(answer)[0])) return;
+        String asked = history.get(answer - 1)[1];
+        truncateTo(answer);
+        stream(asked);
+    }
+
+    /** Drops everything from n on, on screen and on disk, then draws what is left. */
+    private void truncateTo(int n) {
+        if (n < 0) n = 0;
+        if (n > history.size()) n = history.size();
+        List<String[]> keep = new ArrayList<String[]>(history.subList(0, n));
+        history.clear();
+        history.addAll(keep);
+        Chats.truncate(this, convId, n);
+        renderHistory();
+    }
+
+    // ---- editing one of his own messages ------------------------------------
+
+    private void beginEdit(int index) {
+        if (index < 0 || index >= history.size()) return;
+        if (!"user".equals(history.get(index)[0])) return;
+        editing = index;
+        input.setText(history.get(index)[1]);
+        input.setSelection(input.getText().length());
+        input.requestFocus();
+        if (editBar != null) editBar.setVisibility(View.VISIBLE);
+        paintComposer();
+    }
+
+    private void endEdit() {
+        editing = -1;
+        if (editBar != null) editBar.setVisibility(View.GONE);
+        paintComposer();
+    }
+
+    /** The whole conversation again, from the history, which is the only thing that is true. */
+    private void renderHistory() {
+        tick.removeCallbacks(typing);
+        live = null;
+        liveBox = null;
+        msgs.removeAllViews();
+        greetCard = null;
+        inspHead = null;
+        inspRow = null;
+        if (history.isEmpty()) { greeting(); inspiration(); return; }
+        for (int i = 0; i < history.size(); i++) {
+            String[] m = history.get(i);
+            boolean mine = "user".equals(m[0]);
+            bubble(m[1], mine, i);
+            if (!mine && i == history.size() - 1) actions(m[1], true);
+        }
+        scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
+    }
+
+    /** The bubble that appears the moment he sends, so the app never looks stuck while it thinks. */
+    private TextView waiting() {
+        chatStarted();
+        liveBox = new LinearLayout(this);
+        liveBox.setOrientation(LinearLayout.VERTICAL);
+        liveBox.setBackgroundResource(R.drawable.bg_bubble_in);
+        liveBox.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
+        liveBox.setTag("msg");
+        TextView t = new TextView(this);
+        t.setText(R.string.working);
+        t.setTextColor(getColor(R.color.muted));
+        t.setTextSize(Ui.bubbleSp(this));
+        t.setGravity(Gravity.RIGHT);
+        t.setTextIsSelectable(true);
+        liveBox.addView(t);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = Ui.dp(this, 10);
+        p.gravity = Gravity.LEFT;
+        msgs.addView(liveBox, p);
+        scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
+        return t;
+    }
+
     private void addImage(String base64, String title) {
         chatStarted();
         try {
@@ -392,49 +537,74 @@ public class MainActivity extends Activity {
         } catch (Exception e) { sysLine(getString(R.string.image_failed)); }
     }
 
-    private TextView bubble(String text, boolean mine) {
+    private void bubble(String text, boolean mine) {
+        bubble(text, mine, history.size() - 1);
+    }
+
+    /** One message: his own in brown with its receipt line, an answer as the answer wrote it. */
+    private void bubble(String text, boolean mine, int index) {
         chatStarted();
+        if (mine) mine(text, index);
+        else answer(text);
+    }
+
+    private void mine(String text, final int index) {
         TextView t = new TextView(this);
         t.setText(text);
-        t.setTextSize(15);
+        t.setTextSize(Ui.bubbleSp(this));
         t.setGravity(Gravity.RIGHT);
         t.setLineSpacing(Ui.dp(this, 3), 1f);
-        if (mine) {
-            GradientDrawable g = new GradientDrawable();
-            g.setColor(getColor(R.color.brown));
-            g.setCornerRadius(Ui.dp(this, 20));
-            t.setBackground(g);
-            t.setTextColor(getColor(R.color.ground));
-        } else {
-            t.setBackgroundResource(R.drawable.bg_bubble_in);
-            t.setTextColor(getColor(R.color.ink));
-        }
-        t.setTag("msg");
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(getColor(R.color.brown));
+        g.setCornerRadius(Ui.dp(this, 20));
+        t.setBackground(g);
+        t.setTextColor(getColor(R.color.ground));
         t.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        t.setTag("msg");
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { beginEdit(index); }
+        });
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin = Ui.dp(this, 10);
-        p.gravity = mine ? Gravity.RIGHT : Gravity.LEFT;
+        p.gravity = Gravity.RIGHT;
         msgs.addView(t, p);
-        if (mine) {
-            // The small line under his own message: the time, and «اتقرت» once the answer began.
-            LinearLayout line = new LinearLayout(this);
-            line.setOrientation(LinearLayout.HORIZONTAL);
-            line.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-            line.setPadding(0, Ui.dp(this, 4), Ui.dp(this, 4), 0);
-            ImageView tick = new ImageView(this);
-            tick.setImageResource(R.drawable.ic_check);
-            line.addView(tick, new LinearLayout.LayoutParams(Ui.dp(this, 12), Ui.dp(this, 12)));
-            TextView r = new TextView(this);
-            r.setText(clock());
-            r.setTextColor(getColor(R.color.receipt));
-            r.setTextSize(11);
-            r.setPadding(Ui.dp(this, 5), 0, 0, 0);
-            line.addView(r);
-            msgs.addView(line);
-            lastReceipt = r;
-        }
+
+        // The small line under his own message: the time, and «اتقرت» once the answer began.
+        LinearLayout line = new LinearLayout(this);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        line.setPadding(0, Ui.dp(this, 4), Ui.dp(this, 4), 0);
+        ImageView tick = new ImageView(this);
+        tick.setImageResource(R.drawable.ic_check);
+        line.addView(tick, new LinearLayout.LayoutParams(Ui.dp(this, 12), Ui.dp(this, 12)));
+        TextView r = new TextView(this);
+        r.setText(clock());
+        r.setTextColor(getColor(R.color.receipt));
+        r.setTextSize(11);
+        r.setPadding(Ui.dp(this, 5), 0, 0, 0);
+        line.addView(r);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.RIGHT;
+        msgs.addView(line, lp);
+        lastReceipt = r;
         scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
-        return t;
+    }
+
+    private void answer(String text) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundResource(R.drawable.bg_bubble_in);
+        box.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
+        box.setTag("msg");
+        Markdown.render(this, box, text);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = Ui.dp(this, 10);
+        p.gravity = Gravity.LEFT;
+        msgs.addView(box, p);
+        scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
     }
 
     private void sysLine(String text) {
@@ -542,8 +712,17 @@ public class MainActivity extends Activity {
     /** One circle, two jobs: the microphone while the field is empty, the arrow once he types. */
     private void paintComposer() {
         View mic = findViewById(R.id.mic);
-        View send = findViewById(R.id.send);
+        TextView send = (TextView) findViewById(R.id.send);
         if (mic == null || send == null || input == null) return;
+        if (live != null) {   // an answer is arriving: the circle is the way to stop it
+            send.setText("■");
+            send.setTextSize(13);
+            send.setVisibility(View.VISIBLE);
+            mic.setVisibility(View.GONE);
+            return;
+        }
+        send.setText("↑");
+        send.setTextSize(19);
         boolean typed = input.getText().toString().trim().length() > 0;
         send.setVisibility(typed ? View.VISIBLE : View.GONE);
         mic.setVisibility(!typed && Voice.available(this) ? View.VISIBLE : View.GONE);

@@ -28,7 +28,19 @@ final class ChatClient {
 
     static final String ENDPOINT = "https://ayoub-ai-wa.vercel.app/api/appchat";
 
+    private static volatile HttpURLConnection live;
+    private static volatile boolean stopped;
+
+    /** He pressed stop: drop the connection, and say nothing more about that turn. */
+    static void cancel() {
+        stopped = true;
+        HttpURLConnection c = live;
+        if (c != null) { try { c.disconnect(); } catch (Exception ignored) { } }
+        live = null;
+    }
+
     static void send(final Context ctx, final List<String[]> history, final String said, final Sink sink) {
+        stopped = false;
         new Thread(new Runnable() {
             @Override public void run() {
                 String token = Auth.token(ctx);
@@ -92,6 +104,7 @@ final class ChatClient {
             if (token != null && token.length() > 0) body.put("token", token);
 
             c = (HttpURLConnection) new URL(ENDPOINT).openConnection();
+            live = c;
             c.setRequestMethod("POST");
             c.setRequestProperty("Content-Type", "application/json");
             c.setRequestProperty("Accept", "text/event-stream");
@@ -121,6 +134,7 @@ final class ChatClient {
                 if (payload.length() == 0) continue;
                 JSONObject j;
                 try { j = new JSONObject(payload); } catch (Exception e) { continue; }
+                if (stopped) return 200;
                 if (j.has("t")) sink.onText(j.optString("t"));
                 if (j.has("shot")) sink.onImage(j.optString("shot"));
                 if (j.has("error")) { sink.onError(j.optString("msg", "حصلت مشكلة")); return 200; }
@@ -129,15 +143,17 @@ final class ChatClient {
             r.close();
             // The server always ends a turn with a done frame. No frame means the stream was cut,
             // and saying nothing there is what leaves him looking at half a sentence.
+            if (stopped) return 200;
             if (sawDone) sink.onDone(); else sink.onCut();
             return 200;
         } catch (java.net.SocketTimeoutException e) {
-            sink.onCut();
+            if (!stopped) sink.onCut();
             return 0;
         } catch (Exception e) {
-            sink.onError("مش قادر أوصل للسيرفر. اتأكد من النت.");
+            if (!stopped) sink.onError("مش قادر أوصل للسيرفر. اتأكد من النت.");
             return -1;
         } finally {
+            live = null;
             if (c != null) c.disconnect();
         }
     }

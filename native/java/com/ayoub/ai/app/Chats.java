@@ -230,6 +230,24 @@ final class Chats {
         write(c, root);
     }
 
+    /** Keeps the first n messages and drops the rest, which is what editing a message does. */
+    static void truncate(Context c, String id, int keep) {
+        JSONObject root = read(c);
+        JSONArray arr = root.optJSONArray("convs");
+        if (arr == null) return;
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o == null || !id.equals(o.optString("id"))) continue;
+            JSONArray ms = o.optJSONArray("msgs");
+            if (ms == null) return;
+            JSONArray keepArr = new JSONArray();
+            for (int k = 0; k < ms.length() && k < keep; k++) keepArr.put(ms.optJSONObject(k));
+            try { o.put("msgs", keepArr); o.put("at", System.currentTimeMillis()); } catch (Exception ignored) { }
+            break;
+        }
+        write(c, root);
+    }
+
     static void rename(Context c, String id, String title) {
         update(c, id, new Edit() { @Override public void on(Conv cv) { cv.title = title.trim(); } });
     }

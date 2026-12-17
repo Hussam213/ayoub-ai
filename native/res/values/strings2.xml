@@ -114,4 +114,13 @@
     <string name="conv_delete_body">هتتمسح من الجهاز، ومش هترجع تاني.</string>
     <string name="conv_save">حفظ</string>
     <string name="conv_untitled">محادثة جديدة</string>
+    <string name="md_copy">نسخ</string>
+    <string name="md_regen">إعادة إنشاء</string>
+    <string name="md_share">مشاركة</string>
+    <string name="md_copy_code">نسخ</string>
+    <string name="md_copied">اتنسخ</string>
+    <string name="md_stopped">وقفت الإجابة</string>
+    <string name="md_stopped_empty">وقفت قبل ما يبدأ</string>
+    <string name="md_edit_hint">بتعدل رسالتك · اضغط هنا للإلغاء</string>
+    <string name="md_share_title">شارك الإجابة</string>
 </resources>
