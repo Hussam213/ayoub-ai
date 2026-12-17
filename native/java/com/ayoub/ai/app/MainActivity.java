@@ -1,0 +1,370 @@
+package com.ayoub.ai.app;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.util.Base64;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The chat: native views only, Arabic right to left, its answers stream in as they arrive. */
+public class MainActivity extends Activity {
+    private LinearLayout msgs;
+    private ScrollView scroll;
+    private EditText input;
+    private final List<String[]> history = new ArrayList<String[]>();
+    private TextView live;
+    private StringBuilder liveText;
+    private View greetCard, inspHead, inspRow;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        if (!Auth.signedIn(this)) { startActivity(new Intent(this, SignInActivity.class)); finish(); return; }
+        setContentView(R.layout.activity_chat);
+        getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        msgs = (LinearLayout) findViewById(R.id.msgs);
+        scroll = (ScrollView) findViewById(R.id.scroll);
+        input = (EditText) findViewById(R.id.input);
+
+        findViewById(R.id.send).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { send(); }
+        });
+        findViewById(R.id.plus).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { pickImage(); }
+        });
+        View mic = findViewById(R.id.mic);
+        if (mic != null) {
+            if (Voice.available(this)) {
+                mic.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { Voice.listen(MainActivity.this); }
+                });
+            } else {
+                mic.setVisibility(View.GONE);
+            }
+        }
+        findViewById(R.id.modelChip).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { modelSheet(); }
+        });
+        findViewById(R.id.newChat).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { fresh(); }
+        });
+
+        setActive(R.id.navChat);
+        findViewById(R.id.navChat).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { scroll.smoothScrollTo(0, 0); }
+        });
+        findViewById(R.id.navNew).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { fresh(); }
+        });
+        findViewById(R.id.navSettings).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, SettingsActivity.class)); }
+        });
+        findViewById(R.id.navVault).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, VaultActivity.class)); }
+        });
+
+        fresh();
+        String ask = getIntent() != null ? getIntent().getStringExtra("ask") : null;
+        if (ask != null && ask.length() > 0) { input.setText(ask); input.setSelection(ask.length()); }
+
+        // Glass: the header and the bottom bar show the list blurred behind them (Android 12+),
+        // and the cream scrim on anything older. Re-blurred when the scroll settles, never per frame.
+        final View header = findViewById(R.id.header), bottom = findViewById(R.id.bottom);
+        Frost.apply(header, scroll);
+        Frost.apply(bottom, scroll);
+        scroll.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+            @Override public void onScrollChange(View v, int x, int y, int ox, int oy) {
+                scroll.removeCallbacks(frostTick);
+                scroll.postDelayed(frostTick, 140);
+            }
+        });
+        frostHeader = header; frostBottom = bottom;
+    }
+
+    private View frostHeader, frostBottom;
+    private final Runnable frostTick = new Runnable() {
+        @Override public void run() {
+            Frost.refresh(frostHeader, scroll);
+            Frost.refresh(frostBottom, scroll);
+        }
+    };
+
+    private void fresh() {
+        msgs.removeAllViews();
+        history.clear();
+        greeting();
+        inspiration();
+    }
+
+    /** Greeting with the mark as the assistant's face — the logo, not an invented mascot. */
+    private void greeting() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setBackgroundResource(R.drawable.bg_card);
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
+        ImageView face = new ImageView(this);
+        face.setImageResource(R.drawable.ic_mark);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52));
+        fp.setMarginEnd(Ui.dp(this, 14));
+        card.addView(face, fp);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        TextView t = new TextView(this);
+        t.setText(R.string.greet_plain);
+        t.setTextColor(getColor(R.color.brown));
+        t.setTextSize(19);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView s = new TextView(this);
+        s.setText(R.string.greet_sub);
+        s.setTextColor(getColor(R.color.muted));
+        s.setTextSize(13);
+        s.setLineSpacing(Ui.dp(this, 2), 1f);
+        s.setPadding(0, Ui.dp(this, 6), 0, 0);
+        col.addView(t); col.addView(s);
+        card.addView(col);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = Ui.dp(this, 10);
+        msgs.addView(card, p);
+        greetCard = card;
+    }
+
+    /** The reference's inspiration row: three cards, each one fills the input with a real prompt. */
+    private void inspiration() {
+        TextView head = new TextView(this);
+        head.setText(R.string.insp_title);
+        head.setTextColor(getColor(R.color.brown));
+        head.setTextSize(14);
+        head.setTypeface(Typeface.DEFAULT_BOLD);
+        head.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 8));
+        msgs.addView(head);
+        inspHead = head;
+
+        android.widget.HorizontalScrollView row = new android.widget.HorizontalScrollView(this);
+        row.setHorizontalScrollBarEnabled(false);
+        LinearLayout strip = new LinearLayout(this);
+        strip.setOrientation(LinearLayout.HORIZONTAL);
+        String[] items = { getString(R.string.insp_1), getString(R.string.insp_2), getString(R.string.insp_3) };
+        for (final String item : items) {
+            TextView card = new TextView(this);
+            card.setText(item);
+            card.setTextColor(getColor(R.color.brown));
+            card.setTextSize(12);
+            card.setLineSpacing(Ui.dp(this, 2), 1f);
+            card.setBackgroundResource(R.drawable.bg_card);
+            card.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(Ui.dp(this, 140), ViewGroup.LayoutParams.WRAP_CONTENT);
+            cp.setMarginEnd(Ui.dp(this, 10));
+            strip.addView(card, cp);
+            card.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { input.setText(item); input.setSelection(item.length()); }
+            });
+        }
+        strip.setPadding(0, 0, Ui.dp(this, 16), 0);
+        row.addView(strip);
+        msgs.addView(row);
+        inspRow = row;
+    }
+
+    /** Once the conversation starts, the greeting and the suggestion row step aside. */
+    private void chatStarted() {
+        if (greetCard != null) greetCard.setVisibility(View.GONE);
+        if (inspHead != null) inspHead.setVisibility(View.GONE);
+        if (inspRow != null) inspRow.setVisibility(View.GONE);
+    }
+
+    private void send() {
+        final String said = input.getText().toString().trim();
+        if (said.length() == 0) return;
+        input.setText("");
+        bubble(said, true);
+        history.add(new String[] { "user", said });
+        liveText = new StringBuilder();
+        live = waiting();
+        ChatClient.send(this, history, said, new ChatClient.Sink() {
+            @Override public void onText(final String delta) {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    if (live == null) return;
+                    liveText.append(delta);
+                    live.setText(liveText.toString());
+                    live.setTextColor(getColor(R.color.brown));
+                    scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
+                }});
+            }
+            @Override public void onImage(final String base64) {
+                runOnUiThread(new Runnable() { @Override public void run() { addImage(base64, null); } });
+            }
+            @Override public void onDone() {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    if (liveText != null && liveText.length() > 0) {
+                        history.add(new String[] { "ai", liveText.toString() });
+                    } else if (live != null && live.getParent() != null) {
+                        // Nothing came back: take the empty bubble away rather than leave it hanging.
+                        ((ViewGroup) live.getParent()).removeView(live);
+                    }
+                    live = null;
+                }});
+            }
+            @Override public void onSignedOut() {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    Auth.clear(MainActivity.this);
+                    startActivity(new Intent(MainActivity.this, SignInActivity.class));
+                    finish();
+                }});
+            }
+            @Override public void onError(final String message) {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    if (live != null && (liveText == null || liveText.length() == 0)) {
+                        ViewGroup parent = (ViewGroup) live.getParent();
+                        if (parent != null) parent.removeView(live);
+                    }
+                    live = null;
+                    sysLine(message);
+                }});
+            }
+        });
+    }
+
+    /** The bubble that appears the moment he sends, so the app never looks stuck while it thinks. */
+    private TextView waiting() {
+        TextView t = bubble("", false);
+        t.setText(R.string.working);
+        t.setTextColor(getColor(R.color.muted));
+        return t;
+    }
+
+    /** An image answer: the picture, its real title when there is one, and a thin caption line. */
+    private void addImage(String base64, String title) {
+        chatStarted();
+        try {
+            byte[] raw = Base64.decode(base64, Base64.DEFAULT);
+            Bitmap bm = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+            if (bm == null) { sysLine(getString(R.string.image_failed)); return; }
+            ImageView iv = new ImageView(this);
+            iv.setImageBitmap(bm);
+            iv.setAdjustViewBounds(true);
+            iv.setMaxHeight(Ui.dp(this, 230));
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            iv.setBackgroundResource(R.drawable.bg_card);
+            iv.setClipToOutline(false);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            p.topMargin = Ui.dp(this, 10);
+            msgs.addView(iv, p);
+            TextView cap = new TextView(this);
+            cap.setText(title != null && title.length() > 0 ? title : getString(R.string.image_caption));
+            cap.setTextColor(getColor(R.color.muted));
+            cap.setTextSize(11);
+            cap.setPadding(0, Ui.dp(this, 6), 0, 0);
+            msgs.addView(cap);
+            scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
+        } catch (Exception e) { sysLine(getString(R.string.image_failed)); }
+    }
+
+    /** The model chip: one honest row, because there is one model behind the app today. */
+    private void modelSheet() {
+        final android.app.Dialog d = new android.app.Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundResource(R.drawable.bg_card);
+        box.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18));
+        Ui.title(this, box, getString(R.string.model_title));
+        Ui.card(this, box, getString(R.string.model_name), getString(R.string.model_sub));
+        TextView close = Ui.button(this, getString(R.string.close));
+        box.addView(close);
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        d.setContentView(box);
+        d.show();
+    }
+
+    private void pickImage() {
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.setType("image/*");
+        startActivityForResult(Intent.createChooser(i, getString(R.string.pick_image)), 7);
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == Voice.REQ) {
+            String said = Voice.text(data);
+            if (said != null && said.trim().length() > 0) { input.setText(said.trim()); input.setSelection(input.getText().length()); }
+            return;
+        }
+        if (req != 7 || res != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            java.io.InputStream in = getContentResolver().openInputStream(data.getData());
+            Bitmap bm = BitmapFactory.decodeStream(in);
+            if (in != null) in.close();
+            if (bm == null) { sysLine(getString(R.string.image_failed)); return; }
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            bm.compress(Bitmap.CompressFormat.JPEG, 80, out);
+            addImage(Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP), getString(R.string.image_picked));
+            sysLine(getString(R.string.image_ready));
+        } catch (Exception e) { sysLine(getString(R.string.image_failed)); }
+    }
+
+    private TextView bubble(String text, boolean mine) {
+        chatStarted();
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(15);
+        t.setLineSpacing(Ui.dp(this, 3), 1f);
+        if (mine) {
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(getColor(R.color.brown));
+            g.setCornerRadius(Ui.dp(this, 20));
+            t.setBackground(g);
+            t.setTextColor(getColor(R.color.ground));
+        } else {
+            t.setBackgroundResource(R.drawable.bg_card);
+            t.setTextColor(getColor(R.color.brown));
+        }
+        t.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = Ui.dp(this, 10);
+        p.gravity = mine ? Gravity.START : Gravity.END;
+        msgs.addView(t, p);
+        scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
+        return t;
+    }
+
+    /** One nav item reads as current: full brown, the others dimmed. */
+    private void setActive(int id) {
+        int[] all = { R.id.navChat, R.id.navNew, R.id.navVault, R.id.navSettings };
+        for (int each : all) {
+            View item = findViewById(each);
+            if (item == null) continue;
+            float a = each == id ? 1f : 0.55f;
+            View icon = item.findViewById(android.R.id.icon);
+            if (icon == null && item instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) item;
+                if (g.getChildCount() > 0) icon = g.getChildAt(0);
+            }
+            if (icon != null) icon.setAlpha(a);
+        }
+    }
+
+    private void sysLine(String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(12);
+        t.setTextColor(getColor(R.color.muted));
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
+        msgs.addView(t);
+    }
+}

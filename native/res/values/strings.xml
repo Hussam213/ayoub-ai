@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AYOUB Ai</string>
+    <string name="hint">اكتب رسالتك…</string>
+    <string name="send">إرسال</string>
+    <string name="greet">إزيك</string>
+    <string name="greet_plain">إزيك</string>
+    <string name="greet_sub">أنا أيبو. اسألني أي حاجة، أو قولي افتح موقع وأنا أفتحه.</string>
+    <string name="login_title">ادخل بحسابك</string>
+    <string name="login_sub">نفس الحساب اللي بتستخدمه في التطبيق التاني.</string>
+    <string name="email">الإيميل</string>
+    <string name="password">كلمة السر</string>
+    <string name="login_go">دخول</string>
+    <string name="working">بيفكر…</string>
+</resources>

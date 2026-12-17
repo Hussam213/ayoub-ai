@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="signin_line">ادخل بنفس حسابك، وأنا أكمّل من المكان اللي سبت فيه.</string>
+    <string name="new_chat">محادثة جديدة</string>
+    <string name="nav_chat">محادثة</string>
+    <string name="nav_new">جديد</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="nav_about">عن أيبو</string>
+    <string name="insp_title">اقتراحات تبدأ بيها</string>
+    <string name="insp_1">لخّصلي أخبار النهاردة من المصري اليوم</string>
+    <string name="insp_2">اشرحلي الكهربا كأني عنده ١٠ سنين</string>
+    <string name="insp_3">اكتبلي رسالة اعتذار لصاحبي إني اتأخرت عليه</string>
+    <string name="login_empty">اكتب الإيميل وكلمة السر.</string>
+    <string name="login_bad">الإيميل أو كلمة السر مش مظبوطين.</string>
+    <string name="pick_image">اختار صورة</string>
+    <string name="image_caption">صورة من الصفحة</string>
+    <string name="image_picked">الصورة اللي اخترتها</string>
+    <string name="image_ready">الصورة جاهزة، اكتب اللي عايزه عنها وابعتها.</string>
+    <string name="image_failed">الصورة ماجاتش، جرّب تاني.</string>
+    <string name="nav_vault">الخزنة</string>
+    <string name="vault_empty">مفيش مواقع محفوظة على التطبيق ده لسه</string>
+    <string name="vault_empty_sub">زوّد موقع، وبعدها من هنا تقدر تفتحه على طول.</string>
+    <string name="vault_open">افتحه</string>
+    <string name="vault_remove">امسح</string>
+    <string name="vault_add">زوّد موقع</string>
+    <string name="vault_site">الموقع (مثال: qureo.education)</string>
+    <string name="vault_user">اسم المستخدم أو الإيميل</string>
+    <string name="vault_save">احفظ</string>
+    <string name="voice_prompt">اتكلم</string>
+    <string name="model_title">الموديل</string>
+    <string name="model_name">أيبو</string>
+    <string name="model_sub">الموديل اللي بيشغّل التطبيق دلوقتي. مفيش اختيار تاني متاح حاليًا.</string>
+    <string name="close">قفل</string>
+    <string name="back">رجوع</string>
+    <string name="email_hint">name@mail.com</string>
+</resources>
