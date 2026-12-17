@@ -229,7 +229,7 @@ public class SettingsActivity extends Activity {
     /** What the app keeps on the phone, and the one way to take all of it away. */
     private void data() {
         LinearLayout g = group();
-        row(g, R.drawable.ic_trash, getString(R.string.set_clear_all), null, true,
+        row(g, R.drawable.ic_trash, getString(R.string.set_clear_all), getString(R.string.set_clear_all_sub), null, true, false,
             new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     Ui.confirm(SettingsActivity.this, getString(R.string.set_clear_all_q),
@@ -268,8 +268,8 @@ public class SettingsActivity extends Activity {
 
     private void conversation() {
         LinearLayout g = group();
-        row(g, R.drawable.ic_trash, getString(R.string.set_clear),
-            cleared ? getString(R.string.set_cleared) : null, false, new View.OnClickListener() {
+        row(g, R.drawable.ic_trash, getString(R.string.set_clear), getString(R.string.set_clear_sub),
+            cleared ? getString(R.string.set_cleared) : null, false, false, new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     Ui.confirm(SettingsActivity.this, getString(R.string.set_clear_q), getString(R.string.set_clear_body),
                         getString(R.string.set_clear), new Runnable() { @Override public void run() {
@@ -299,7 +299,7 @@ public class SettingsActivity extends Activity {
 
     private void signOut() {
         LinearLayout g = group();
-        row(g, R.drawable.ic_out, getString(R.string.set_signout), null, false, new View.OnClickListener() {
+        row(g, R.drawable.ic_out, getString(R.string.set_signout), null, null, false, true, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Ui.confirm(SettingsActivity.this, getString(R.string.set_signout_q), getString(R.string.set_signout_body),
                     getString(R.string.set_signout), new Runnable() { @Override public void run() {
@@ -326,6 +326,12 @@ public class SettingsActivity extends Activity {
 
     /** One row: the icon, the words, an optional value, and the chevron when it leads somewhere. */
     private void row(LinearLayout card, int icon, String label, String value, boolean last, View.OnClickListener click) {
+        row(card, icon, label, null, value, last, false, click);
+    }
+
+    /** The same row with a second, quieter line under the label, and an optional accent label. */
+    private void row(LinearLayout card, int icon, String label, String sub, String value, boolean last,
+                     boolean accent, View.OnClickListener click) {
         if (!last && card.getChildCount() > 0) card.addView(divider());
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
@@ -336,12 +342,27 @@ public class SettingsActivity extends Activity {
         r.addView(i, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
         TextView t = new TextView(this);
         t.setText(label);
-        t.setTextColor(getColor(R.color.ink));
+        t.setTextColor(getColor(accent ? R.color.brown : R.color.ink));
         t.setTextSize(15);
         t.setGravity(Gravity.RIGHT);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tp.setMarginStart(Ui.dp(this, 14));
-        r.addView(t, tp);
+        if (sub == null || sub.length() == 0) {
+            r.addView(t, tp);
+        } else {
+            LinearLayout words = new LinearLayout(this);
+            words.setOrientation(LinearLayout.VERTICAL);
+            words.setGravity(Gravity.RIGHT);
+            words.addView(t);
+            TextView s2 = new TextView(this);
+            s2.setText(sub);
+            s2.setTextColor(getColor(R.color.muted));
+            s2.setTextSize(12);
+            s2.setGravity(Gravity.RIGHT);
+            s2.setPadding(0, Ui.dp(this, 3), 0, 0);
+            words.addView(s2);
+            r.addView(words, tp);
+        }
         if (value != null && value.length() > 0) {
             TextView v = new TextView(this);
             v.setText(value);

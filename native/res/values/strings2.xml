@@ -81,7 +81,8 @@
     <string name="set_small">صغير</string>
     <string name="set_medium">متوسط</string>
     <string name="set_large">كبير</string>
-    <string name="set_clear">امسح المحادثة</string>
+    <string name="set_clear">امسح المحادثة الحالية</string>
+    <string name="set_clear_sub">الرسائل اللي في الشاشة دي بس</string>
     <string name="set_clear_q">امسح المحادثة؟</string>
     <string name="set_clear_body">هتمسح الرسائل اللي على الجهاز. الحساب وتسجيل الدخول مش هيتأثروا.</string>
     <string name="set_about">عن أيبو</string>
@@ -146,6 +147,7 @@
     <string name="set_theme_dark">داكن</string>
     <string name="set_theme_old">جهازك هو اللي بيحدد المظهر</string>
     <string name="set_clear_all">مسح كل المحادثات</string>
+    <string name="set_clear_all_sub">كل المحادثات على الجهاز، ومش هترجع</string>
     <string name="set_clear_all_q">مسح كل المحادثات؟</string>
     <string name="set_clear_all_body">كل المحادثات اللي على الجهاز هتتمسح، ومش هترجع تاني. الحساب وتسجيل الدخول مش هيتأثروا.</string>
     <string name="set_cleared_all">اتمسحت كل المحادثات</string>
