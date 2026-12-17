@@ -44,4 +44,7 @@
     <string name="draw_ask">صورة جديدة</string>
     <string name="draw_hint">وصف الصورة</string>
     <string name="draw_go">ارسم</string>
+    <string name="keep_clear">امسح الملفات المحفوظة</string>
+    <string name="keep_clear_sub">الصور والملفات اللي التطبيق حافظها، المحادثات مش هتتأثر</string>
+    <string name="keep_cleared">اتمسحت الملفات المحفوظة</string>
 </resources>

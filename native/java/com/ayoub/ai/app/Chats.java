@@ -151,7 +151,7 @@ final class Chats {
             for (int i = 0; i < ms.length(); i++) {
                 JSONObject m = ms.optJSONObject(i);
                 if (m == null) continue;
-                c.msgs.add(new String[] { m.optString("r", "user"), m.optString("t", ""), m.optString("ts", "") });
+                c.msgs.add(new String[] { m.optString("r", "user"), m.optString("t", ""), m.optString("ts", ""), m.optString("a", "") });
             }
         }
         return c;
@@ -171,6 +171,7 @@ final class Chats {
                 j.put("r", m[0]);
                 j.put("t", m[1]);
                 j.put("ts", m.length > 2 ? m[2] : "");
+                if (m.length > 3 && m[3] != null && m[3].length() > 0) j.put("a", m[3]);
                 ms.put(j);
             }
             o.put("msgs", ms);
@@ -210,6 +211,11 @@ final class Chats {
     }
 
     static void append(Context c, String id, String role, String text) {
+        append(c, id, role, text, "");
+    }
+
+    /** The same, carrying what the message kept on the phone: its files or its picture. */
+    static void append(Context c, String id, String role, String text, String att) {
         if (id == null || id.length() == 0 || text == null || text.length() == 0) return;
         JSONObject root = read(c);
         JSONArray arr = root.optJSONArray("convs");
@@ -220,7 +226,7 @@ final class Chats {
             if (o == null || !id.equals(o.optString("id"))) continue;
             found = true;
             Conv conv = conv(o);
-            conv.msgs.add(new String[] { role, text, clock() });
+            conv.msgs.add(new String[] { role, text, clock(), att == null ? "" : att });
             conv.at = System.currentTimeMillis();
             if ("user".equals(role) && conv.title.length() == 0) conv.title = title(text);
             try { arr.put(i, json(conv)); } catch (Exception ignored) { }

@@ -207,4 +207,7 @@
     <string name="draw_ask">New image</string>
     <string name="draw_hint">Describe the image</string>
     <string name="draw_go">Draw</string>
+    <string name="keep_clear">Clear saved files</string>
+    <string name="keep_clear_sub">Pictures and files the app kept; the conversations are untouched</string>
+    <string name="keep_cleared">Saved files cleared</string>
 </resources>

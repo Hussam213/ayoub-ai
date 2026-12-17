@@ -476,6 +476,7 @@ final class Sidebar {
             act.getString(R.string.conv_delete), new Runnable() {
                 @Override public void run() {
                     Chats.delete(act, c.id);
+                    Keep.clearConv(act, c.id);
                     refresh();
                     if (pick != null) pick.onChanged();
                 }

@@ -196,7 +196,7 @@ public class MainActivity extends Activity {
         pending.clear();
         renderAttachBar();
         history.clear();
-        for (String[] m : c.msgs) history.add(new String[] { m[0], m[1] });
+        for (String[] m : c.msgs) history.add(new String[] { m[0], m[1], m.length > 3 ? m[3] : "" });
         renderHistory();
     }
 
@@ -294,8 +294,9 @@ public class MainActivity extends Activity {
             : getString(R.string.att_default, sending.get(0).name);
         StringBuilder wire = new StringBuilder(shown);
         for (Files.Att a : sending) wire.append(Files.words(a));
-        history.add(new String[] { "user", shown });
-        Chats.append(this, convId, "user", shown);
+        String kept = keepAttachments(sending);
+        history.add(new String[] { "user", shown, kept });
+        Chats.append(this, convId, "user", shown, kept);
         bubble(shown, true);
         attachChips(sending);
         // A description of a picture is not a question: it goes to the picture maker, and the
@@ -316,8 +317,10 @@ public class MainActivity extends Activity {
                     live = null;
                     if (base64 == null) { sysLine(error == null ? getString(R.string.draw_failed) : error); return; }
                     addImage(base64, getString(R.string.draw_caption));
-                    Chats.append(MainActivity.this, convId, "assistant", getString(R.string.draw_caption));
-                    history.add(new String[] { "assistant", getString(R.string.draw_caption) });
+                    String kept = picJson(Keep.saveImage(MainActivity.this, convId,
+                        android.util.Base64.decode(base64, android.util.Base64.DEFAULT)));
+                    Chats.append(MainActivity.this, convId, "assistant", getString(R.string.draw_caption), kept);
+                    history.add(new String[] { "assistant", getString(R.string.draw_caption), kept });
                 }});
             }
         });
@@ -559,9 +562,11 @@ public class MainActivity extends Activity {
         if (history.size() < 2) return;
         int answer = history.size() - 1;
         if (!"ai".equals(history.get(answer)[0])) return;
-        String asked = history.get(answer - 1)[1];
+        String[] said = history.get(answer - 1);
+        String asked = said[1];
+        List<Files.Att> again = filesFrom(said.length > 2 ? said[2] : "");
         truncateTo(answer);
-        stream(asked);
+        stream(asked, again.isEmpty() ? null : again);
     }
 
     /** Drops everything from n on, on screen and on disk, then draws what is left. */
@@ -608,6 +613,7 @@ public class MainActivity extends Activity {
             String[] m = history.get(i);
             boolean mine = "user".equals(m[0]);
             bubble(m[1], mine, i);
+            if (m.length > 2 && m[2] != null && m[2].length() > 0) renderKept(m[2], mine);
             if (!mine && i == history.size() - 1) actions(m[1], true);
         }
         scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
@@ -867,6 +873,111 @@ public class MainActivity extends Activity {
         p.setMarginEnd(Ui.dp(this, 8));
         row.setLayoutParams(p);
         return row;
+    }
+
+    /** Copies what he sends into the app's own storage, and returns the note that goes with it. */
+    private String keepAttachments(List<Files.Att> sent) {
+        if (sent == null || sent.isEmpty()) return "";
+        org.json.JSONArray arr = new org.json.JSONArray();
+        for (Files.Att a : sent) {
+            byte[] raw = null;
+            try {
+                if (a.data != null && a.data.length() > 0) raw = android.util.Base64.decode(a.data, android.util.Base64.DEFAULT);
+                else if (a.path != null && a.path.length() > 0) raw = Keep.bytes(a.path);
+            } catch (Exception ignored) { }
+            String path = raw == null ? "" : Keep.save(this, convId, raw, a.name);
+            a.path = path;
+            try {
+                org.json.JSONObject j = new org.json.JSONObject();
+                j.put("k", "file");
+                j.put("n", a.name);
+                j.put("m", a.mime == null ? "" : a.mime);
+                j.put("s", a.size);
+                j.put("p", path);
+                if (a.words != null && a.words.length() > 0) j.put("w", a.words.length() > 6000 ? a.words.substring(0, 6000) : a.words);
+                arr.put(j);
+            } catch (Exception ignored) { }
+        }
+        return arr.toString();
+    }
+
+    private String picJson(String path) {
+        if (path == null || path.length() == 0) return "";
+        try {
+            org.json.JSONObject j = new org.json.JSONObject();
+            j.put("k", "pic");
+            j.put("p", path);
+            org.json.JSONArray arr = new org.json.JSONArray();
+            arr.put(j);
+            return arr.toString();
+        } catch (Exception e) { return ""; }
+    }
+
+    /** What was kept with a message, drawn again under it. A file that is gone is only its name. */
+    private void renderKept(String json, boolean mine) {
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(json);
+            List<Files.Att> shown = new ArrayList<Files.Att>();
+            for (int i = 0; i < arr.length(); i++) {
+                org.json.JSONObject j = arr.optJSONObject(i);
+                if (j == null) continue;
+                String kind = j.optString("k", "file");
+                String path = j.optString("p", "");
+                if ("pic".equals(kind)) {
+                    byte[] raw = Keep.bytes(path);
+                    if (raw != null) addImage(android.util.Base64.encodeToString(raw, android.util.Base64.NO_WRAP),
+                        getString(R.string.draw_caption));
+                    continue;
+                }
+                Files.Att a = new Files.Att();
+                a.name = j.optString("n", "");
+                a.mime = j.optString("m", "");
+                a.size = j.optLong("s", 0);
+                a.path = path;
+                a.words = j.optString("w", "");
+                a.thumb = thumbOf(path);
+                shown.add(a);
+            }
+            if (!shown.isEmpty()) attachChips(shown);
+        } catch (Exception ignored) { }
+    }
+
+    private android.graphics.Bitmap thumbOf(String path) {
+        try {
+            byte[] b = Keep.bytes(path);
+            if (b == null) return null;
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inSampleSize = 8;
+            return android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length, o);
+        } catch (Exception e) { return null; }
+    }
+
+    /** The files of an old message, ready to travel again when he asks for the answer once more. */
+    private List<Files.Att> filesFrom(String json) {
+        List<Files.Att> out = new ArrayList<Files.Att>();
+        if (json == null || json.length() == 0) return out;
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(json);
+            for (int i = 0; i < arr.length(); i++) {
+                org.json.JSONObject j = arr.optJSONObject(i);
+                if (j == null || !"file".equals(j.optString("k", "file"))) continue;
+                Files.Att a = new Files.Att();
+                a.name = j.optString("n", "");
+                a.mime = j.optString("m", "");
+                a.size = j.optLong("s", 0);
+                a.words = j.optString("w", "");
+                a.image = a.mime != null && a.mime.startsWith("image/");
+                a.pdf = "application/pdf".equals(a.mime);
+                byte[] raw = Keep.bytes(j.optString("p", ""));
+                if (raw != null && (a.image || a.pdf)) {
+                    a.data = android.util.Base64.encodeToString(raw, android.util.Base64.NO_WRAP);
+                    a.size = raw.length;
+                }
+                if ((a.data == null || a.data.length() == 0) && (a.words == null || a.words.length() == 0)) continue;
+                out.add(a);
+            }
+        } catch (Exception ignored) { }
+        return out;
     }
 
     /** What the message carried, shown under it once it has been sent. */

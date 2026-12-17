@@ -291,6 +291,14 @@ public class SettingsActivity extends Activity {
     /** What the app keeps on the phone, and the one way to take all of it away. */
     private void data() {
         LinearLayout g = group();
+        row(g, R.drawable.ic_note, getString(R.string.keep_clear), getString(R.string.keep_clear_sub), null, false, false,
+            new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Keep.clear(SettingsActivity.this);
+                    android.widget.Toast.makeText(SettingsActivity.this, R.string.keep_cleared,
+                        android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
         row(g, R.drawable.ic_trash, getString(R.string.set_clear_all), getString(R.string.set_clear_all_sub), null, true, false,
             new View.OnClickListener() {
                 @Override public void onClick(View v) {

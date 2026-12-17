@@ -28,6 +28,7 @@ final class Files {
         String data;      // base64 of the file, for pictures and PDFs
         String words;     // extracted text, for txt/md/csv/docx
         Bitmap thumb;
+        String path = ""; // where the app kept a copy of it, once it was sent
     }
 
     /** The ceiling for one file: past this the turn stops fitting through the door. */
