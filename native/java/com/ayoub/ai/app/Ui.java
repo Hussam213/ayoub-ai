@@ -34,12 +34,14 @@ final class Ui {
         l.setOrientation(LinearLayout.VERTICAL);
         l.setBackgroundResource(R.drawable.bg_card);
         l.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 14));
-        TextView h = new TextView(c);
-        h.setText(head);
-        h.setTextColor(c.getColor(R.color.brown));
-        h.setTextSize(15);
-        h.setTypeface(Typeface.DEFAULT_BOLD);
-        l.addView(h);
+        if (head != null && head.length() > 0) {
+            TextView h = new TextView(c);
+            h.setText(head);
+            h.setTextColor(c.getColor(R.color.brown));
+            h.setTextSize(15);
+            h.setTypeface(Typeface.DEFAULT_BOLD);
+            l.addView(h);
+        }
         if (sub != null && sub.length() > 0) {
             TextView s = new TextView(c);
             s.setText(sub);

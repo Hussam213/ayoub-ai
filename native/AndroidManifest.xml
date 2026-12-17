@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.ayoub.ai.app" android:versionCode="2" android:versionName="1.1">
+    package="com.ayoub.ai.app" android:versionCode="3" android:versionName="1.2">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Android 11+ hides other apps' services unless they are declared here: without this the
@@ -12,6 +12,9 @@
     <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher"
         android:supportsRtl="true" android:allowBackup="false" android:theme="@style/AppTheme">
         <activity android:name=".SignInActivity" android:exported="false"/>
+        <activity android:name=".CodeSignInActivity" android:exported="false"/>
+        <activity android:name=".CreateAccountActivity" android:exported="false"/>
+        <activity android:name=".ResetPasswordActivity" android:exported="false"/>
         <activity android:name=".SettingsActivity" android:exported="false"/>
         <activity android:name=".AboutActivity" android:exported="false"/>
         <activity android:name=".VaultActivity" android:exported="false"/>

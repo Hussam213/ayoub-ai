@@ -102,7 +102,11 @@ final class ChatClient {
 
             int code = c.getResponseCode();
             if (code != 200) {
-                if (code != 401) sink.onError("مش قادر أرد دلوقتي (" + code + ")");
+                // The server explains itself in Arabic; that line is worth more than a status code.
+                String raw = read(c.getErrorStream());
+                String msg = "";
+                try { msg = new JSONObject(raw).optString("msg"); } catch (Exception e) { }
+                if (code != 401) sink.onError(msg.length() > 0 ? msg : ("مش قادر أرد دلوقتي (" + code + ")"));
                 return code;
             }
             BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));

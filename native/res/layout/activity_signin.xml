@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@color/ground" android:paddingStart="22dp" android:paddingEnd="22dp"
-    android:clipToPadding="false">
-    <LinearLayout android:id="@+id/box" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:orientation="vertical"
-        android:paddingTop="34dp" android:paddingBottom="30dp"/>
-</ScrollView>

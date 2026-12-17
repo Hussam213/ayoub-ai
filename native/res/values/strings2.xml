@@ -48,6 +48,14 @@
     <string name="send_code">ابعتلي كود</string>
     <string name="code_sent">بعتنالك كود ٦ أرقام على الإيميل. اكتبه هنا. بص في الـ Spam لو مش لاقيه.</string>
     <string name="code_label">الكود</string>
-    <string name="code_hint">٦ أرقام</string>
+    <string name="code_hint">••••••</string>
     <string name="wait">بستنى…</string>
+    <string name="default_email">ayophussam21@gmail.com</string>
+    <string name="choose_line">اختار طريقة الدخول.</string>
+    <string name="choose_code">الدخول بكود على الإيميل</string>
+    <string name="choose_new">إنشاء حساب جديد</string>
+    <string name="choose_reset">نسيت كلمة السر</string>
+    <string name="code_screen_sub">هنبعتلك كود ٦ أرقام على إيميلك، ومجاني.</string>
+    <string name="new_screen_sub">اكتب إيميلك، واختار كلمة سر. هتدخل على طول.</string>
+    <string name="reset_screen_sub">هنبعتلك لينك على إيميلك تحدّد بيه كلمة سر جديدة.</string>
 </resources>
