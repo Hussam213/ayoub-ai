@@ -151,7 +151,7 @@ final class Voice {
         try {
             speakId = "s" + System.currentTimeMillis();
             // Reading out the markup would be noise: the words are what he wants to hear.
-            String clean = text.replaceAll("```[\\s\\S]*?```", " كود. ")
+            String clean = text.replaceAll("```[\\s\\S]*?```", Lang.t(R.string.code_word))
                 .replaceAll("[#*`>_$]", " ").replaceAll("\\s+", " ").trim();
             tts.speak(clean, TextToSpeech.QUEUE_FLUSH, null, speakId);
         } catch (Throwable t) {

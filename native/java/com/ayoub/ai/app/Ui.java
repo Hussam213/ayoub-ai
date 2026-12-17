@@ -14,6 +14,18 @@ import android.widget.TextView;
 
 /** One place for the look: cream ground, brown type, white cards with a hairline border. */
 final class Ui {
+    /** His own messages stay on the right in both languages, the way he knows them. */
+    static int own() { return Lang.rtl() ? Gravity.START : Gravity.END; }
+
+    /** Everything that comes back from the app sits on the other side. */
+    static int other() { return Lang.rtl() ? Gravity.END : Gravity.START; }
+
+    /** Which way this screen runs: right to left in Arabic, left to right in English. */
+    static void dir(View v) {
+        if (v == null) return;
+        v.setLayoutDirection(Lang.rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+    }
+
     static int dp(Context c, int v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics());
     }
@@ -24,8 +36,8 @@ final class Ui {
         t.setTextColor(c.getColor(R.color.ink));
         t.setTextSize(22);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setGravity(Gravity.RIGHT);
-        t.setPadding(0, 0, 0, dp(c, 12));
+        t.setGravity(Gravity.START);
+        t.setPaddingRelative(0, 0, 0, dp(c, 12));
         box.addView(t);
         return t;
     }
@@ -34,14 +46,14 @@ final class Ui {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setBackgroundResource(R.drawable.bg_card);
-        l.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 14));
+        l.setPaddingRelative(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 14));
         if (head != null && head.length() > 0) {
             TextView h = new TextView(c);
             h.setText(head);
             h.setTextColor(c.getColor(R.color.ink));
             h.setTextSize(15);
             h.setTypeface(Typeface.DEFAULT_BOLD);
-            h.setGravity(Gravity.RIGHT);
+            h.setGravity(Gravity.START);
             l.addView(h);
         }
         if (sub != null && sub.length() > 0) {
@@ -49,8 +61,8 @@ final class Ui {
             s.setText(sub);
             s.setTextColor(c.getColor(R.color.muted));
             s.setTextSize(13);
-            s.setGravity(Gravity.RIGHT);
-            s.setPadding(0, dp(c, 6), 0, 0);
+            s.setGravity(Gravity.START);
+            s.setPaddingRelative(0, dp(c, 6), 0, 0);
             l.addView(s);
         }
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -69,7 +81,7 @@ final class Ui {
         g.setColor(c.getColor(R.color.brown));
         g.setCornerRadius(dp(c, 26));
         t.setBackground(g);
-        t.setPadding(0, dp(c, 14), 0, dp(c, 14));
+        t.setPaddingRelative(0, dp(c, 14), 0, dp(c, 14));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin = dp(c, 16);
         t.setLayoutParams(p);
@@ -81,11 +93,11 @@ final class Ui {
         e.setHint(hint);
         e.setTextColor(c.getColor(R.color.ink));
         e.setHintTextColor(c.getColor(R.color.muted));
-        e.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        e.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         e.setHorizontallyScrolling(false);
         e.setTextSize(14);
         e.setBackgroundResource(R.drawable.bg_pill);
-        e.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
+        e.setPaddingRelative(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin = dp(c, 10);
         e.setLayoutParams(p);
@@ -109,7 +121,7 @@ final class Ui {
         t.setTextColor(c.getColor(R.color.muted));
         t.setTextSize(15);
         t.setBackgroundResource(R.drawable.bg_quiet);
-        t.setPadding(0, dp(c, 13), 0, dp(c, 13));
+        t.setPaddingRelative(0, dp(c, 13), 0, dp(c, 13));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin = dp(c, 16);
         t.setLayoutParams(p);
@@ -150,22 +162,22 @@ final class Ui {
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackgroundResource(R.drawable.bg_card);
-        box.setPadding(dp(a, 18), dp(a, 18), dp(a, 18), dp(a, 18));
+        box.setPaddingRelative(dp(a, 18), dp(a, 18), dp(a, 18), dp(a, 18));
         TextView t = new TextView(a);
         t.setText(title);
         t.setTextColor(a.getColor(R.color.ink));
         t.setTextSize(16);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setGravity(Gravity.RIGHT);
+        t.setGravity(Gravity.START);
         box.addView(t);
         if (body != null && body.length() > 0) {
             TextView b = new TextView(a);
             b.setText(body);
             b.setTextColor(a.getColor(R.color.muted));
             b.setTextSize(13);
-            b.setGravity(Gravity.RIGHT);
+            b.setGravity(Gravity.START);
             b.setLineSpacing(dp(a, 2), 1f);
-            b.setPadding(0, dp(a, 8), 0, 0);
+            b.setPaddingRelative(0, dp(a, 8), 0, 0);
             box.addView(b);
         }
         TextView go = button(a, yes);

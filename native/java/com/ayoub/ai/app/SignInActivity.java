@@ -1,5 +1,7 @@
 package com.ayoub.ai.app;
 
+import android.content.Context;
+
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -25,6 +27,10 @@ import com.google.android.gms.tasks.Task;
  * button for the code on his email, one outlined sibling, and a quiet link. Nothing decorated.
  */
 public class SignInActivity extends AuthScreen {
+
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
     /** The project's Web client. The Android client for this package and key is registered beside it. */
     private static final String WEB_CLIENT = "194864494610-pih3ecvniolus57hmae8civ2rm6ko9s7.apps.googleusercontent.com";
     private static final int RC_GOOGLE = 12;
@@ -37,7 +43,7 @@ public class SignInActivity extends AuthScreen {
         // The first screen of the app has nothing behind it, so it carries no back arrow.
         View back = findViewById(R.id.back);
         if (back != null) back.setVisibility(View.GONE);
-        box.setPadding(Ui.dp(this, 24), box.getPaddingTop(), Ui.dp(this, 24), box.getPaddingBottom());
+        box.setPaddingRelative(Ui.dp(this, 24), box.getPaddingTop(), Ui.dp(this, 24), box.getPaddingBottom());
 
         ImageView mark = new ImageView(this);
         mark.setImageResource(R.drawable.ic_mark);
@@ -47,7 +53,7 @@ public class SignInActivity extends AuthScreen {
         box.addView(mark, mp);
 
         TextView name = new TextView(this);
-        name.setText(R.string.app_name);
+        name.setText(R.string.wordmark);
         name.setTextColor(getColor(R.color.brown));
         name.setTextSize(22);
         name.setTypeface(Typeface.DEFAULT_BOLD);
@@ -79,7 +85,7 @@ public class SignInActivity extends AuthScreen {
         say.setTextColor(BAD);
         say.setGravity(Gravity.CENTER);
         say.setLineSpacing(Ui.dp(this, 2), 1f);
-        say.setPadding(0, Ui.dp(this, 8), 0, 0);
+        say.setPaddingRelative(0, Ui.dp(this, 8), 0, 0);
         say.setVisibility(View.GONE);
         box.addView(say);
 
@@ -184,7 +190,7 @@ public class SignInActivity extends AuthScreen {
         or.setTextSize(12);
         or.setGravity(Gravity.CENTER);
         or.setBackgroundResource(R.drawable.bg_pill);
-        or.setPadding(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4));
+        or.setPaddingRelative(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4));
         LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         op.setMarginStart(Ui.dp(this, 12));
         op.setMarginEnd(Ui.dp(this, 12));
@@ -232,7 +238,7 @@ public class SignInActivity extends AuthScreen {
         t.setTextColor(getColor(R.color.muted));
         t.setTextSize(14);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        t.setPaddingRelative(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
         return t;
     }
 
@@ -277,7 +283,7 @@ public class SignInActivity extends AuthScreen {
             runOnUiThread(new Runnable() { @Override public void run() {
                 googleButton.setEnabled(true);
                 if (r.ok && enter(mail, r.id, r.refresh)) return;
-                fail(say, r.ok ? Account.GENERIC : r.error);
+                fail(say, r.ok ? Account.GENERIC() : r.error);
             }});
         }}).start();
     }

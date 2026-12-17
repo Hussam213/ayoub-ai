@@ -31,14 +31,14 @@ final class Account {
         try {
             return token("accounts:signInWithPassword",
                 body().put("email", email).put("password", password).put("returnSecureToken", true));
-        } catch (Exception e) { return Res.bad(GENERIC); }
+        } catch (Exception e) { return Res.bad(GENERIC()); }
     }
 
     static Res signUp(String email, String password) {
         try {
             return token("accounts:signUp",
                 body().put("email", email).put("password", password).put("returnSecureToken", true));
-        } catch (Exception e) { return Res.bad(GENERIC); }
+        } catch (Exception e) { return Res.bad(GENERIC()); }
     }
 
     /** Firebase mails a link to set a new password. Works for a Google-made account too. */
@@ -55,7 +55,7 @@ final class Account {
             if (code == 200) return new Res(true, "", "", "");
             return Res.bad(arabic(firebaseCode(raw)));
         } catch (Exception e) {
-            return Res.bad(NET);
+            return Res.bad(NET());
         } finally {
             if (c != null) c.disconnect();
         }
@@ -64,14 +64,14 @@ final class Account {
     /** A code on the person's email, then the account behind it. */
     static Res sendCode(String email) {
         Reply r = post(EMAILCODE, put(put(new JSONObject(), "action", "start"), "email", email));
-        return r.ok() ? new Res(true, "", "", "") : Res.bad(r.code < 0 ? NET : r.msg(GENERIC));
+        return r.ok() ? new Res(true, "", "", "") : Res.bad(r.code < 0 ? NET() : r.msg(GENERIC()));
     }
 
     static Res codeSignIn(String email, String code) {
         Reply r = post(EMAILCODE, put(put(put(new JSONObject(), "action", "verify"), "email", email), "code", code));
-        if (!r.ok()) return Res.bad(r.code < 0 ? NET : r.msg(GENERIC));
+        if (!r.ok()) return Res.bad(r.code < 0 ? NET() : r.msg(GENERIC()));
         String acct = r.json.optString("email"), pw = r.json.optString("password");
-        if (acct.length() == 0 || pw.length() == 0) return Res.bad(GENERIC);
+        if (acct.length() == 0 || pw.length() == 0) return Res.bad(GENERIC());
         Res in = signIn(acct, pw);
         if (in.ok) return in;
         // The first sign-in on an address is also where that account comes into being.
@@ -88,7 +88,7 @@ final class Account {
             b.put("returnIdpCredential", true);
             b.put("returnSecureToken", true);
             return token("accounts:signInWithIdp", b);
-        } catch (Exception e) { return Res.bad(GENERIC); }
+        } catch (Exception e) { return Res.bad(GENERIC()); }
     }
 
     private static final class Reply {
@@ -139,10 +139,10 @@ final class Account {
             if (code != 200) return Res.bad(arabic(firebaseCode(raw)));
             JSONObject j = new JSONObject(raw);
             String id = j.optString("idToken"), rt = j.optString("refreshToken");
-            if (id.length() == 0) return Res.bad(GENERIC);
+            if (id.length() == 0) return Res.bad(GENERIC());
             return new Res(true, id, rt, "");
         } catch (Exception e) {
-            return Res.bad(NET);
+            return Res.bad(NET());
         } finally {
             if (c != null) c.disconnect();
         }
@@ -172,22 +172,22 @@ final class Account {
         catch (Exception e) { return ""; }
     }
 
-    static final String NET = "مش قادر أوصل للسيرفر. اتأكد من النت.";
-    static final String GENERIC = "حصلت مشكلة، جرّب تاني.";
+    static String NET() { return Lang.t(R.string.err_server); }
+    static String GENERIC() { return Lang.t(R.string.err_generic); }
 
     /** Firebase's codes in words he can act on. */
     static String arabic(String code) {
         String c = code == null ? "" : code.toUpperCase();
-        if (c.contains("EMAIL_EXISTS")) return "الإيميل ده معمول بيه حساب قبل كده. استخدم «نسيت كلمة السر» وهنبعتلك لينك تحدّد بيه كلمة سر.";
-        if (c.contains("EMAIL_NOT_FOUND")) return "مفيش حساب بالإيميل ده. اضغط «اعمل الحساب».";
-        if (c.contains("INVALID_PASSWORD") || c.contains("INVALID_LOGIN_CREDENTIALS")) return "الإيميل أو كلمة السر مش صح.";
-        if (c.contains("INVALID_EMAIL") || c.contains("MISSING_EMAIL")) return "اكتب إيميل صح.";
-        if (c.contains("WEAK_PASSWORD")) return "كلمة السر قصيرة، خليها ٦ حروف على الأقل.";
-        if (c.contains("TOO_MANY_ATTEMPTS")) return "محاولات كتير، استنى شوية وجرّب تاني.";
-        if (c.contains("OPERATION_NOT_ALLOWED")) return "الدخول بالإيميل مش مفعّل على المشروع ده.";
-        if (c.contains("MISSING_PASSWORD")) return "اكتب كلمة السر.";
-        if (c.contains("INVALID_IDP_RESPONSE") || c.contains("INVALID_ID_TOKEN")) return "جوجل مش راضي يكمّل دلوقتي. جرّب تاني أو ادخل بالإيميل تحت.";
-        return GENERIC;
+        if (c.contains("EMAIL_EXISTS")) return Lang.t(R.string.err_email_taken);
+        if (c.contains("EMAIL_NOT_FOUND")) return Lang.t(R.string.err_no_account);
+        if (c.contains("INVALID_PASSWORD") || c.contains("INVALID_LOGIN_CREDENTIALS")) return Lang.t(R.string.err_bad_login);
+        if (c.contains("INVALID_EMAIL") || c.contains("MISSING_EMAIL")) return Lang.t(R.string.err_email_invalid);
+        if (c.contains("WEAK_PASSWORD")) return Lang.t(R.string.err_pass_short);
+        if (c.contains("TOO_MANY_ATTEMPTS")) return Lang.t(R.string.err_too_many);
+        if (c.contains("OPERATION_NOT_ALLOWED")) return Lang.t(R.string.err_email_off);
+        if (c.contains("MISSING_PASSWORD")) return Lang.t(R.string.err_pass_empty);
+        if (c.contains("INVALID_IDP_RESPONSE") || c.contains("INVALID_ID_TOKEN")) return Lang.t(R.string.err_google_retry);
+        return GENERIC();
     }
 
     private static String read(InputStream in) {

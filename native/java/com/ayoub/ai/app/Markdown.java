@@ -92,7 +92,7 @@ final class Markdown {
                 t.setTextSize(sp * (level == 1 ? 1.38f : level == 2 ? 1.2f : 1.08f));
                 t.setTypeface(Typeface.DEFAULT_BOLD);
                 t.setTextColor(brown);
-                t.setPadding(0, Ui.dp(a, level == 1 ? 12 : 8), 0, Ui.dp(a, 4));
+                t.setPaddingRelative(0, Ui.dp(a, level == 1 ? 12 : 8), 0, Ui.dp(a, 4));
                 box.addView(t);
                 i++;
                 continue;
@@ -150,7 +150,7 @@ final class Markdown {
         t.setTextColor(a.getColor(R.color.ink));
         t.setTextSize(Ui.bubbleSp(a));
         t.setLineSpacing(Ui.dp(a, 3), 1f);
-        t.setGravity(Gravity.RIGHT);
+        t.setGravity(Gravity.START);
         t.setTextIsSelectable(true);
         return t;
     }
@@ -158,8 +158,9 @@ final class Markdown {
     private static View listRow(Activity a, String marker, String body, float sp, int quiet, int ink) {
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.RIGHT);
-        row.setPadding(0, Ui.dp(a, 3), 0, Ui.dp(a, 3));
+        row.setLayoutDirection(Lang.rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        row.setGravity(Gravity.START);
+        row.setPaddingRelative(0, Ui.dp(a, 3), 0, Ui.dp(a, 3));
 
         TextView m = new TextView(a);
         m.setText(marker);
@@ -173,7 +174,7 @@ final class Markdown {
         t.setTextColor(ink);
         t.setTextSize(sp);
         t.setLineSpacing(Ui.dp(a, 3), 1f);
-        t.setGravity(Gravity.RIGHT);
+        t.setGravity(Gravity.START);
         t.setTextIsSelectable(true);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -185,8 +186,8 @@ final class Markdown {
     private static void quote(Activity a, LinearLayout box, String body, float sp, int quiet, int ink) {
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.RIGHT);
-        row.setPadding(0, Ui.dp(a, 4), 0, Ui.dp(a, 4));
+        row.setGravity(Gravity.START);
+        row.setPaddingRelative(0, Ui.dp(a, 4), 0, Ui.dp(a, 4));
 
         View bar = new View(a);
         bar.setBackgroundColor(a.getColor(R.color.border));
@@ -200,7 +201,7 @@ final class Markdown {
         t.setTextColor(ink);
         t.setTextSize(sp);
         t.setLineSpacing(Ui.dp(a, 3), 1f);
-        t.setGravity(Gravity.RIGHT);
+        t.setGravity(Gravity.START);
         t.setTextIsSelectable(true);
         row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         box.addView(row);
@@ -215,11 +216,11 @@ final class Markdown {
         bg.setCornerRadius(Ui.dp(a, 12));
         bg.setStroke(Ui.dp(a, 1), a.getColor(R.color.border));
         card.setBackground(bg);
-        card.setPadding(Ui.dp(a, 12), Ui.dp(a, 10), Ui.dp(a, 12), Ui.dp(a, 12));
+        card.setPaddingRelative(Ui.dp(a, 12), Ui.dp(a, 10), Ui.dp(a, 12), Ui.dp(a, 12));
 
         LinearLayout head = new LinearLayout(a);
         head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        head.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         TextView tag = new TextView(a);
         tag.setText(lang.length() > 0 ? lang : "code");
         tag.setTextColor(a.getColor(R.color.muted));
@@ -231,7 +232,7 @@ final class Markdown {
         copy.setText(R.string.md_copy_code);
         copy.setTextColor(a.getColor(R.color.brown));
         copy.setTextSize(10.5f);
-        copy.setPadding(Ui.dp(a, 6), Ui.dp(a, 2), Ui.dp(a, 6), Ui.dp(a, 2));
+        copy.setPaddingRelative(Ui.dp(a, 6), Ui.dp(a, 2), Ui.dp(a, 6), Ui.dp(a, 2));
         copy.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { Ui.copy(a, plain); }
         });
@@ -265,7 +266,7 @@ final class Markdown {
         bg.setColor(a.getColor(R.color.bubble_in));
         bg.setCornerRadius(Ui.dp(a, 12));
         card.setBackground(bg);
-        card.setPadding(Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12));
+        card.setPaddingRelative(Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12));
         TextView t = new TextView(a);
         t.setText(formula);
         t.setTextColor(a.getColor(R.color.ink));

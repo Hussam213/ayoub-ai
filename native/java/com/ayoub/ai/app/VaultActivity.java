@@ -1,5 +1,7 @@
 package com.ayoub.ai.app;
 
+import android.content.Context;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
@@ -13,12 +15,16 @@ import java.util.List;
 
 /** The sites saved on this phone. Each row opens that site in the chat, which opens it on the server. */
 public class VaultActivity extends Activity {
+
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
     private LinearLayout box;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.activity_plain);
-        getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        getWindow().getDecorView().setLayoutDirection(Lang.rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         Ui.back(this);
         box = (LinearLayout) findViewById(R.id.box);
         paint();
@@ -35,7 +41,7 @@ public class VaultActivity extends Activity {
                 LinearLayout card = Ui.card(this, box, row[0], row[1].length() > 0 ? row[1] : null);
                 LinearLayout actions = new LinearLayout(this);
                 actions.setOrientation(LinearLayout.HORIZONTAL);
-                actions.setPadding(0, Ui.dp(this, 10), 0, 0);
+                actions.setPaddingRelative(0, Ui.dp(this, 10), 0, 0);
                 TextView open = Ui.button(this, getString(R.string.vault_open));
                 LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
                 open.setLayoutParams(p);
@@ -48,7 +54,7 @@ public class VaultActivity extends Activity {
                 open.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         Intent i = new Intent(VaultActivity.this, MainActivity.class);
-                        i.putExtra("ask", "افتح https://" + row[0] + " وسجّل دخول");
+                        i.putExtra("ask", Lang.t(R.string.vault_open_ask, row[0]));
                         i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
                         startActivity(i);
                         finish();

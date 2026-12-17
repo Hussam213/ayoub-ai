@@ -1,5 +1,7 @@
 package com.ayoub.ai.app;
 
+import android.content.Context;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -21,13 +23,17 @@ import android.widget.TextView;
  * Signing out and wiping the conversation are the only two that ask first.
  */
 public class SettingsActivity extends Activity {
+
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
     private LinearLayout box;
     private boolean cleared;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.activity_plain);
-        getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        getWindow().getDecorView().setLayoutDirection(Lang.rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         Ui.back(this);
         box = (LinearLayout) findViewById(R.id.box);
         paint();
@@ -50,7 +56,7 @@ public class SettingsActivity extends Activity {
         final LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 22), Ui.dp(this, 16), Ui.dp(this, 18));
+        card.setPaddingRelative(Ui.dp(this, 16), Ui.dp(this, 22), Ui.dp(this, 16), Ui.dp(this, 18));
 
         TextView face = new TextView(this);
         String name = displayName();
@@ -83,7 +89,7 @@ public class SettingsActivity extends Activity {
             sub.setTextColor(getColor(R.color.muted));
             sub.setTextSize(12);
             sub.setGravity(Gravity.CENTER);
-            sub.setPadding(0, Ui.dp(this, 4), 0, 0);
+            sub.setPaddingRelative(0, Ui.dp(this, 4), 0, 0);
             card.addView(sub);
         }
         card.setClickable(true);
@@ -113,22 +119,22 @@ public class SettingsActivity extends Activity {
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setBackgroundResource(R.drawable.bg_card);
-        sheet.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 10));
+        sheet.setPaddingRelative(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 10));
         TextView t = new TextView(this);
         t.setText(R.string.set_name_q);
         t.setTextColor(getColor(R.color.ink));
         t.setTextSize(15);
         t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        t.setGravity(Gravity.RIGHT);
+        t.setGravity(Gravity.START);
         sheet.addView(t);
         final android.widget.EditText field = new android.widget.EditText(this);
         field.setText(displayName());
         field.setSingleLine(true);
-        field.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        field.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         field.setTextColor(getColor(R.color.ink));
         field.setTextSize(14);
         field.setBackgroundResource(R.drawable.bg_search);
-        field.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+        field.setPaddingRelative(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
         LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44));
         fp.topMargin = Ui.dp(this, 10);
@@ -137,7 +143,7 @@ public class SettingsActivity extends Activity {
         save.setText(R.string.conv_save);
         save.setTextColor(getColor(R.color.brown));
         save.setTextSize(14);
-        save.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        save.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         save.setMinHeight(Ui.dp(this, 44));
         save.setClickable(true);
         save.setOnClickListener(new View.OnClickListener() {
@@ -156,10 +162,66 @@ public class SettingsActivity extends Activity {
     /** Light, dark, or whatever the phone is doing. */
     private void appearance() {
         LinearLayout g = group();
-        row(g, R.drawable.ic_type, getString(R.string.set_appearance), themeLabel(), true,
+        row(g, R.drawable.ic_type, getString(R.string.set_appearance), themeLabel(), false,
             new View.OnClickListener() {
                 @Override public void onClick(View v) { chooseTheme(); }
             });
+        row(g, R.drawable.ic_lang, getString(R.string.set_language), langLabel(), true,
+            new View.OnClickListener() {
+                @Override public void onClick(View v) { chooseLanguage(); }
+            });
+    }
+
+    private String langLabel() {
+        return "en".equals(Lang.code()) ? getString(R.string.set_lang_en) : getString(R.string.set_lang_ar);
+    }
+
+    /** Arabic or English, and the app rebuilds itself in the one he picked. */
+    private void chooseLanguage() {
+        final android.app.Dialog d = new android.app.Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_card);
+        card.setPaddingRelative(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 10));
+        TextView title = new TextView(this);
+        title.setText(R.string.set_language);
+        title.setTextColor(getColor(R.color.ink));
+        title.setTextSize(15);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.START);
+        card.addView(title);
+        final String[] codes = { "ar", "en" };
+        String[] labels = { getString(R.string.set_lang_ar), getString(R.string.set_lang_en) };
+        for (int i = 0; i < codes.length; i++) {
+            final String code = codes[i];
+            TextView t = new TextView(this);
+            t.setText(labels[i]);
+            t.setTextColor(getColor(code.equals(Lang.code()) ? R.color.brown : R.color.ink));
+            t.setTextSize(14);
+            t.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            t.setMinHeight(Ui.dp(this, 44));
+            t.setClickable(true);
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    d.dismiss();
+                    if (code.equals(Lang.code())) return;
+                    Lang.set(SettingsActivity.this, code);
+                    restart();
+                }
+            });
+            card.addView(t);
+        }
+        d.setContentView(card);
+        d.show();
+    }
+
+    /** A new language means new text in every view, so the app starts again clean. */
+    private void restart() {
+        android.content.Intent i = new android.content.Intent(this, MainActivity.class);
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(i);
+        finish();
     }
 
     private int themeMode() {
@@ -178,13 +240,13 @@ public class SettingsActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundResource(R.drawable.bg_card);
-        card.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 10));
+        card.setPaddingRelative(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 10));
         TextView title = new TextView(this);
         title.setText(R.string.set_appearance);
         title.setTextColor(getColor(R.color.ink));
         title.setTextSize(15);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        title.setGravity(Gravity.RIGHT);
+        title.setGravity(Gravity.START);
         card.addView(title);
         String[] labels = { getString(R.string.set_theme_auto), getString(R.string.set_theme_light),
             getString(R.string.set_theme_dark) };
@@ -194,7 +256,7 @@ public class SettingsActivity extends Activity {
             t.setText(labels[i]);
             t.setTextColor(getColor(mode == themeMode() ? R.color.brown : R.color.ink));
             t.setTextSize(14);
-            t.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+            t.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             t.setMinHeight(Ui.dp(this, 44));
             t.setClickable(true);
             t.setOnClickListener(new View.OnClickListener() {
@@ -317,7 +379,8 @@ public class SettingsActivity extends Activity {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setBackgroundResource(R.drawable.bg_card);
-        l.setPadding(Ui.dp(this, 16), Ui.dp(this, 2), Ui.dp(this, 16), Ui.dp(this, 2));
+        Ui.dir(l);
+        l.setPaddingRelative(Ui.dp(this, 16), Ui.dp(this, 2), Ui.dp(this, 16), Ui.dp(this, 2));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin = Ui.dp(this, 10);
         box.addView(l, p);
@@ -335,7 +398,8 @@ public class SettingsActivity extends Activity {
         if (!last && card.getChildCount() > 0) card.addView(divider());
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        r.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        Ui.dir(r);
         r.setMinimumHeight(Ui.dp(this, 56));
         ImageView i = new ImageView(this);
         i.setImageResource(icon);
@@ -344,30 +408,35 @@ public class SettingsActivity extends Activity {
         t.setText(label);
         t.setTextColor(getColor(accent ? R.color.brown : R.color.ink));
         t.setTextSize(15);
-        t.setGravity(Gravity.RIGHT);
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        t.setGravity(Gravity.START);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tp.setMarginStart(Ui.dp(this, 14));
         if (sub == null || sub.length() == 0) {
             r.addView(t, tp);
         } else {
             LinearLayout words = new LinearLayout(this);
             words.setOrientation(LinearLayout.VERTICAL);
-            words.setGravity(Gravity.RIGHT);
+            words.setGravity(Gravity.START);
             words.addView(t);
             TextView s2 = new TextView(this);
             s2.setText(sub);
             s2.setTextColor(getColor(R.color.muted));
             s2.setTextSize(12);
-            s2.setGravity(Gravity.RIGHT);
-            s2.setPadding(0, Ui.dp(this, 3), 0, 0);
+            s2.setGravity(Gravity.START);
+            s2.setPaddingRelative(0, Ui.dp(this, 3), 0, 0);
             words.addView(s2);
             r.addView(words, tp);
         }
+        View gap = new View(this);
+        r.addView(gap, new LinearLayout.LayoutParams(0, 1, 1f));
         if (value != null && value.length() > 0) {
             TextView v = new TextView(this);
             v.setText(value);
             v.setTextColor(getColor(R.color.muted));
             v.setTextSize(13);
+            // The row measures this text with no width limit, so the words sit at the visual
+            // left of their own layout whatever the language. Anything relative drifts off-screen.
             v.setGravity(Gravity.LEFT);
             v.setSingleLine(true);
             r.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -388,7 +457,7 @@ public class SettingsActivity extends Activity {
         if (card.getChildCount() > 0) card.addView(divider());
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        r.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(Ui.dp(this, 56));
         ImageView i = new ImageView(this);
         i.setImageResource(R.drawable.ic_bell);
@@ -397,7 +466,7 @@ public class SettingsActivity extends Activity {
         t.setText(label);
         t.setTextColor(getColor(R.color.ink));
         t.setTextSize(15);
-        t.setGravity(Gravity.RIGHT);
+        t.setGravity(Gravity.START);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tp.setMarginStart(Ui.dp(this, 14));
         r.addView(t, tp);
@@ -424,8 +493,8 @@ public class SettingsActivity extends Activity {
             off.setText(R.string.set_notes_off);
             off.setTextColor(getColor(R.color.muted));
             off.setTextSize(11);
-            off.setGravity(Gravity.RIGHT);
-            off.setPadding(Ui.dp(this, 34), 0, 0, Ui.dp(this, 8));
+            off.setGravity(Gravity.START);
+            off.setPaddingRelative(0, 0, Ui.dp(this, 34), Ui.dp(this, 8));
             card.addView(off);
         }
     }
@@ -443,13 +512,13 @@ public class SettingsActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundResource(R.drawable.bg_card);
-        card.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18));
+        card.setPaddingRelative(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18));
         TextView title = new TextView(this);
         title.setText(R.string.set_text);
         title.setTextColor(getColor(R.color.ink));
         title.setTextSize(16);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        title.setGravity(Gravity.RIGHT);
+        title.setGravity(Gravity.START);
         card.addView(title);
         final String[] labels = { getString(R.string.set_small), getString(R.string.set_medium), getString(R.string.set_large) };
         final int cur = Ui.textSize(this);

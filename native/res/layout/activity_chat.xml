@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:background="@color/chat_ground" android:layoutDirection="rtl">
+    android:orientation="vertical" android:background="@color/chat_ground">
 
     <!-- One slim line when a newer build is published. Gone by default, dismissed for the
          session, and it never covers the chat: it takes its own row or it takes nothing. -->
     <LinearLayout android:id="@+id/updateBar" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:orientation="horizontal"
-        android:gravity="right|center_vertical" android:visibility="gone"
+        android:gravity="start|center_vertical" android:visibility="gone"
         android:paddingStart="16dp" android:paddingEnd="10dp" android:paddingTop="10dp"
         android:paddingBottom="10dp">
         <TextView android:id="@+id/updateText" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content" android:text="@string/update_line"
-            android:textColor="@color/brown" android:textSize="12sp" android:gravity="right"/>
+            android:textColor="@color/brown" android:textSize="12sp" android:gravity="start"/>
         <TextView android:id="@+id/updateGo" android:layout_width="wrap_content"
             android:layout_height="wrap_content" android:layout_marginStart="10dp"
             android:text="@string/update_get" android:textColor="@color/brown" android:textSize="12sp"
@@ -41,7 +41,7 @@
         android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="12dp"
         android:paddingBottom="8dp">
         <FrameLayout android:id="@+id/newChat" android:layout_width="44dp" android:layout_height="44dp"
-            android:layout_gravity="right|center_vertical" android:background="@drawable/bg_circle_brown">
+            android:layout_gravity="start|center_vertical" android:background="@drawable/bg_circle_brown">
             <ImageView android:layout_width="20dp" android:layout_height="20dp"
                 android:layout_gravity="center" android:src="@drawable/ic_people"
                 android:contentDescription="@string/new_chat"/>
@@ -53,7 +53,7 @@
                 android:contentDescription="@string/nav_settings"/>
         </FrameLayout>
         <FrameLayout android:id="@+id/search" android:layout_width="44dp" android:layout_height="44dp"
-            android:layout_gravity="left|center_vertical" android:background="@drawable/bg_circle_white">
+            android:layout_gravity="end|center_vertical" android:background="@drawable/bg_circle_white">
             <ImageView android:layout_width="20dp" android:layout_height="20dp"
                 android:layout_gravity="center" android:src="@drawable/ic_search"
                 android:contentDescription="@string/search_hint"/>
@@ -68,7 +68,7 @@
         <EditText android:id="@+id/searchInput" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="44dp" android:background="@drawable/bg_pill_white"
             android:hint="@string/search_hint" android:paddingStart="16dp" android:paddingEnd="16dp"
-            android:gravity="right|center_vertical" android:textColor="@color/brown"
+            android:gravity="start|center_vertical" android:textColor="@color/brown"
             android:textColorHint="@color/muted" android:textSize="14sp" android:inputType="text"
             android:maxLines="1"/>
         <TextView android:id="@+id/searchClose" android:layout_width="40dp" android:layout_height="44dp"
@@ -93,7 +93,7 @@
             </FrameLayout>
             <EditText android:id="@+id/input" android:layout_width="0dp" android:layout_weight="1"
                 android:layout_height="46dp" android:background="@drawable/bg_pill_white" android:hint="@string/hint"
-                android:paddingStart="16dp" android:paddingEnd="16dp" android:gravity="right|center_vertical"
+                android:paddingStart="16dp" android:paddingEnd="16dp" android:gravity="start|center_vertical"
                 android:textColor="@color/brown" android:textColorHint="@color/muted" android:textSize="15sp"
                 android:inputType="textMultiLine" android:maxLines="4"/>
             <TextView android:id="@+id/plus" android:layout_width="44dp" android:layout_height="44dp"

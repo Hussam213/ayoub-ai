@@ -1,5 +1,7 @@
 package com.ayoub.ai.app;
 
+import android.content.Context;
+
 import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -7,6 +9,10 @@ import android.widget.TextView;
 
 /** A reset link to his email, and a plain line afterwards saying it went. */
 public class ResetPasswordActivity extends AuthScreen {
+
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
     @Override protected void build() {
         Ui.title(this, box, getString(R.string.choose_reset));
         LinearLayout card = Ui.card(this, box, "", getString(R.string.reset_screen_sub));

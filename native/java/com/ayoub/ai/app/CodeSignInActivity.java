@@ -1,5 +1,7 @@
 package com.ayoub.ai.app;
 
+import android.content.Context;
+
 import android.text.InputType;
 import android.view.View;
 import android.widget.EditText;
@@ -8,6 +10,10 @@ import android.widget.TextView;
 
 /** A six-digit code on his own email, then in. No password to remember and nothing paid. */
 public class CodeSignInActivity extends AuthScreen {
+
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
     private View codeStep;
 
     @Override protected void build() {
@@ -33,7 +39,7 @@ public class CodeSignInActivity extends AuthScreen {
         send.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 final String m = mail.getText().toString().trim();
-                if (m.length() == 0) { fail(say, "اكتب إيميلك الأول."); return; }
+                if (m.length() == 0) { fail(say, getString(R.string.code_need_email)); return; }
                 work(send, getString(R.string.send_code), say, new Job() {
                     @Override public Account.Res run() { return Account.sendCode(m); }
                     @Override public void done(Account.Res r, TextView s) {
@@ -50,12 +56,12 @@ public class CodeSignInActivity extends AuthScreen {
             @Override public void onClick(View v) {
                 final String m = mail.getText().toString().trim();
                 final String c = code.getText().toString().trim();
-                if (c.length() == 0) { fail(say, "اكتب الكود اللي وصلك."); return; }
+                if (c.length() == 0) { fail(say, getString(R.string.code_need_code)); return; }
                 work(go, getString(R.string.login_go), say, new Job() {
                     @Override public Account.Res run() { return Account.codeSignIn(m, c); }
                     @Override public void done(Account.Res r, TextView s) {
                         if (r.ok && enter(m, r.id, r.refresh)) return;
-                        fail(s, r.ok ? Account.GENERIC : r.error);
+                        fail(s, r.ok ? Account.GENERIC() : r.error);
                     }
                 });
             }

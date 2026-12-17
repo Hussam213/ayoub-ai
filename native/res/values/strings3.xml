@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wordmark">Aybo أيبو</string>
+    <string name="app_name_ar">أيبو</string>
+    <string name="about_title">عن أيبو</string>
+    <string name="about_by">أيبو من تطوير HUSSAM AYOUB</string>
+    <string name="about_browsing_sub">بيفتح المواقع ويقراها على السيرفر، مش على شاشتك.</string>
+    <string name="about_version">الإصدار</string>
+    <string name="about_browsing">التصفح</string>
+    <string name="about_browsing_body">بيحصل على متصفح على السيرفر، وكل دوسة بترجع بصورة الصفحة.</string>
+    <string name="err_server">مش قادر أوصل للسيرفر. اتأكد من النت.</string>
+    <string name="err_generic">حصلت مشكلة، جرّب تاني.</string>
+    <string name="err_email_taken">الإيميل ده معمول بيه حساب قبل كده. استخدم «نسيت كلمة السر» وهنبعتلك لينك تحدّد بيه كلمة سر.</string>
+    <string name="err_no_account">مفيش حساب بالإيميل ده. اضغط «اعمل الحساب».</string>
+    <string name="err_bad_login">الإيميل أو كلمة السر مش صح.</string>
+    <string name="err_email_invalid">اكتب إيميل صح.</string>
+    <string name="err_pass_short">كلمة السر قصيرة، خليها ٦ حروف على الأقل.</string>
+    <string name="err_too_many">محاولات كتير، استنى شوية وجرّب تاني.</string>
+    <string name="err_email_off">الدخول بالإيميل مش مفعّل على المشروع ده.</string>
+    <string name="err_pass_empty">اكتب كلمة السر.</string>
+    <string name="err_google_retry">جوجل مش راضي يكمّل دلوقتي. جرّب تاني أو ادخل بالإيميل تحت.</string>
+    <string name="chat_err_reply">مش قادر أرد دلوقتي (%1$d)</string>
+    <string name="chat_err_problem">حصلت مشكلة</string>
+    <string name="chat_err_offline">مش قادر أوصل للسيرفر. اتأكد من النت.</string>
+    <string name="code_need_email">اكتب إيميلك الأول.</string>
+    <string name="code_need_code">اكتب الكود اللي وصلك.</string>
+    <string name="create_need_email">اكتب الإيميل الأول.</string>
+    <string name="create_need_pass">اختار كلمة سر.</string>
+    <string name="size_bytes"> بايت</string>
+    <string name="size_kb"> ك.ب</string>
+    <string name="size_mb"> م.ب</string>
+    <string name="file_word">ملف</string>
+    <string name="vault_open_ask">افتح https://%1$s وسجّل دخول</string>
+    <string name="code_word"> كود. </string>
+    <string name="set_language">اللغة</string>
+    <string name="set_lang_ar">العربية</string>
+    <string name="set_lang_en">English</string>
+    <string name="time_am">ص</string>
+    <string name="time_pm">م</string>
+</resources>

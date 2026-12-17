@@ -312,6 +312,6 @@ final class Chats {
         int h = c.get(java.util.Calendar.HOUR_OF_DAY);
         int h12 = h % 12;
         if (h12 == 0) h12 = 12;
-        return h12 + ":" + String.format("%02d", c.get(java.util.Calendar.MINUTE)) + " " + (h < 12 ? "ص" : "م");
+        return h12 + ":" + String.format("%02d", c.get(java.util.Calendar.MINUTE)) + " " + (h < 12 ? Lang.t(R.string.time_am) : Lang.t(R.string.time_pm));
     }
 }

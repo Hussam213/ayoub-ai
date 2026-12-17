@@ -67,9 +67,9 @@ final class Files {
     }
 
     static String size(long bytes) {
-        if (bytes < 1024) return bytes + " بايت";
-        if (bytes < 1024 * 1024) return (bytes / 1024) + " ك.ب";
-        return String.format(java.util.Locale.US, "%.1f", bytes / 1048576.0) + " م.ب";
+        if (bytes < 1024) return bytes + Lang.t(R.string.size_bytes);
+        if (bytes < 1024 * 1024) return (bytes / 1024) + Lang.t(R.string.size_kb);
+        return String.format(java.util.Locale.US, "%.1f", bytes / 1048576.0) + Lang.t(R.string.size_mb);
     }
 
     private static String nameOf(Context c, Uri uri) {
@@ -84,7 +84,7 @@ final class Files {
         } catch (Exception ignored) { }
         if (name == null || name.length() == 0) {
             String path = uri.getLastPathSegment();
-            name = path == null ? "ملف" : path.substring(path.lastIndexOf('/') + 1);
+            name = path == null ? Lang.t(R.string.file_word) : path.substring(path.lastIndexOf('/') + 1);
         }
         return name;
     }

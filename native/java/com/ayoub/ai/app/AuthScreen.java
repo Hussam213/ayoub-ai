@@ -21,7 +21,7 @@ abstract class AuthScreen extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.activity_plain);
-        getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        getWindow().getDecorView().setLayoutDirection(Lang.rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         box = (LinearLayout) findViewById(R.id.box);
         Ui.back(this);
         build();
@@ -42,7 +42,7 @@ abstract class AuthScreen extends Activity {
         new Thread(new Runnable() { @Override public void run() {
             Account.Res got;
             try { got = job.run(); }
-            catch (Throwable t) { got = Account.Res.bad(Account.GENERIC); }
+            catch (Throwable t) { got = Account.Res.bad(Account.GENERIC()); }
             final Account.Res r = got;
             runOnUiThread(new Runnable() { @Override public void run() {
                 button.setEnabled(true);
@@ -57,11 +57,11 @@ abstract class AuthScreen extends Activity {
         l.setText(label);
         l.setTextColor(getColor(R.color.muted));
         l.setTextSize(12);
-        l.setGravity(Gravity.RIGHT);
-        l.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 5));
+        l.setGravity(Gravity.START);
+        l.setPaddingRelative(0, Ui.dp(this, 12), 0, Ui.dp(this, 5));
         card.addView(l);
         EditText e = Ui.input(this, hint == 0 ? "" : getString(hint));
-        e.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        e.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         e.setTextSize(15);
         e.setInputType(password
             ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -81,9 +81,9 @@ abstract class AuthScreen extends Activity {
         t.setId(R.id.say);
         t.setTextSize(12);
         t.setTextColor(BAD);
-        t.setGravity(Gravity.RIGHT);
+        t.setGravity(Gravity.START);
         t.setLineSpacing(Ui.dp(this, 2), 1f);
-        t.setPadding(0, Ui.dp(this, 10), 0, 0);
+        t.setPaddingRelative(0, Ui.dp(this, 10), 0, 0);
         card.addView(t);
         return t;
     }

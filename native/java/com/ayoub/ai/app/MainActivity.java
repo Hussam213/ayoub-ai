@@ -1,5 +1,7 @@
 package com.ayoub.ai.app;
 
+import android.content.Context;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -22,6 +24,10 @@ import java.util.List;
 
 /** The chat: native views only, Arabic right to left, its answers stream in as they arrive. */
 public class MainActivity extends Activity {
+
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
     private LinearLayout msgs;
     private ScrollView scroll;
     private EditText input;
@@ -58,7 +64,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         if (!Auth.signedIn(this)) { startActivity(new Intent(this, SignInActivity.class)); finish(); return; }
         setContentView(R.layout.activity_chat);
-        getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        getWindow().getDecorView().setLayoutDirection(Lang.rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         msgs = (LinearLayout) findViewById(R.id.msgs);
         scroll = (ScrollView) findViewById(R.id.scroll);
         input = (EditText) findViewById(R.id.input);
@@ -101,9 +107,9 @@ public class MainActivity extends Activity {
         editBar = new TextView(this);
         editBar.setTextColor(getColor(R.color.muted));
         editBar.setTextSize(11);
-        editBar.setGravity(Gravity.RIGHT);
+        editBar.setGravity(Gravity.START);
         editBar.setText(R.string.md_edit_hint);
-        editBar.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), 0);
+        editBar.setPaddingRelative(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), 0);
         editBar.setVisibility(View.GONE);
         editBar.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { endEdit(); }
@@ -111,8 +117,8 @@ public class MainActivity extends Activity {
         ((LinearLayout) findViewById(R.id.bottom)).addView(editBar, 0);
         attachBar = new LinearLayout(this);
         attachBar.setOrientation(LinearLayout.HORIZONTAL);
-        attachBar.setGravity(Gravity.RIGHT);
-        attachBar.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), 0);
+        attachBar.setGravity(Gravity.START);
+        attachBar.setPaddingRelative(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), 0);
         attachBar.setVisibility(View.GONE);
         ((LinearLayout) findViewById(R.id.bottom)).addView(attachBar, 0);
 
@@ -199,7 +205,7 @@ public class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setBackgroundResource(R.drawable.bg_card);
-        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
+        card.setPaddingRelative(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
         ImageView face = new ImageView(this);
         face.setImageResource(R.drawable.ic_mark);
         LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52));
@@ -212,14 +218,14 @@ public class MainActivity extends Activity {
         t.setTextColor(getColor(R.color.ink));
         t.setTextSize(19);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setGravity(Gravity.RIGHT);
+        t.setGravity(Gravity.START);
         TextView s = new TextView(this);
         s.setText(R.string.greet_sub);
         s.setTextColor(getColor(R.color.muted));
         s.setTextSize(13);
-        s.setGravity(Gravity.RIGHT);
+        s.setGravity(Gravity.START);
         s.setLineSpacing(Ui.dp(this, 2), 1f);
-        s.setPadding(0, Ui.dp(this, 6), 0, 0);
+        s.setPaddingRelative(0, Ui.dp(this, 6), 0, 0);
         col.addView(t); col.addView(s);
         card.addView(col);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -235,8 +241,8 @@ public class MainActivity extends Activity {
         head.setTextColor(getColor(R.color.ink));
         head.setTextSize(14);
         head.setTypeface(Typeface.DEFAULT_BOLD);
-        head.setGravity(Gravity.RIGHT);
-        head.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 8));
+        head.setGravity(Gravity.START);
+        head.setPaddingRelative(0, Ui.dp(this, 18), 0, Ui.dp(this, 8));
         msgs.addView(head);
         inspHead = head;
 
@@ -250,10 +256,10 @@ public class MainActivity extends Activity {
             card.setText(item);
             card.setTextColor(getColor(R.color.ink));
             card.setTextSize(12);
-            card.setGravity(Gravity.RIGHT);
+            card.setGravity(Gravity.START);
             card.setLineSpacing(Ui.dp(this, 2), 1f);
             card.setBackgroundResource(R.drawable.bg_card);
-            card.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));
+            card.setPaddingRelative(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(Ui.dp(this, 140), ViewGroup.LayoutParams.WRAP_CONTENT);
             cp.setMarginEnd(Ui.dp(this, 10));
             strip.addView(card, cp);
@@ -261,7 +267,7 @@ public class MainActivity extends Activity {
                 @Override public void onClick(View v) { input.setText(item); input.setSelection(item.length()); }
             });
         }
-        strip.setPadding(0, 0, Ui.dp(this, 16), 0);
+        strip.setPaddingRelative(Ui.dp(this, 16), 0, 0, 0);
         row.addView(strip);
         msgs.addView(row);
         inspRow = row;
@@ -464,8 +470,8 @@ public class MainActivity extends Activity {
     private void actions(final String text, boolean canRegenerate) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 6), Ui.dp(this, 2), 0, 0);
+        row.setGravity(Ui.other() | Gravity.CENTER_VERTICAL);
+        row.setPaddingRelative(0, Ui.dp(this, 2), Ui.dp(this, 6), 0);
         // No voice on the phone means no button that promises one: the row simply is not there.
         if (Voice.canSpeak(this)) {
             final TextView speak = action(getString(R.string.voice_play), new View.OnClickListener() {
@@ -503,7 +509,7 @@ public class MainActivity extends Activity {
         }));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        p.gravity = Gravity.LEFT;
+        p.gravity = Gravity.END;
         msgs.addView(row, p);
     }
 
@@ -512,7 +518,7 @@ public class MainActivity extends Activity {
         t.setText(label);
         t.setTextColor(getColor(R.color.muted));
         t.setTextSize(11);
-        t.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+        t.setPaddingRelative(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
         t.setOnClickListener(click);
         return t;
     }
@@ -522,7 +528,7 @@ public class MainActivity extends Activity {
         t.setText("·");
         t.setTextColor(getColor(R.color.muted));
         t.setTextSize(11);
-        t.setPadding(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
+        t.setPaddingRelative(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
         return t;
     }
 
@@ -591,19 +597,19 @@ public class MainActivity extends Activity {
         liveBox = new LinearLayout(this);
         liveBox.setOrientation(LinearLayout.VERTICAL);
         liveBox.setBackgroundResource(R.drawable.bg_bubble_in);
-        liveBox.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
+        liveBox.setPaddingRelative(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         liveBox.setTag("msg");
         TextView t = new TextView(this);
         t.setText(R.string.working);
         t.setTextColor(getColor(R.color.muted));
         t.setTextSize(Ui.bubbleSp(this));
-        t.setGravity(Gravity.RIGHT);
+        t.setGravity(Gravity.START);
         t.setTextIsSelectable(true);
         liveBox.addView(t);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin = Ui.dp(this, 10);
-        p.gravity = Gravity.LEFT;
+        p.gravity = Ui.other();
         msgs.addView(liveBox, p);
         scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
         return t;
@@ -629,8 +635,8 @@ public class MainActivity extends Activity {
             cap.setText(title != null && title.length() > 0 ? title : getString(R.string.image_caption));
             cap.setTextColor(getColor(R.color.muted));
             cap.setTextSize(11);
-            cap.setGravity(Gravity.RIGHT);
-            cap.setPadding(0, Ui.dp(this, 6), 0, 0);
+            cap.setGravity(Gravity.START);
+            cap.setPaddingRelative(0, Ui.dp(this, 6), 0, 0);
             msgs.addView(cap);
             scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
         } catch (Exception e) { sysLine(getString(R.string.image_failed)); }
@@ -643,14 +649,14 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackgroundResource(R.drawable.bg_card);
-        box.setPadding(Ui.dp(this, 18), Ui.dp(this, 14), Ui.dp(this, 18), Ui.dp(this, 12));
+        box.setPaddingRelative(Ui.dp(this, 18), Ui.dp(this, 14), Ui.dp(this, 18), Ui.dp(this, 12));
 
         TextView title = new TextView(this);
         title.setText(R.string.att_title);
         title.setTextColor(getColor(R.color.ink));
         title.setTextSize(14);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setGravity(Gravity.RIGHT);
+        title.setGravity(Gravity.START);
         box.addView(title);
 
         TextView pic = sheetRow(getString(R.string.att_image));
@@ -687,7 +693,7 @@ public class MainActivity extends Activity {
         t.setText(label);
         t.setTextColor(getColor(R.color.ink));
         t.setTextSize(14);
-        t.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        t.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         t.setMinHeight(Ui.dp(this, 46));
         t.setClickable(true);
         return t;
@@ -726,12 +732,12 @@ public class MainActivity extends Activity {
     private View chip(final Files.Att a, boolean removable) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(getColor(R.color.bubble_in));
         bg.setCornerRadius(Ui.dp(this, 18));
         row.setBackground(bg);
-        row.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
+        row.setPaddingRelative(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
 
         if (a.thumb != null) {
             ImageView iv = new ImageView(this);
@@ -756,13 +762,13 @@ public class MainActivity extends Activity {
         name.setTextSize(12);
         name.setMaxLines(1);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        name.setGravity(Gravity.RIGHT);
+        name.setGravity(Gravity.START);
         col.addView(name);
         TextView meta = new TextView(this);
         meta.setText(Files.size(a.size));
         meta.setTextColor(getColor(R.color.muted));
         meta.setTextSize(10);
-        meta.setGravity(Gravity.RIGHT);
+        meta.setGravity(Gravity.START);
         col.addView(meta);
         row.addView(col, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -772,7 +778,7 @@ public class MainActivity extends Activity {
             x.setText("✕");
             x.setTextColor(getColor(R.color.muted));
             x.setTextSize(12);
-            x.setPadding(Ui.dp(this, 10), Ui.dp(this, 2), Ui.dp(this, 4), Ui.dp(this, 2));
+            x.setPaddingRelative(Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 10), Ui.dp(this, 2));
             x.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { pending.remove(a); renderAttachBar(); }
             });
@@ -790,12 +796,12 @@ public class MainActivity extends Activity {
         if (sent == null || sent.isEmpty()) return;
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.RIGHT);
-        row.setPadding(0, Ui.dp(this, 6), 0, 0);
+        row.setGravity(Gravity.START);
+        row.setPaddingRelative(0, Ui.dp(this, 6), 0, 0);
         for (Files.Att a : sent) row.addView(chip(a, false));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        p.gravity = Gravity.RIGHT;
+        p.gravity = Ui.own();
         msgs.addView(row, p);
     }
 
@@ -821,14 +827,14 @@ public class MainActivity extends Activity {
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextSize(Ui.bubbleSp(this));
-        t.setGravity(Gravity.RIGHT);
+        t.setGravity(Gravity.START);
         t.setLineSpacing(Ui.dp(this, 3), 1f);
         GradientDrawable g = new GradientDrawable();
         g.setColor(getColor(R.color.brown));
         g.setCornerRadius(Ui.dp(this, 20));
         t.setBackground(g);
         t.setTextColor(getColor(R.color.ground));
-        t.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
+        t.setPaddingRelative(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         t.setTag("msg");
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { beginEdit(index); }
@@ -836,14 +842,14 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin = Ui.dp(this, 10);
-        p.gravity = Gravity.RIGHT;
+        p.gravity = Ui.own();
         msgs.addView(t, p);
 
         // The small line under his own message: the time, and «اتقرت» once the answer began.
         LinearLayout line = new LinearLayout(this);
         line.setOrientation(LinearLayout.HORIZONTAL);
-        line.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        line.setPadding(0, Ui.dp(this, 4), Ui.dp(this, 4), 0);
+        line.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        line.setPaddingRelative(Ui.dp(this, 4), Ui.dp(this, 4), 0, 0);
         ImageView tick = new ImageView(this);
         tick.setImageResource(R.drawable.ic_check);
         line.addView(tick, new LinearLayout.LayoutParams(Ui.dp(this, 12), Ui.dp(this, 12)));
@@ -851,11 +857,11 @@ public class MainActivity extends Activity {
         r.setText(clock());
         r.setTextColor(getColor(R.color.receipt));
         r.setTextSize(11);
-        r.setPadding(Ui.dp(this, 5), 0, 0, 0);
+        r.setPaddingRelative(0, 0, Ui.dp(this, 5), 0);
         line.addView(r);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.gravity = Gravity.RIGHT;
+        lp.gravity = Ui.own();
         msgs.addView(line, lp);
         lastReceipt = r;
         scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
@@ -865,13 +871,13 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackgroundResource(R.drawable.bg_bubble_in);
-        box.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
+        box.setPaddingRelative(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         box.setTag("msg");
         Markdown.render(this, box, text);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin = Ui.dp(this, 10);
-        p.gravity = Gravity.LEFT;
+        p.gravity = Ui.other();
         msgs.addView(box, p);
         scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
     }
@@ -882,7 +888,7 @@ public class MainActivity extends Activity {
         t.setTextSize(12);
         t.setTextColor(getColor(R.color.muted));
         t.setGravity(Gravity.CENTER);
-        t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
+        t.setPaddingRelative(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
         msgs.addView(t);
     }
 
@@ -1072,6 +1078,6 @@ public class MainActivity extends Activity {
         int h = c.get(java.util.Calendar.HOUR_OF_DAY);
         int h12 = h % 12;
         if (h12 == 0) h12 = 12;
-        return h12 + ":" + String.format("%02d", c.get(java.util.Calendar.MINUTE)) + " " + (h < 12 ? "ص" : "م");
+        return h12 + ":" + String.format("%02d", c.get(java.util.Calendar.MINUTE)) + " " + (h < 12 ? Lang.t(R.string.time_am) : Lang.t(R.string.time_pm));
     }
 }

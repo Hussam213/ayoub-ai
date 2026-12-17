@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AYOUB Ai</string>
+    <string name="app_name">Aybo</string>
     <string name="hint">اكتب رسالتك…</string>
     <string name="send">إرسال</string>
     <string name="greet">إزيك</string>

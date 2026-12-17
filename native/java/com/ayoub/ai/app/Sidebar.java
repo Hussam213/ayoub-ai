@@ -73,7 +73,7 @@ final class Sidebar {
         panel = build(pick);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width(),
             ViewGroup.LayoutParams.MATCH_PARENT);
-        lp.gravity = Gravity.RIGHT;             // the reading edge in Arabic
+        lp.gravity = Gravity.START;             // the reading edge in Arabic
         layer.addView(panel, lp);
     }
 
@@ -139,7 +139,7 @@ final class Sidebar {
         // rounded on the side that faces the chat: top-left and bottom-left in Arabic
         bg.setCornerRadii(new float[] { r, r, 0, 0, 0, 0, r, r });
         p.setBackground(bg);
-        p.setPadding(Ui.dp(act, 16), Ui.dp(act, 28), Ui.dp(act, 16), Ui.dp(act, 16));
+        p.setPaddingRelative(Ui.dp(act, 16), Ui.dp(act, 28), Ui.dp(act, 16), Ui.dp(act, 16));
         p.setElevation(Ui.dp(act, 18));
 
         p.addView(header());
@@ -154,8 +154,8 @@ final class Sidebar {
         search = new EditText(act);
         search.setSingleLine(true);
         search.setBackgroundColor(0x00000000);
-        search.setPadding(Ui.dp(act, 52), 0, Ui.dp(act, 16), 0);
-        search.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        search.setPaddingRelative(Ui.dp(act, 16), 0, Ui.dp(act, 52), 0);
+        search.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         search.setTextColor(act.getColor(R.color.ink));
         search.setTextSize(13);
         search.setInputType(InputType.TYPE_CLASS_TEXT);
@@ -168,7 +168,7 @@ final class Sidebar {
         hint.setText(R.string.conv_search);
         hint.setTextColor(act.getColor(R.color.muted));
         hint.setTextSize(13);
-        hint.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        hint.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         hint.setClickable(false);
         hint.setFocusable(false);
         FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(
@@ -179,7 +179,7 @@ final class Sidebar {
         ImageView lens = new ImageView(act);
         lens.setImageResource(R.drawable.ic_search);
         FrameLayout.LayoutParams lp2 = new FrameLayout.LayoutParams(Ui.dp(act, 15), Ui.dp(act, 15));
-        lp2.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
+        lp2.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
         lp2.setMarginEnd(Ui.dp(act, 15));
         field.addView(lens, lp2);
         search.addTextChangedListener(new android.text.TextWatcher() {
@@ -203,7 +203,7 @@ final class Sidebar {
         sc.setVerticalScrollBarEnabled(false);
         list = new LinearLayout(act);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(0, Ui.dp(act, 2), 0, Ui.dp(act, 2));
+        list.setPaddingRelative(0, Ui.dp(act, 2), 0, Ui.dp(act, 2));
         sc.addView(list);
         p.addView(sc, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -227,8 +227,8 @@ final class Sidebar {
         build.setText(act.getString(R.string.drawer_version, Ui.version(act)));
         build.setTextColor(act.getColor(R.color.muted));
         build.setTextSize(11);
-        build.setGravity(Gravity.RIGHT);
-        build.setPadding(0, Ui.dp(act, 6), 0, 0);
+        build.setGravity(Gravity.START);
+        build.setPaddingRelative(0, Ui.dp(act, 6), 0, 0);
         p.addView(build);
         return p;
     }
@@ -237,7 +237,7 @@ final class Sidebar {
     private View voiceRow(final Pick pick) {
         LinearLayout r = new LinearLayout(act);
         r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        r.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(Ui.dp(act, 48));
         r.setClickable(true);
         TypedValue tv = new TypedValue();
@@ -252,7 +252,7 @@ final class Sidebar {
         t.setText(R.string.voice_mode);
         t.setTextColor(act.getColor(R.color.ink));
         t.setTextSize(15);
-        t.setGravity(Gravity.RIGHT);
+        t.setGravity(Gravity.START);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tp.setMarginStart(Ui.dp(act, 14));
@@ -282,8 +282,8 @@ final class Sidebar {
     private View header() {
         LinearLayout h = new LinearLayout(act);
         h.setOrientation(LinearLayout.HORIZONTAL);
-        h.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        h.setPadding(0, 0, 0, Ui.dp(act, 4));
+        h.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        h.setPaddingRelative(0, 0, 0, Ui.dp(act, 4));
 
         ImageView mark = new ImageView(act);
         mark.setImageResource(R.drawable.ic_mark);
@@ -297,11 +297,11 @@ final class Sidebar {
         h.addView(col, cp);
 
         TextView name = new TextView(act);
-        name.setText(R.string.app_name);
+        name.setText(R.string.wordmark);
         name.setTextColor(act.getColor(R.color.brown));
         name.setTextSize(16);
         name.setTypeface(Typeface.DEFAULT_BOLD);
-        name.setGravity(Gravity.RIGHT);
+        name.setGravity(Gravity.START);
         col.addView(name);
 
         String mail = Auth.prefs(act).getString("lastEmail", "");
@@ -309,8 +309,8 @@ final class Sidebar {
         sub.setText(mail.length() > 0 ? mail : act.getString(R.string.set_signed_in));
         sub.setTextColor(act.getColor(R.color.muted));
         sub.setTextSize(11);
-        sub.setGravity(Gravity.RIGHT);
-        sub.setPadding(0, Ui.dp(act, 2), 0, 0);
+        sub.setGravity(Gravity.START);
+        sub.setPaddingRelative(0, Ui.dp(act, 2), 0, 0);
         sub.setMaxLines(1);
         sub.setEllipsize(TextUtils.TruncateAt.END);
         col.addView(sub);
@@ -331,7 +331,7 @@ final class Sidebar {
             empty.setTextColor(act.getColor(R.color.muted));
             empty.setTextSize(12);
             empty.setGravity(Gravity.CENTER);
-            empty.setPadding(Ui.dp(act, 8), Ui.dp(act, 22), Ui.dp(act, 8), Ui.dp(act, 8));
+            empty.setPaddingRelative(Ui.dp(act, 8), Ui.dp(act, 22), Ui.dp(act, 8), Ui.dp(act, 8));
             list.addView(empty);
             return;
         }
@@ -345,9 +345,9 @@ final class Sidebar {
     private View convRow(final Chats.Conv c) {
         LinearLayout r = new LinearLayout(act);
         r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        r.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(Ui.dp(act, 54));
-        r.setPadding(0, Ui.dp(act, 4), 0, Ui.dp(act, 4));
+        r.setPaddingRelative(0, Ui.dp(act, 4), 0, Ui.dp(act, 4));
 
         LinearLayout col = new LinearLayout(act);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -361,7 +361,7 @@ final class Sidebar {
         t.setTextSize(13.5f);
         t.setMaxLines(1);
         t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setGravity(Gravity.RIGHT);
+        t.setGravity(Gravity.START);
         col.addView(t);
 
         String meta = when(c.at);
@@ -371,8 +371,8 @@ final class Sidebar {
         s.setText(meta);
         s.setTextColor(act.getColor(R.color.muted));
         s.setTextSize(10.5f);
-        s.setGravity(Gravity.RIGHT);
-        s.setPadding(0, Ui.dp(act, 2), 0, 0);
+        s.setGravity(Gravity.START);
+        s.setPaddingRelative(0, Ui.dp(act, 2), 0, 0);
         col.addView(s);
 
         TextView more = new TextView(act);
@@ -407,7 +407,7 @@ final class Sidebar {
             int h = then.get(java.util.Calendar.HOUR_OF_DAY);
             int h12 = h % 12;
             if (h12 == 0) h12 = 12;
-            return h12 + ":" + String.format("%02d", then.get(java.util.Calendar.MINUTE)) + " " + (h < 12 ? "ص" : "م");
+            return h12 + ":" + String.format("%02d", then.get(java.util.Calendar.MINUTE)) + " " + (h < 12 ? Lang.t(R.string.time_am) : Lang.t(R.string.time_pm));
         }
         now.add(java.util.Calendar.DAY_OF_YEAR, -1);
         boolean yesterday = then.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR)
@@ -452,8 +452,8 @@ final class Sidebar {
         field.setText(c.title);
         field.setSingleLine(true);
         field.setBackgroundResource(R.drawable.bg_pill_white);
-        field.setPadding(Ui.dp(act, 14), 0, Ui.dp(act, 14), 0);
-        field.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        field.setPaddingRelative(Ui.dp(act, 14), 0, Ui.dp(act, 14), 0);
+        field.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         field.setTextColor(act.getColor(R.color.ink));
         field.setTextSize(14);
         box.addView(field, new LinearLayout.LayoutParams(
@@ -492,14 +492,14 @@ final class Sidebar {
         sheetBox = box;
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackgroundResource(R.drawable.bg_card);
-        box.setPadding(Ui.dp(act, 18), Ui.dp(act, 16), Ui.dp(act, 18), Ui.dp(act, 10));
+        box.setPaddingRelative(Ui.dp(act, 18), Ui.dp(act, 16), Ui.dp(act, 18), Ui.dp(act, 10));
 
         TextView t = new TextView(act);
         t.setText(title);
         t.setTextColor(act.getColor(R.color.ink));
         t.setTextSize(14);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setGravity(Gravity.RIGHT);
+        t.setGravity(Gravity.START);
         t.setMaxLines(2);
         t.setEllipsize(TextUtils.TruncateAt.END);
         box.addView(t);
@@ -513,7 +513,7 @@ final class Sidebar {
         t.setText(label);
         t.setTextColor(act.getColor(R.color.ink));
         t.setTextSize(14);
-        t.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        t.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         t.setMinHeight(Ui.dp(act, 44));
         t.setClickable(true);
         t.setOnClickListener(click);
@@ -525,7 +525,7 @@ final class Sidebar {
     private View row(int icon, String label, View.OnClickListener click) {
         LinearLayout r = new LinearLayout(act);
         r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        r.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(Ui.dp(act, 48));
         r.setClickable(true);
         TypedValue tv = new TypedValue();
@@ -540,7 +540,7 @@ final class Sidebar {
         t.setText(label);
         t.setTextColor(act.getColor(R.color.ink));
         t.setTextSize(15);
-        t.setGravity(Gravity.RIGHT);
+        t.setGravity(Gravity.START);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tp.setMarginStart(Ui.dp(act, 14));

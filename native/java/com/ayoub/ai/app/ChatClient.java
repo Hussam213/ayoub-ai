@@ -137,7 +137,7 @@ final class ChatClient {
                 String raw = read(c.getErrorStream());
                 String msg = "";
                 try { msg = new JSONObject(raw).optString("msg"); } catch (Exception e) { }
-                if (code != 401) sink.onError(msg.length() > 0 ? msg : ("مش قادر أرد دلوقتي (" + code + ")"));
+                if (code != 401) sink.onError(msg.length() > 0 ? msg : Lang.t(R.string.chat_err_reply, code));
                 return code;
             }
             BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
@@ -152,7 +152,7 @@ final class ChatClient {
                 if (stopped) return 200;
                 if (j.has("t")) sink.onText(j.optString("t"));
                 if (j.has("shot")) sink.onImage(j.optString("shot"));
-                if (j.has("error")) { sink.onError(j.optString("msg", "حصلت مشكلة")); return 200; }
+                if (j.has("error")) { sink.onError(j.optString("msg", Lang.t(R.string.chat_err_problem))); return 200; }
                 if (j.has("done")) sawDone = true;
             }
             r.close();
@@ -165,7 +165,7 @@ final class ChatClient {
             if (!stopped) sink.onCut();
             return 0;
         } catch (Exception e) {
-            if (!stopped) sink.onError("مش قادر أوصل للسيرفر. اتأكد من النت.");
+            if (!stopped) sink.onError(Lang.t(R.string.chat_err_offline));
             return -1;
         } finally {
             live = null;
