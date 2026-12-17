@@ -474,4 +474,34 @@ public class MainActivity extends Activity {
         greeting();
         inspiration();
     }
+
+    // ---- leaving the app ----------------------------------------------------
+    // At the chat, back asks once and a second press leaves. Any other touch or key cancels the
+    // question, so nothing is ever half-armed. Every other screen keeps the ordinary stack: the
+    // settings screen returns to the chat, and each way into signing in returns to the chooser,
+    // which is what the on-screen arrow does too.
+
+    private long backAt;
+
+    @Override public void onBackPressed() {
+        long now = System.currentTimeMillis();
+        if (backAt > 0 && now - backAt < 2500) {
+            backAt = 0;
+            super.onBackPressed();
+            return;
+        }
+        backAt = now;
+        android.widget.Toast.makeText(this, R.string.back_ask, android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) backAt = 0;
+        return super.dispatchTouchEvent(e);
+    }
+
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN
+            && e.getKeyCode() != android.view.KeyEvent.KEYCODE_BACK) backAt = 0;
+        return super.dispatchKeyEvent(e);
+    }
 }
