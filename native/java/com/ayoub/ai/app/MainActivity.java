@@ -83,20 +83,6 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { fresh(); }
         });
 
-        setActive(R.id.navChat);
-        findViewById(R.id.navChat).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { scroll.smoothScrollTo(0, 0); }
-        });
-        findViewById(R.id.navNew).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { fresh(); }
-        });
-        findViewById(R.id.navSettings).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, SettingsActivity.class)); }
-        });
-        findViewById(R.id.navVault).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, VaultActivity.class)); }
-        });
-
         fresh();
         String ask = getIntent() != null ? getIntent().getStringExtra("ask") : null;
         if (ask != null && ask.length() > 0) { input.setText(ask); input.setSelection(ask.length()); }
@@ -393,22 +379,6 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    /** One nav item reads as current: full brown, the others dimmed. */
-    private void setActive(int id) {
-        int[] all = { R.id.navChat, R.id.navNew, R.id.navVault, R.id.navSettings };
-        for (int each : all) {
-            View item = findViewById(each);
-            if (item == null) continue;
-            float a = each == id ? 1f : 0.55f;
-            View icon = item.findViewById(android.R.id.icon);
-            if (icon == null && item instanceof android.view.ViewGroup) {
-                android.view.ViewGroup g = (android.view.ViewGroup) item;
-                if (g.getChildCount() > 0) icon = g.getChildAt(0);
-            }
-            if (icon != null) icon.setAlpha(a);
-        }
-    }
-
     private void sysLine(String text) {
         TextView t = new TextView(this);
         t.setText(text);
@@ -422,6 +392,10 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         checkUpdate();   // a build published while he was away shows up when he comes back
+        if (Auth.prefs(this).getBoolean("freshChat", false)) {
+            Auth.prefs(this).edit().putBoolean("freshChat", false).apply();
+            resetChat();
+        }
         if (Auth.prefs(this).getBoolean("clearChat", false)) {
             Auth.prefs(this).edit().putBoolean("clearChat", false).apply();
             resetChat();

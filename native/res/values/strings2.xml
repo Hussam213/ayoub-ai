@@ -95,4 +95,6 @@
     <string name="search_hint">دوّر في المحادثة</string>
     <string name="read_at">اتقرت</string>
     <string name="back_ask">دوس رجوع تاني لو عايز تخرج</string>
+    <string name="hub_new">محادثة جديدة</string>
+    <string name="hub_vault">الخزنة</string>
 </resources>

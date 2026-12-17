@@ -36,6 +36,7 @@ public class SettingsActivity extends Activity {
     private void paint() {
         box.removeAllViews();
         identity();
+        doors();
         account();
         preferences();
         conversation();
@@ -61,6 +62,22 @@ public class SettingsActivity extends Activity {
         np.topMargin = Ui.dp(this, 10);
         np.bottomMargin = Ui.dp(this, 6);
         box.addView(name, np);
+    }
+
+    /** What the tab bar used to do, now one card in the hub. */
+    private void doors() {
+        LinearLayout g = group();
+        row(g, R.drawable.ic_pen, getString(R.string.hub_new), null, false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Auth.prefs(SettingsActivity.this).edit().putBoolean("freshChat", true).apply();
+                finish();
+            }
+        });
+        row(g, R.drawable.ic_lock, getString(R.string.hub_vault), null, true, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(SettingsActivity.this, VaultActivity.class));
+            }
+        });
     }
 
     private void account() {

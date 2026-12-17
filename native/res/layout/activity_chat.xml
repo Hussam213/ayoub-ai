@@ -84,26 +84,6 @@
                 android:textColor="#FCF5E5" android:textSize="20sp"/>
         </LinearLayout>
 
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:paddingTop="6dp" android:paddingBottom="10dp"
-            android:baselineAligned="false">
-            <LinearLayout android:id="@+id/navChat" style="@style/NavItem">
-                <ImageView style="@style/NavIcon" android:src="@drawable/ic_chat"/>
-                <TextView style="@style/NavLabel" android:text="@string/nav_chat"/>
-            </LinearLayout>
-            <LinearLayout android:id="@+id/navNew" style="@style/NavItem">
-                <ImageView style="@style/NavIcon" android:src="@drawable/ic_pen"/>
-                <TextView style="@style/NavLabel" android:text="@string/nav_new"/>
-            </LinearLayout>
-            <LinearLayout android:id="@+id/navVault" style="@style/NavItem">
-                <ImageView style="@style/NavIcon" android:src="@drawable/ic_lock"/>
-                <TextView style="@style/NavLabel" android:text="@string/nav_vault"/>
-            </LinearLayout>
-            <LinearLayout android:id="@+id/navSettings" style="@style/NavItem">
-                <ImageView style="@style/NavIcon" android:src="@drawable/ic_gear"/>
-                <TextView style="@style/NavLabel" android:text="@string/nav_settings"/>
-            </LinearLayout>
-        </LinearLayout>
     </LinearLayout>
 </FrameLayout>
 </LinearLayout>
