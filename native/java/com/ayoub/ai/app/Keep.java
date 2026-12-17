@@ -11,8 +11,8 @@ import java.io.InputStream;
 
 /**
  * What the app keeps on the phone: the files he sends and the pictures the app draws, so an old
- * conversation still shows its cards and pictures after a restart. The whole store is capped, and
- * the oldest things go first when the cap is reached.
+ * conversation still shows its cards and pictures after a restart. The store is capped, and the app
+ * never deletes anything by itself: when the cap is reached he is asked first.
  */
 final class Keep {
 
@@ -42,28 +42,25 @@ final class Keep {
             FileOutputStream out = new FileOutputStream(f);
             out.write(raw);
             out.close();
-            trim(c);
             return f.getAbsolutePath();
         } catch (Exception e) { return ""; }
     }
 
-    /** A drawn picture: kept as JPEG, downscaled when it is bigger than a phone needs. */
-    static String saveImage(Context c, String convId, byte[] raw) {
-        if (raw == null || raw.length == 0) return "";
+    /** A picture as it will be kept: downscaled and JPEG when it is bigger than a phone needs. */
+    static byte[] shrink(byte[] raw) {
+        if (raw == null || raw.length == 0) return null;
         try {
             Bitmap bm = BitmapFactory.decodeByteArray(raw, 0, raw.length);
-            if (bm == null) return "";
+            if (bm == null) return raw;
             int max = 1600;
-            if (bm.getWidth() > max || bm.getHeight() > max || raw.length > 900 * 1024) {
-                float scale = Math.min(1f, Math.min((float) max / bm.getWidth(), (float) max / bm.getHeight()));
-                Bitmap small = Bitmap.createScaledBitmap(bm,
-                    Math.max(1, Math.round(bm.getWidth() * scale)), Math.max(1, Math.round(bm.getHeight() * scale)), true);
-                ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                small.compress(Bitmap.CompressFormat.JPEG, 82, bo);
-                return save(c, convId, bo.toByteArray(), "picture.jpg");
-            }
-            return save(c, convId, raw, "picture.jpg");
-        } catch (Exception e) { return ""; }
+            if (bm.getWidth() <= max && bm.getHeight() <= max && raw.length <= 900 * 1024) return raw;
+            float scale = Math.min(1f, Math.min((float) max / bm.getWidth(), (float) max / bm.getHeight()));
+            Bitmap small = Bitmap.createScaledBitmap(bm,
+                Math.max(1, Math.round(bm.getWidth() * scale)), Math.max(1, Math.round(bm.getHeight() * scale)), true);
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            small.compress(Bitmap.CompressFormat.JPEG, 82, bo);
+            return bo.toByteArray();
+        } catch (Exception e) { return raw; }
     }
 
     static byte[] bytes(String path) {
@@ -82,19 +79,32 @@ final class Keep {
 
     static boolean exists(String path) { return bytes(path) != null; }
 
-    /** Oldest first until the store is back under the cap. */
-    static void trim(Context c) {
+    /** How much is kept right now. */
+    static long total(Context c) {
+        long sum = 0;
+        File[] all = dir(c).listFiles();
+        if (all != null) for (File f : all) sum += f.length();
+        return sum;
+    }
+
+    /** Whether one more file of this size still fits. A file bigger than the whole cap never does. */
+    static boolean fits(Context c, long size) {
+        return size > 0 && size <= CAP && total(c) + size <= CAP;
+    }
+
+    /** Makes room for one more file, oldest first. Only ever called after he said yes. */
+    static void trimTo(Context c, long size) {
         try {
             File[] all = dir(c).listFiles();
             if (all == null) return;
             long total = 0;
             for (File f : all) total += f.length();
-            if (total <= CAP) return;
+            if (total + size <= CAP) return;
             java.util.Arrays.sort(all, new java.util.Comparator<File>() {
                 @Override public int compare(File a, File b) { return Long.compare(a.lastModified(), b.lastModified()); }
             });
             for (File f : all) {
-                if (total <= CAP) break;
+                if (total + size <= CAP) break;
                 long len = f.length();
                 if (f.delete()) total -= len;
             }

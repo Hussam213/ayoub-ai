@@ -210,4 +210,14 @@
     <string name="keep_clear">Clear saved files</string>
     <string name="keep_clear_sub">Pictures and files the app kept; the conversations are untouched</string>
     <string name="keep_cleared">Saved files cleared</string>
+    <string name="keep_full_title">Saved files</string>
+    <string name="keep_full_body">The space set aside for saved files is full. Delete the oldest files so the new one can be kept?</string>
+    <string name="keep_full_yes">Delete the oldest</string>
+    <string name="keep_full_no">Not now</string>
+    <string name="update_getting">Downloading the update…</string>
+    <string name="update_percent">Downloading the update… %1$d%%</string>
+    <string name="update_failed">The download did not finish, your version keeps working. Try again.</string>
+    <string name="update_allow">Allow Aybo to install unknown apps on the page that opens, then come back and I will finish on my own.</string>
+    <string name="update_not_allowed">The permission is still off, so I cannot install the update.</string>
+    <string name="keep_too_big">This file is bigger than the space for saved files, so it stays in the chat only.</string>
 </resources>

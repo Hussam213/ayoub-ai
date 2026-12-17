@@ -2,7 +2,7 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#D1FFFFFF"/>
+            <solid android:color="@color/frost_scrim"/>
         </shape>
     </item>
     <item android:top="0dp" android:bottom="0dp">

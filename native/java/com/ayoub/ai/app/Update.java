@@ -31,6 +31,7 @@ final class Update {
     private static volatile boolean dismissed;
     private static volatile int known;          // the published code, once fetched in this process
     private static volatile String apk = "";
+    private static volatile String sha = "";   // the published hash, checked before anything is installed
 
     private static final String CHANNEL = "updates";
     static final int REQ_NOTIFY = 31;
@@ -42,7 +43,7 @@ final class Update {
     static boolean dismissed() { return dismissed; }
 
     /** Pins the answer so a render never waits on the network. Tests only. */
-    static void pin(int code, String link) { known = code; apk = link == null ? "" : link; }
+    static void pin(int code, String link) { known = code; apk = link == null ? "" : link; sha = ""; }
 
     static void dismiss() { dismissed = true; }
 
@@ -115,6 +116,8 @@ final class Update {
 
     interface Got { void on(int code, String apk); }
 
+    static String sha() { return sha; }
+
     /** Fetched once per process, off the main thread, on a short leash. */
     static void check(final Context c, final Got got) {
         if (known > 0) {
@@ -125,6 +128,7 @@ final class Update {
             HttpURLConnection h = null;
             int code = 0;
             String link = "";
+            String published = "";
             try {
                 h = (HttpURLConnection) new URL(VERSION).openConnection();
                 h.setConnectTimeout(6000);
@@ -139,13 +143,14 @@ final class Update {
                     JSONObject j = new JSONObject(b.toString());
                     code = j.optInt("versionCode", 0);
                     link = j.optString("apk", "");
+                    published = j.optString("sha256", "");
                 }
             } catch (Throwable t) {
                 // A check that fails is not news: nothing is said about it, ever.
             } finally {
                 if (h != null) h.disconnect();
             }
-            if (code > 0) { known = code; apk = link; }
+            if (code > 0) { known = code; apk = link; sha = published; }
             final int fCode = code;
             final String fLink = link;
             if (got != null) {

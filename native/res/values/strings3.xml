@@ -47,4 +47,14 @@
     <string name="keep_clear">امسح الملفات المحفوظة</string>
     <string name="keep_clear_sub">الصور والملفات اللي التطبيق حافظها، المحادثات مش هتتأثر</string>
     <string name="keep_cleared">اتمسحت الملفات المحفوظة</string>
+    <string name="keep_full_title">الملفات المحفوظة</string>
+    <string name="keep_full_body">المساحة المخصصة للملفات المحفوظة وصلت الحد. أمسح أقدم الملفات عشان أحفظ الجديد؟</string>
+    <string name="keep_full_yes">امسح الأقدم</string>
+    <string name="keep_full_no">مش دلوقتي</string>
+    <string name="update_getting">بنزّل التحديث…</string>
+    <string name="update_percent">بنزّل التحديث… %1$d%%</string>
+    <string name="update_failed">التنزيل مكملش، النسخة اللي عندك شغالة زي ما هي. جرّب تاني.</string>
+    <string name="update_allow">فعّل لأيـبو «تثبيت تطبيقات غير معروفة» من الإعدادات اللي هتفتح، وأرجع وأنا هكمّل لوحدي.</string>
+    <string name="update_not_allowed">لسه الإذن مقفول، من غير إذن التثبيت مش هقدر أثبّت التحديث.</string>
+    <string name="keep_too_big">الملف أكبر من المساحة المخصصة للملفات المحفوظة، فهيفضل في الشات بس.</string>
 </resources>

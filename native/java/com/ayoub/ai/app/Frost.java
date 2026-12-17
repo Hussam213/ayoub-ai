@@ -15,8 +15,10 @@ import android.view.View;
  * consolation prize — it is what a Go edition phone shows, so it is designed to stand on its own.
  */
 final class Frost {
-    private static final int SCRIM = 0xD1FFFFFF;   // white at 82%
-    private static final float RADIUS = 22f;
+    // Fogged, not clear: enough blur and scrim that what passes under is a soft shape rather than
+    // text fighting the icons. Choosing between more and less, more is the right side to err on.
+    // The scrim comes from the theme, so the fog is white by day and dark at night.
+    private static final float RADIUS = 34f;
 
     static void apply(final View panel, final View behind) {
         if (panel == null || behind == null) return;
@@ -43,7 +45,7 @@ final class Frost {
             android.graphics.RecordingCanvas rc = node.beginRecording();
             rc.drawBitmap(snap, 0f, 0f, null);
             node.endRecording();
-            panel.setBackground(new Layer(node));
+            panel.setBackground(new Layer(node, panel.getContext().getColor(R.color.frost_scrim)));
         } catch (Throwable t) {
             // Any device that cannot do this keeps the scrim, which is the designed fallback.
             panel.setBackgroundResource(R.drawable.bg_frost);
@@ -53,10 +55,11 @@ final class Frost {
     /** The blurred snapshot, with the cream scrim on top so text contrast never depends on content. */
     private static final class Layer extends Drawable {
         private final RenderNode node;
-        Layer(RenderNode n) { node = n; }
+        private final int scrim;
+        Layer(RenderNode n, int s) { node = n; scrim = s; }
         @Override public void draw(Canvas c) {
             c.drawRenderNode(node);
-            c.drawColor(SCRIM);
+            c.drawColor(scrim);
         }
         @Override public void setAlpha(int alpha) { }
         @Override public void setColorFilter(android.graphics.ColorFilter cf) { }

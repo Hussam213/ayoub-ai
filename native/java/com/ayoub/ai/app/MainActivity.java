@@ -3,6 +3,8 @@ package com.ayoub.ai.app;
 import android.content.Context;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -37,6 +39,12 @@ public class MainActivity extends Activity {
     private View greetCard, inspHead, inspRow;
     private Sidebar side;
     private String convId = "";
+    private boolean downloading = false;     // one download at a time
+    private String pendingUpdate = "";       // the link he asked for before granting the install
+    /** Whether this message's files may be kept, and whether he already said no in this run. */
+    private boolean storeOk = true;
+    private boolean keepDeclined = false;
+    private AlertDialog keepDialog;
 
     private long lastChunk;
     private TextView lastReceipt;
@@ -164,6 +172,17 @@ public class MainActivity extends Activity {
             }
         });
         frostHeader = header; frostBottom = bottom;
+        // At rest the first message starts below the header, whatever height it takes on this
+        // screen: the padding follows the measured header, not a number guessed in the layout.
+        header.post(new Runnable() { @Override public void run() {
+            int h = header.getHeight();
+            if (h <= 0) return;
+            int pad = h + Ui.dp(MainActivity.this, 14);
+            if (scroll.getPaddingTop() != pad) {
+                scroll.setPadding(scroll.getPaddingLeft(), pad, scroll.getPaddingRight(), scroll.getPaddingBottom());
+            }
+            Frost.refresh(header, scroll);
+        }});
     }
 
     private View frostHeader, frostBottom;
@@ -284,6 +303,53 @@ public class MainActivity extends Activity {
         final String typed = input.getText().toString().trim();
         if (typed.length() == 0 && pending.isEmpty()) return;
         final List<Files.Att> sending = new ArrayList<Files.Att>(pending);
+        long need = 0;
+        for (Files.Att a : sending) need += rawSize(a);
+        if (need > 0 && !Keep.fits(this, need)) {
+            askKeep(need, new Runnable() { @Override public void run() { deliver(typed, sending); } });
+            return;
+        }
+        storeOk = true;
+        deliver(typed, sending);
+    }
+
+    /** Room for these files? Asks him once, and deletes nothing unless he says yes. */
+    private void askKeep(final long need, final Runnable after) {
+        if (need > Keep.CAP) { storeOk = false; sysLine(getString(R.string.keep_too_big)); after.run(); return; }
+        if (keepDeclined) { storeOk = false; after.run(); return; }
+        storeOk = false;
+        keepDialog = new AlertDialog.Builder(this)
+            .setTitle(R.string.keep_full_title)
+            .setMessage(R.string.keep_full_body)
+            .setPositiveButton(R.string.keep_full_yes, new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    Keep.trimTo(MainActivity.this, need);
+                    storeOk = true;
+                    after.run();
+                }
+            })
+            .setNegativeButton(R.string.keep_full_no, new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    keepDeclined = true;
+                    storeOk = false;
+                    after.run();
+                }
+            })
+            .create();
+        keepDialog.show();
+    }
+
+    /** The bytes one attachment will take on the phone. */
+    private long rawSize(Files.Att a) {
+        try {
+            if (a.data != null && a.data.length() > 0) return a.data.length() * 3L / 4L;
+            if (a.path != null && a.path.length() > 0) return new java.io.File(a.path).length();
+        } catch (Exception ignored) { }
+        return 0;
+    }
+
+    /** The message itself, once the room it needs is settled. */
+    private void deliver(final String typed, final List<Files.Att> sending) {
         pending.clear();
         renderAttachBar();
         input.setText("");
@@ -294,7 +360,7 @@ public class MainActivity extends Activity {
             : getString(R.string.att_default, sending.get(0).name);
         StringBuilder wire = new StringBuilder(shown);
         for (Files.Att a : sending) wire.append(Files.words(a));
-        String kept = keepAttachments(sending);
+        String kept = storeOk ? keepAttachments(sending) : "";
         history.add(new String[] { "user", shown, kept });
         Chats.append(this, convId, "user", shown, kept);
         bubble(shown, true);
@@ -317,10 +383,13 @@ public class MainActivity extends Activity {
                     live = null;
                     if (base64 == null) { sysLine(error == null ? getString(R.string.draw_failed) : error); return; }
                     addImage(base64, getString(R.string.draw_caption));
-                    String kept = picJson(Keep.saveImage(MainActivity.this, convId,
-                        android.util.Base64.decode(base64, android.util.Base64.DEFAULT)));
-                    Chats.append(MainActivity.this, convId, "assistant", getString(R.string.draw_caption), kept);
-                    history.add(new String[] { "assistant", getString(R.string.draw_caption), kept });
+                    final byte[] data = Keep.shrink(android.util.Base64.decode(base64, android.util.Base64.DEFAULT));
+                    if (data != null && !Keep.fits(MainActivity.this, data.length)) {
+                        askKeep(data.length, new Runnable() { @Override public void run() { storePic(data); } });
+                        return;
+                    }
+                    storeOk = true;
+                    storePic(data);
                 }});
             }
         });
@@ -901,6 +970,14 @@ public class MainActivity extends Activity {
         return arr.toString();
     }
 
+    /** Notes a drawn picture in the conversation, with its copy when there was room for one. */
+    private void storePic(byte[] data) {
+        String kept = "";
+        if (storeOk && data != null && data.length > 0) kept = picJson(Keep.save(this, convId, data, "picture.jpg"));
+        Chats.append(this, convId, "assistant", getString(R.string.draw_caption), kept);
+        history.add(new String[] { "assistant", getString(R.string.draw_caption), kept });
+    }
+
     private String picJson(String path) {
         if (path == null || path.length() == 0) return "";
         try {
@@ -998,6 +1075,20 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
         if ((req == 7 || req == 8) && res == RESULT_OK && data != null && data.getData() != null) {
             attach(data.getData());
+        }
+        if (req == Install.REQ_INSTALL) {
+            // Back from the "install unknown apps" page: if he allowed it, the install carries on
+            // by itself, with the file that was already downloaded and checked.
+            if (Install.allowed(this)) {
+                if (Install.hasChecked(this)) Install.open(this);
+                else if (pendingUpdate.length() > 0) {
+                    downloading = false;
+                    View bar = findViewById(R.id.updateBar);
+                    if (bar != null) bar.findViewById(R.id.updateGo).performClick();
+                }
+            } else {
+                sysLine(getString(R.string.update_not_allowed));
+            }
         }
     }
 
@@ -1126,8 +1217,45 @@ public class MainActivity extends Activity {
             }
             bar.setVisibility(View.VISIBLE);
             rule.setVisibility(View.VISIBLE);
-            bar.findViewById(R.id.updateGo).setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { Update.open(MainActivity.this, link); }
+            final TextView go = (TextView) bar.findViewById(R.id.updateGo);
+            final TextView label = (TextView) bar.findViewById(R.id.updateText);
+            go.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    // The file comes down inside the app, and the moment it is whole and checked the
+                    // installer opens by itself. No browser, no second tap.
+                    if (downloading) return;
+                    if (!Install.allowed(MainActivity.this)) {
+                        pendingUpdate = link;
+                        sysLine(getString(R.string.update_allow));
+                        Install.ask(MainActivity.this);
+                        return;
+                    }
+                    downloading = true;
+                    go.setEnabled(false);
+                    label.setText(getString(R.string.update_getting));
+                    Install.start(MainActivity.this, link, Update.sha(), new Install.Progress() {
+                        @Override public void on(final int pct) {
+                            runOnUiThread(new Runnable() { @Override public void run() {
+                                label.setText(pct >= 0 ? getString(R.string.update_percent, pct) : getString(R.string.update_getting));
+                            }});
+                        }
+                        @Override public void failed(final String why) {
+                            runOnUiThread(new Runnable() { @Override public void run() {
+                                downloading = false;
+                                go.setEnabled(true);
+                                label.setText(R.string.update_line);
+                                sysLine(getString(R.string.update_failed));
+                            }});
+                        }
+                        @Override public void ready() {
+                            runOnUiThread(new Runnable() { @Override public void run() {
+                                downloading = false;
+                                go.setEnabled(true);
+                                label.setText(R.string.update_line);
+                            }});
+                        }
+                    });
+                }
             });
             bar.findViewById(R.id.updateX).setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
