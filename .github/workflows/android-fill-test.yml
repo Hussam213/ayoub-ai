@@ -78,7 +78,7 @@ jobs:
           set -euo pipefail
           SDK="$HOME/android-sdk"
           export ANDROID_HOME="$SDK"
-          export PATH="$SDK/platform-tools:$SDK/emulator:$PATH"
+          export PATH="$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$SDK/emulator:$PATH"
           echo no | avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
           emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emu.log" 2>&1 &
           adb wait-for-device
