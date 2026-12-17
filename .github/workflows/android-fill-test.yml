@@ -1,11 +1,6 @@
 name: android-fill-test
 # One bounded, disposable Android check of the synthetic fill fixture.
 # Manual dispatch only. No schedule, no push trigger, no artifacts, no secrets except the fixture source.
-on:
-  workflow_dispatch:
-permissions:
-# One bounded, disposable Android check of the synthetic fill fixture.
-# Manual dispatch only. No schedule, no push trigger, no artifacts, no secrets except the fixture source.
 # Toolchain pinned per the fixture README: javac 17 with build-tools 34.0.0 (D8 8.2.2). javac 21
 # output makes that D8 fail, so the JDK is pinned here rather than taken from the runner default.
 on:
