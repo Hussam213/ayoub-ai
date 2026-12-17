@@ -1154,12 +1154,28 @@ public class MainActivity extends Activity {
         box.setPaddingRelative(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         box.setTag("msg");
         Markdown.render(this, box, text);
+        // A link in an answer opens in Aybo's own browser, not in Chrome: a page he can use, with
+        // the session he already has there.
+        final String link = firstLink(text);
+        if (link.length() > 0) {
+            box.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { BrowserActivity.open(MainActivity.this, link); }
+            });
+        }
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin = Ui.dp(this, 10);
         p.gravity = Ui.other();
         msgs.addView(box, p);
         scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
+    }
+
+    /** The first web address in a message, or "" when it carries none. */
+    static String firstLink(String text) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+            .compile("https?://[^\\s\"'<>)]+", java.util.regex.Pattern.CASE_INSENSITIVE)
+            .matcher(String.valueOf(text));
+        return m.find() ? m.group() : "";
     }
 
     private void sysLine(String text) {

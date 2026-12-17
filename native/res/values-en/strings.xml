@@ -214,6 +214,13 @@
     <string name="keep_full_body">The space set aside for saved files is full. Delete the oldest files so the new one can be kept?</string>
     <string name="keep_full_yes">Delete the oldest</string>
     <string name="keep_full_no">Not now</string>
+    <string name="browser_hint">Address or search words</string>
+    <string name="browser_clear">Clear session</string>
+    <string name="browser_cleared">Session and cookies cleared</string>
+    <string name="browser_close">Close</string>
+    <string name="browser_back">Back</string>
+    <string name="browser_forward">Forward</string>
+    <string name="browser_needs">This site needs a browser. Open it in Aybo\'s browser?</string>
     <string name="vault_pass_hint">Password</string>
     <string name="vault_show">Show</string>
     <string name="vault_hide">Hide</string>

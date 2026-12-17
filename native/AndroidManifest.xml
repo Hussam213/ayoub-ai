@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.ayoub.ai.app" android:versionCode="23" android:versionName="1.22">
+    package="com.ayoub.ai.app" android:versionCode="24" android:versionName="1.23">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Talking instead of typing: the phone's own recogniser runs inside the app, so the app
@@ -48,5 +48,8 @@
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/>
         </provider>
+    
+        <activity android:name=".BrowserActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"/>
     </application>
 </manifest>

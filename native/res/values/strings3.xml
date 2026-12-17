@@ -51,6 +51,13 @@
     <string name="keep_full_body">المساحة المخصصة للملفات المحفوظة وصلت الحد. أمسح أقدم الملفات عشان أحفظ الجديد؟</string>
     <string name="keep_full_yes">امسح الأقدم</string>
     <string name="keep_full_no">مش دلوقتي</string>
+    <string name="browser_hint">اكتب لينك أو كلمة للبحث</string>
+    <string name="browser_clear">امسح الجلسة</string>
+    <string name="browser_cleared">اتمسحت الجلسة والكوكيز</string>
+    <string name="browser_close">إغلاق</string>
+    <string name="browser_back">رجوع</string>
+    <string name="browser_forward">تقدّم</string>
+    <string name="browser_needs">الموقع ده محتاج متصفح. أفتحه في متصفح أيبو؟</string>
     <string name="vault_pass_hint">الباسورد</string>
     <string name="vault_show">إظهار</string>
     <string name="vault_hide">إخفاء</string>
