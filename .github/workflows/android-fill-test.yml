@@ -3,6 +3,8 @@ name: android-fill-test
 # Manual dispatch only. No schedule, no push trigger, no artifacts, no secrets except the fixture source.
 # Toolchain pinned per the fixture README: javac 17 with build-tools 34.0.0 (D8 8.2.2). javac 21
 # output makes that D8 fail, so the JDK is pinned here rather than taken from the runner default.
+# Public output is fixed diagnostics only: step names, tool versions, the fixture's single verdict
+# line, and fixed failure markers. No raw emulator or adb output is printed.
 on:
   workflow_dispatch:
 permissions:
@@ -33,6 +35,7 @@ jobs:
           unzip -q /tmp/cmdline.zip -d "$SDK/cmdline-tools"
           mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
           export ANDROID_HOME="$SDK"
+          export ANDROID_SDK_ROOT="$SDK"
           export PATH="$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$SDK/emulator:$PATH"
           set +o pipefail
           yes | sdkmanager --licenses > /dev/null
@@ -78,25 +81,36 @@ jobs:
           set -euo pipefail
           SDK="$HOME/android-sdk"
           export ANDROID_HOME="$SDK"
+          export ANDROID_SDK_ROOT="$SDK"
           export PATH="$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$SDK/emulator:$PATH"
           echo no | avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
-          emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emu.log" 2>&1 &
-          adb wait-for-device
+          emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader > "$RUNNER_TEMP/emu.log" 2>&1 &
+          timeout 120 adb wait-for-device || { echo "DEVICE ABSENT"; exit 1; }
+          boot=""
           for i in $(seq 1 150); do
-            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
+            boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+            if [ "$boot" = "1" ]; then break; fi
             sleep 2
           done
-          if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
-            echo "BOOT FAILED"
-            adb devices || true
-            tail -n 80 "$RUNNER_TEMP/emu.log" || true
+          if [ "$boot" != "1" ]; then
+            echo "BOOT FAILED boot_completed=${boot:-none}"
             exit 1
           fi
           echo "booted: android $(adb shell getprop ro.build.version.release | tr -d '\r') sdk $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
-          adb install -r "$RUNNER_TEMP/fixture/filltest/out/fixture.apk"
+          if adb install -r "$RUNNER_TEMP/fixture/filltest/out/fixture.apk" > "$RUNNER_TEMP/install.log" 2>&1; then
+            echo "INSTALL OK"
+          else
+            echo "INSTALL FAILED rc=$?"
+            exit 1
+          fi
           adb logcat -c
-          adb shell am start -n com.ayoub.fixture/com.ayoub.fixture.FillFixtureActivity
-          for i in $(seq 1 40); do
+          if adb shell am start -W -n com.ayoub.fixture/com.ayoub.fixture.FillFixtureActivity > "$RUNNER_TEMP/launch.log" 2>&1; then
+            echo "LAUNCH OK"
+          else
+            echo "LAUNCH FAILED rc=$?"
+            exit 1
+          fi
+          for i in $(seq 1 60); do
             if adb logcat -d -s FILLFIXTURE:I | grep -q "verdict="; then break; fi
             sleep 2
           done
