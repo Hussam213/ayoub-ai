@@ -20,3 +20,20 @@ build.sh). How it works:
 - Forgetting the PIN is recoverable with a biometric check (then a new PIN) or by clearing the app
   data; there is no guessable security question.
 - Settings, the dialer, system UI, the launcher, Hyper Shell and Sitr itself are never lockable.
+
+1.1.0 adds:
+
+- Screen off clears the unlocked state (ACTION_SCREEN_OFF), and the grace period applies only when moving
+  straight from one locked app to another, never after leaving to the launcher.
+- A decoy cover: the lock screen can show a plausible "app has stopped" card or a blank loading screen
+  instead of the padlock; the real unlock appears after a long press or five taps on the icon.
+- Guest mode: a switch that also locks every app marked private (long-press a row to mark it).
+- Hide the launcher icon (activity-alias .Launcher disabled). Ways back: the Sitr Quick Settings tile,
+  dialing *#*#7487#*#*, or Android Settings > Accessibility > Sitr > Settings.
+- A local log of failed unlock attempts with timestamps, shown in Settings after unlocking.
+- Front-camera photo on a failed unlock (Capture.java, Camera2 with an ImageReader and no preview
+  surface). One shot per failed PIN and one per lock session after a failed biometric; the file lands in
+  files/shots and the attempt is logged with its timestamp. Camera permission is requested from the
+  settings row, the feature stays off if it is refused, and the app works without it. Photos are pruned
+  by the retention setting (7/30/90/365 days) and only ever shown in Settings, behind the unlock.
+- Warm brown palette.
