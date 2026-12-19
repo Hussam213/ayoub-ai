@@ -1,0 +1,10 @@
+{
+  "app": "Sitr",
+  "package": "com.hussam.sitr",
+  "version": "1.0.0",
+  "code": 1,
+  "apk": "https://hussam213.github.io/ayoub-ai/sitr/Sitr.apk",
+  "size_bytes": 67854,
+  "released": "2026-12-19",
+  "notes": "أول نسخة: قفل التطبيقات اللي تختارها، فتح بالبصمة أو رقم سري، وإعدادات بحالة الخدمة."
+}
