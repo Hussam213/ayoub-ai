@@ -5,6 +5,7 @@
   "code": 1,
   "apk": "https://hussam213.github.io/ayoub-ai/sitr/Sitr.apk",
   "size_bytes": 67854,
+  "sha256": "2244c96986545b9c2b99430110a0f1f978fb8857ee5c0aae43d830c6b9edf83a",
   "released": "2026-12-19",
   "notes": "أول نسخة: قفل التطبيقات اللي تختارها، فتح بالبصمة أو رقم سري، وإعدادات بحالة الخدمة."
 }
