@@ -47,5 +47,15 @@ build.sh). How it works:
 - `KeeperService`: a foreground service with an IMPORTANCE_MIN notification that refreshes every minute
   and states whether the accessibility service is on. Toggle in settings, default on, POST_NOTIFICATIONS
   requested when it is switched on. `BootReceiver` restarts it after a reboot.
+1.1.2 fixes the lock appearing late:
+
+- The cover window is created once in onServiceConnected and added synchronously on the event thread, so
+  the screen is hidden before the lock activity is even launched; the activity is only what draws the
+  card behind it. The cover is removed when LockActivity resumes.
+- `Usage.foreground` polls the real foreground package every 400 ms through UsageStatsManager when the
+  user grants usage access, as a second detector for ROMs that deliver the window event late.
+- Settings has a "test the lock screen" row and an in-memory event log (Diag) showing every package the
+  service saw, with the cover and start timings.
+
 - Dashboard health card: accessibility, battery exemption, autostart (unknown), keeper, each on/off, with
   a plain line for what is missing. No screen claims the lock cannot be stopped.
