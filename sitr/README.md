@@ -37,3 +37,15 @@ build.sh). How it works:
   settings row, the feature stays off if it is refused, and the app works without it. Photos are pruned
   by the retention setting (7/30/90/365 days) and only ever shown in Settings, behind the unlock.
 - Warm brown palette.
+
+1.1.1 adds the persistence stack and the health line:
+
+- Battery: `Power.exempt` reads `PowerManager.isIgnoringBatteryOptimizations` live; the row fires
+  ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, then the optimization list, then the app info page.
+- Autostart: `Power.openAutostart` tries the OEM components it knows (Transsion/XOS, MediaTek, ColorOS,
+  MIUI, EMUI, One UI) and falls back to the app info page. Nothing is hardcoded to resolve.
+- `KeeperService`: a foreground service with an IMPORTANCE_MIN notification that refreshes every minute
+  and states whether the accessibility service is on. Toggle in settings, default on, POST_NOTIFICATIONS
+  requested when it is switched on. `BootReceiver` restarts it after a reboot.
+- Dashboard health card: accessibility, battery exemption, autostart (unknown), keeper, each on/off, with
+  a plain line for what is missing. No screen claims the lock cannot be stopped.
