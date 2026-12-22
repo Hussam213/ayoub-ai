@@ -18,7 +18,6 @@
   .btn { display:block; text-align:center; background:var(--brown); color:#fff; text-decoration:none;
          padding:15px; border-radius:14px; font-size:16px; margin:18px 0 8px; }
   .muted { color:var(--soft); font-size:13px; text-align:center; }
-  code { background:#fff; border:1px solid var(--line); padding:1px 6px; border-radius:6px; }
 </style>
 </head>
 <body>
@@ -27,18 +26,16 @@
   <p>تحكم في راوتر البيت من الموبايل، وشوف الفلاشة اللي فيه</p>
 </header>
 <main>
-  <a class="btn" href="router-1.2.apk">تحميل التطبيق (APK)</a>
-  <p class="muted">الإصدار <span id="v">1.2</span> — أندرويد 6 وأحدث</p>
+  <a class="btn" href="router-1.3.apk">تحميل التطبيق (APK)</a>
+  <p class="muted">الإصدار <span id="v">1.3</span> — أندرويد 6 وأحدث</p>
 
   <div class="card">
     <h2>إيه اللي بيعمله</h2>
     <ul>
-      <li>يتصل بالراوتر ويكتشف نوعه لوحده (TP-Link قديم وجديد، Tenda، وأي راوتر بنموذج دخول عادي).</li>
-      <li>يعرض اسم الواي فاي وكلمة مروره ويغيّرهم، ويقفل/يفتح الواي فاي.</li>
-      <li>قائمة الأجهزة المتصلة بالشبكة.</li>
-      <li>إعادة تشغيل الراوتر.</li>
-      <li>تبويب المتصفح بيفتح صفحة الراوتر كاملة ويسجّل الدخول تلقائيًا، فتقدر توصل لكل إعداد.</li>
-      <li>تبويب الفلاشة بيدوّر على مشاركة الملفات (SMB / FTP / صفحة ملفات) ويعرض المجلدات وينزّل الملفات.</li>
+      <li>يتصل بالراوتر ويكتشف نوعه لوحده (Huawei، ZTE، TP-Link قديم وجديد، Tenda، وأي راوتر بنموذج دخول عادي).</li>
+      <li>عنوان الراوتر بيتقري من شبكة التليفون نفسه، وبيجرّب العناوين المعتادة على http وhttps.</li>
+      <li>شاشة إعدادات جوه التطبيق: اسم الواي فاي وكلمة مروره وحالته، الأجهزة المتصلة، وإعادة التشغيل — وكل قيمة بتتقرا من الراوتر وبتتأكد بعد الحفظ.</li>
+      <li>تبويب الفلاشة: بيدوّر على مشاركة الملفات (SMB / FTP / صفحة ملفات) ويعرض المجلدات وينزّل الملفات.</li>
       <li>كلمة مرور الراوتر بتتخزن مشفّرة بمفتاح في خزنة أندرويد، ومش بتظهر في أي لوج.</li>
     </ul>
   </div>
@@ -46,14 +43,14 @@
   <div class="card">
     <h2>آخر تحديثات</h2>
     <ul>
-      <li><b>1.2</b> — عنوان الراوتر بيتقري من شبكة التليفون نفسه، وتجربة كل العناوين المعتادة على http وhttps، وربط الطلبات بشبكة الواي فاي، ودعم Huawei/ZTE.</li>
-      <li><b>1.1</b> — لو الدخول التلقائي فشل، زرار يفتح صفحة الراوتر في المتصفح على طول.</li>
+      <li><b>1.3</b> — شاشة إعدادات جوه التطبيق، وشيل تبويب المتصفح.</li>
+      <li><b>1.2</b> — عنوان الراوتر من شبكة التليفون، تجربة كل العناوين على http وhttps، وربط الطلبات بشبكة الواي فاي.</li>
       <li><b>1.0</b> — أول إصدار.</li>
     </ul>
   </div>
 </main>
 <script>
-fetch('version.json').then(r => r.json()).then(d => {
+fetch('version.json').then(function(r){return r.json();}).then(function(d){
   document.getElementById('v').textContent = d.version;
   var a = document.querySelector('.btn');
   if (d.apk) a.setAttribute('href', d.apk);
