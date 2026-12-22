@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>راوتر - تحميل</title>
+<style>
+  :root { --brown:#49372D; --soft:#898078; --line:#EDE7E1; --card:#FBF9F7; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Tahoma,sans-serif; background:#fff; color:#252321; }
+  header { background:var(--brown); color:#fff; padding:34px 22px 26px; }
+  header h1 { margin:0; font-size:26px; }
+  header p { margin:8px 0 0; color:#E6DDD6; font-size:14px; }
+  main { max-width:640px; margin:0 auto; padding:20px 18px 60px; }
+  .card { border:1px solid var(--line); background:var(--card); border-radius:18px; padding:18px; margin-bottom:14px; }
+  h2 { font-size:17px; margin:0 0 10px; }
+  ul { margin:0; padding-inline-start:20px; line-height:1.9; font-size:15px; }
+  .btn { display:block; text-align:center; background:var(--brown); color:#fff; text-decoration:none;
+         padding:15px; border-radius:14px; font-size:16px; margin:18px 0 8px; }
+  .muted { color:var(--soft); font-size:13px; text-align:center; }
+  code { background:#fff; border:1px solid var(--line); padding:1px 6px; border-radius:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>راوتر</h1>
+  <p>تحكم في راوتر البيت من الموبايل، وشوف الفلاشة اللي فيه</p>
+</header>
+<main>
+  <a class="btn" href="router-1.0.apk">تحميل التطبيق (APK)</a>
+  <p class="muted">الإصدار <span id="v">1.0</span> — أندرويد 6 وأحدث</p>
+
+  <div class="card">
+    <h2>إيه اللي بيعمله</h2>
+    <ul>
+      <li>يتصل بالراوتر ويكتشف نوعه لوحده (TP-Link قديم وجديد، Tenda، وأي راوتر بنموذج دخول عادي).</li>
+      <li>يعرض اسم الواي فاي وكلمة مروره ويغيّرهم، ويقفل/يفتح الواي فاي.</li>
+      <li>قائمة الأجهزة المتصلة بالشبكة.</li>
+      <li>إعادة تشغيل الراوتر.</li>
+      <li>تبويب المتصفح بيفتح صفحة الراوتر كاملة ويسجّل الدخول تلقائيًا، فتقدر توصل لكل إعداد.</li>
+      <li>تبويب الفلاشة بيدوّر على مشاركة الملفات (SMB / FTP / صفحة ملفات) ويعرض المجلدات وينزّل الملفات.</li>
+      <li>كلمة مرور الراوتر بتتخزن مشفّرة بمفتاح في خزنة أندرويد، ومش بتظهر في أي لوج.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>آخر تحديثات</h2>
+    <ul>
+      <li><b>1.0</b> — أول إصدار.</li>
+    </ul>
+  </div>
+</main>
+<script>
+fetch('version.json').then(r => r.json()).then(d => {
+  document.getElementById('v').textContent = d.version;
+  var a = document.querySelector('.btn');
+  if (d.apk) a.setAttribute('href', d.apk);
+}).catch(function(){});
+</script>
+</body>
+</html>
