@@ -8,7 +8,7 @@ res/, AndroidManifest.xml, build.sh). No Gradle, no paid services.
 2. `./build.sh <versionName> <versionCode>` -> `dist/router-<version>.apk`, signed with `keystore.jks`.
 3. Tests (run before publishing):
    - `javac` core -> `build/core`, then `java -cp ... SelfTest` (test/SelfTest.java + test/Mocks.java):
-     52 checks against in-process fake routers (TP-Link old/luci, Tenda, generic), an FTP server and
+     61 checks against in-process fake routers (TP-Link old/luci, Tenda, Huawei, generic), an FTP server and
      a web file listing.
    - `node test/login_test.js` (needs `npm install jsdom` in test/): 11 checks on the exact
      `assets/login.js` the app ships, including "password never appears in the page source".
