@@ -11,11 +11,32 @@ any caller.
 
 ## What is in this directory
 
-- `index.js` — the source **as it runs in Cloudflare today**, fetched from the Cloudflare API on
-  24 Dec 2026 (sha256 `a06f8ec2e4277f62f26ac019e04b1860294fa278bb1671848a053b680f3f31b2`,
-  43,511 bytes). `worker/index.js` at the repo root is the same file as it was written for the
-  deploy; the two differ by one trailing newline. If they ever disagree, the deployed bytes are
-  the truth, and the way to see them is the read-back command at the bottom of this file.
+- `index.js` — the source, as deployed on 24 Dec 2026 (sha256 `7b275f533ace0495d8048b8512fe61533b52afbe66f1daf93ffa37232072ae9e`). `worker/index.js` at the
+  repo root is the same Worker and is kept byte-identical to this file. If they ever disagree with
+  what Cloudflare runs, the deployed bytes are the truth, and the way to see them is the read-back
+  command at the bottom of this file.
+
+## What the 24 Dec pass changed
+
+- `/probe` and `/live` take a key and nothing else. They used to accept any caller that sent the
+  site's `Origin` header, which anyone can send: measured with no keys, `/probe` answered `400 bad
+  url` and `/live` answered `200`. Both now answer `403 no probe key` without `x-probe-key` or
+  `x-bot-key`.
+- `/use` decides "signed in" from the page, not from the address. It used to call it a success when
+  the URL did not contain "login", which reads `/two-factor`, `/challenge`, `/auth/failed` and
+  `/?error=invalid` as signed in. It now requires all three: no visible password field, an
+  authenticated control on the page, and the identity the page itself shows.
+- The submitted username and password are scrubbed out of every string `/use` returns (title, url,
+  text, error), so a site that echoes a form value back cannot put it in a response.
+- The login page says what actually happens: encrypted and unreadable at Aybo, decrypted only to
+  sign in, written into the page through the browsing service we use (Firecrawl), and not stored
+  there. The old sentence claimed nobody could ever see it, which was not true of the fill.
+- `OWNER_UID` is now read: `/vault` and `/vault/delete` refuse anyone else when it is set.
+- `errPage` and the login page escape everything that came from outside (the site key was being
+  interpolated into HTML unescaped).
+- The Browserless token still travels to Browserless in the query string (their API takes it that
+  way); it is now scrubbed from every error string before a caller, a log line or the model can see
+  it.
 
 ## Routes
 

@@ -334,8 +334,15 @@ function page(title, bodyHtml) {
   });
 }
 
+/** Anything that came from outside is text on this page, never markup. */
+function esc(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 function errPage(msg) {
-  return page('اللينك مش صالح', '<p class="err">' + msg + '</p><p class="small">اطلب لينك جديد من البوت.</p>');
+  return page(esc('اللينك مش صالح'), '<p class="err">' + esc(msg) + '</p><p class="small">اطلب لينك جديد من البوت.</p>');
 }
 
 /* ------------------------------------------------------------ worker */
@@ -426,7 +433,10 @@ async function liveRun(env, state) {
   const res = await fetch('https://production-sfo.browserless.io/function?token=' + encodeURIComponent(env.BROWSERLESS_TOKEN), {
     method: 'POST', headers: { 'Content-Type': 'application/javascript' }, body: liveCode(state)
   });
-  const text = await res.text();
+  const raw = await res.text();
+  // The token travels to Browserless in the query string, so any error that quotes the URL is
+  // scrubbed before it can reach a caller, a log line or the model.
+  const text = String(raw || '').split(String(env.BROWSERLESS_TOKEN || '\u0000')).join('[token]');
   if (!res.ok) return { ok: false, error: String(text || 'browserless refused').slice(0, 200) };
   let out = null;
   try { out = JSON.parse(text); } catch (e) { return { ok: false, error: 'browserless sent no page' }; }
@@ -469,9 +479,10 @@ export default {
         try { d = await readToken(env, url.searchParams.get('t')); }
         catch (e) { return errPage(String(e.message === 'expired' ? 'اللينك انتهت صلاحيته (10 دقايق).' : e.message === 'used' ? 'اللينك اتستخدم قبل كده.' : 'اللينك مش صالح.')); }
         const site = d.s;
-        return page('دخول آمن لـ ' + site, `
-          <p>هتحفظ بيانات دخول <b>${site}</b> عشان Ayoub Ai يقدر يدخل مكانك ويساعدك جواه.</p>
-          <p class="small"><b>اللي بيتحفظ:</b> اسم المستخدم والباسورد، مشفّرين بمفتاح موجود جوه السيرفر بس ومحدش يقدر يقرأهم ولا يشوفهم — ولا صاحب التطبيق.
+        return page('دخول آمن لـ ' + esc(site), `
+          <p>هتحفظ بيانات دخول <b>${esc(site)}</b> عشان Ayoub Ai يقدر يدخل مكانك ويساعدك جواه.</p>
+          <p class="small"><b>اللي بيتحفظ:</b> اسم المستخدم والباسورد، مشفّرين بمفتاح موجود جوه السيرفر بس. محدش في Ayoub Ai يقدر يقرأهم أو يشوفهم، ولا صاحب التطبيق.
+          <br><b>إمتى بيتفك التشفير:</b> وقت الدخول بس، عشان يتكتبوا في صفحة الموقع اللي انت اخترته. الكتابة دي بتحصل عن طريق خدمة متصفح بنستخدمها (Firecrawl)، فالقيمة بتوصلها في لحظة الدخول عشان تكتبها في الصفحة، ومش بتتخزن عندها. بعد كده بتتمسح من عندنا في الرد.
           <br><b>مين يقدر يستخدمهم:</b> صاحب الحساب ده بس، من حسابه هو. أي حد تاني بياخد رفض.
           <br><b>إزاي تمسحهم:</b> من البوت، أو من صفحة الحساب، في أي وقت.</p>
           <form method="POST" action="/login">
@@ -504,6 +515,8 @@ export default {
       /* ---- list / delete (owner) ---- */
       if (url.pathname === '/vault' && request.method === 'GET') {
         const me = await whoami(request, env);
+        // The owner and nobody else: OWNER_UID is the extra guard the README promises.
+        if (env.OWNER_UID && String(me.owner) !== String(env.OWNER_UID)) return json({ ok: false, error: 'forbidden' }, 403, origin);
         const list = await env.VAULT.list({ prefix: 'c:' + me.owner + ':' });
         // KV's list can lag behind a write or a delete by up to a minute, so take the
         // owner's index too and confirm every candidate key still exists.
@@ -518,6 +531,8 @@ export default {
       }
       if (url.pathname === '/vault/delete' && request.method === 'POST') {
         const me = await whoami(request, env);
+        // The owner and nobody else: OWNER_UID is the extra guard the README promises.
+        if (env.OWNER_UID && String(me.owner) !== String(env.OWNER_UID)) return json({ ok: false, error: 'forbidden' }, 403, origin);
         const site = siteKey((await request.json()).site);
         await env.VAULT.delete('c:' + me.owner + ':' + site);
         await indexDel(env, me.owner, site);
@@ -539,15 +554,25 @@ export default {
         const submit = String(b.selSubmit || 'button[type=submit], input[type=submit]');
         const profile = 'acct-' + me.owner.replace(/[^A-Za-z0-9-]/g, '').slice(0, 40) + '-' + site.replace(/[^A-Za-z0-9-]/g, '');
         const code = [
-          'const T=8000;const out={ok:false,title:"",url:"",err:""};',
+          'const T=8000;const out={ok:false,title:"",url:"",err:"",why:""};',
+          'const USER=' + JSON.stringify(String(cred.username || '')) + ';',
           'try{',
           '  await page.fill(' + JSON.stringify(selUser) + ',' + JSON.stringify(cred.username) + ',{timeout:T});',
           '  await page.fill(' + JSON.stringify(selPass) + ',' + JSON.stringify(cred.password) + ',{timeout:T});',
           '  try{await page.click(' + JSON.stringify(submit) + ',{timeout:T});}catch(e){await page.keyboard.press("Enter");}',
           '  await page.waitForTimeout(3500);',
-          '  out.ok=!page.url().toLowerCase().includes("login");',
+          // Signed in is decided from the page, not from the address: a wall at /two-factor,
+          // /challenge or /?error=invalid is not a login, and a URL without the word "login" is not
+          // a login either. Three things must hold: no visible password field, an authenticated
+          // control on the page, and the identity the page itself shows.
+          '  const bodyText=(await page.innerText("body")).slice(0,4000);',
+          '  const hasPass=(await page.$("input[type=password]"))!==null;',
+          '  const authed=/(sign ?out|log ?out|تسجيل الخروج|تسجيل خروج|my account|حسابي|profile|dashboard|settings|الأصدقاء|friends)/i.test(bodyText);',
+          '  const showsIdentity=bodyText.toLowerCase().includes(String(USER).toLowerCase())||/[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}/.test(bodyText);',
+          '  out.ok=(!hasPass)&&authed&&showsIdentity;',
+          '  out.why=(hasPass?"password field":!authed?"no authenticated control":!showsIdentity?"no identity on the page":"page shows a signed-in account");',
           '  out.title=await page.title();out.url=page.url();',
-          '  out.text=(await page.innerText("body")).slice(0,1500);',
+          '  out.text=bodyText.slice(0,1500);',
           '}catch(e){out.err=String(e&&e.message||e).slice(0,200)}',
           'JSON.stringify(out);'
         ].join('\n');
@@ -569,11 +594,21 @@ export default {
         } finally {
           await fetch(FIRECRAWL + '/scrape/' + sid + '/interact', { method: 'DELETE' }).catch(() => {});
         }
+        // Nothing the site echoed back may carry the credential: a form that repeats the value it
+        // was given would otherwise put the password in a response, and from there into the model.
+        const scrub = (v) => {
+          let t = String(v == null ? '' : v);
+          for (const secret of [cred.password, cred.username]) {
+            if (secret && String(secret).length >= 3) t = t.split(String(secret)).join('[•••]');
+          }
+          return t;
+        };
         await audit(env, { action: 'used', owner: me.owner, site, via: me.via, ok: !!(out && out.ok) });
         return json({
           ok: !!(out && out.ok), site,
-          title: (out && out.title) || '', url: (out && out.url) || loginUrl,
-          text: (out && out.text) || '', error: (out && out.err) || ''
+          title: scrub((out && out.title) || ''), url: scrub((out && out.url) || loginUrl),
+          text: scrub((out && out.text) || ''), error: scrub((out && out.err) || ''),
+          why: scrub((out && out.why) || '')
         }, 200, origin);
       }
 
@@ -587,10 +622,9 @@ export default {
         const bk = String(request.headers.get('x-bot-key') || '');
         const okProbe = !!env.PROBE_KEY && k === env.PROBE_KEY;
         const okBot = !!env.BOT_KEY && bk === env.BOT_KEY;
-        // The public probe page may call this route from the site's own origin. It reads a public
-        // page with no session and no vault: the worst a stranger can do is spend a scrape credit.
-        const fromSite = String(request.headers.get('origin') || '') === 'https://hussam213.github.io';
-        if (!okProbe && !okBot && !fromSite) return json({ ok: false, error: 'no probe key', seen: { origin: String(request.headers.get('origin') || '-'), probe: k ? 'yes' : 'no', bot: bk ? 'yes' : 'no' } }, 403, origin);
+        // A key or nothing. An Origin header is a claim by the caller, not a credential: anyone can
+        // send the site's origin, and the worst a stranger could do here is spend a scrape credit.
+        if (!okProbe && !okBot) return json({ ok: false, error: 'no probe key', seen: { origin: String(request.headers.get('origin') || '-'), probe: k ? 'yes' : 'no', bot: bk ? 'yes' : 'no' } }, 403, origin);
         const b = await request.json();
         const start = String(b.url || '').trim();
         if (!/^https?:\/\//i.test(start)) return json({ ok: false, error: 'bad url' }, 400, origin);
@@ -634,9 +668,11 @@ export default {
          where the last one stopped. ---- */
       if (url.pathname === '/live' && request.method === 'POST') {
         const k = String(request.headers.get('x-probe-key') || '');
+        const bk = String(request.headers.get('x-bot-key') || '');
         const okProbe = !!env.PROBE_KEY && k === env.PROBE_KEY;
-        const fromSite = String(request.headers.get('origin') || '') === 'https://hussam213.github.io';
-        if (!okProbe && !fromSite) return json({ ok: false, error: 'no probe key' }, 403, origin);
+        const okBot = !!env.BOT_KEY && bk === env.BOT_KEY;
+        // A key or nothing, exactly as on /probe: an Origin header proves nothing about the caller.
+        if (!okProbe && !okBot) return json({ ok: false, error: 'no probe key' }, 403, origin);
         if (!env.BROWSERLESS_TOKEN) return json({ ok: false, error: 'no browserless token on the server' }, 200, origin);
         const b = await request.json();
         const sid = String(b.sid || '');
