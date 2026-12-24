@@ -640,6 +640,21 @@ export default {
         const selUser = String(b.selUser || 'input[type=email], input[name*=user i], input[name*=email i], input[type=text]');
         const selPass = String(b.selPass || 'input[type=password]');
         const submit = String(b.selSubmit || 'button[type=submit], input[type=submit]');
+        // The fill runs in a browser this account owns, so the plaintext never leaves Cloudflare.
+        // FILL_VIA=firecrawl is the one-flag way back to the old path while this beds in.
+        if (String(env.FILL_VIA || 'browser') !== 'firecrawl') {
+          const cf = await fillLogin(env, {
+            url: loginUrl, username: cred.username, password: cred.password,
+            selUser, selPass, selSubmit,
+          });
+          await audit(env, { action: 'used', owner: me.owner, site, via: 'browser-rendering', ok: !!cf.ok });
+          return json({
+            ok: !!cf.ok, site,
+            title: cf.title || '', url: cf.url || loginUrl,
+            text: cf.text || '', error: cf.error || '', why: cf.why || '',
+            via: 'browser-rendering',
+          }, 200, origin);
+        }
         const profile = 'acct-' + me.owner.replace(/[^A-Za-z0-9-]/g, '').slice(0, 40) + '-' + site.replace(/[^A-Za-z0-9-]/g, '');
         const code = [
           'const T=8000;const out={ok:false,title:"",url:"",err:"",why:""};',
