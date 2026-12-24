@@ -341,6 +341,30 @@ function esc(v) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+/**
+ * A page we own, with a real form and a real signed-in page, so the fill can be proved without
+ * touching anyone's account. Nothing here is a secret and nothing here is stored.
+ */
+function testLoginPage(failed) {
+  return page('صفحة اختبار الدخول', `
+    <p>صفحة اختبار داخلية: بتتحقق إن الملء والإرسال بيشتغلوا، وبعدين بتوري حالة مسجّل دخول.</p>
+    ${failed ? '<p class="err">البيانات مش مطابقة.</p>' : ''}
+    <form method="POST" action="/testlogin">
+      <label>اسم المستخدم</label>
+      <input name="u" autocomplete="username">
+      <label>الباسورد</label>
+      <input name="p" type="password" autocomplete="current-password">
+      <button type="submit">دخول</button>
+    </form>`);
+}
+
+function testSignedInPage(user) {
+  return page('أهلاً ' + esc(user), `
+    <p>حسابك: <b>${esc(user)}</b></p>
+    <p><a href="/testlogin/out">تسجيل الخروج</a> · <a href="/testlogin">رجوع</a></p>
+    <p class="small">الصفحة دي للاختبار بس.</p>`);
+}
+
 function errPage(msg) {
   return page(esc('اللينك مش صالح'), '<p class="err">' + esc(msg) + '</p><p class="small">اطلب لينك جديد من البوت.</p>');
 }
@@ -427,6 +451,51 @@ function liveCode(state) {
   out.trace = trace;
   return out;
 };`;
+}
+
+/**
+ * Fill and submit a login in a browser this account owns: the credential is decrypted in the Worker,
+ * typed here, and never posted to a third party. The verdict comes from the page, exactly as /use
+ * reads it, and the submitted values are scrubbed out of everything returned.
+ */
+export async function fillLogin(env, { url, username, password, selUser, selPass, selSubmit }) {
+  const cred = { username: String(username || ''), password: String(password || '') };
+  const scrub = (v) => {
+    let t = String(v == null ? '' : v);
+    for (const secret of [cred.password, cred.username]) {
+      if (secret && String(secret).length >= 3) t = t.split(String(secret)).join('[•••]');
+    }
+    return t;
+  };
+  if (!env.BROWSER) return { ok: false, error: 'no browser binding on this worker', why: 'no binding' };
+  let browser = null;
+  try {
+    const puppeteer = (await import('@cloudflare/puppeteer')).default;
+    browser = await puppeteer.launch(env.BROWSER);
+    const pg = await browser.newPage();
+    await pg.goto(String(url || ''), { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await pg.fill(String(selUser || 'input[type=email], input[name*=user i], input[name*=email i], input[type=text]'), cred.username, { timeout: 8000 });
+    await pg.fill(String(selPass || 'input[type=password]'), cred.password, { timeout: 8000 });
+    try { await pg.click(String(selSubmit || 'button[type=submit], input[type=submit]'), { timeout: 8000 }); }
+    catch (e) { await pg.keyboard.press('Enter'); }
+    await pg.waitForTimeout(2500);
+    const bodyText = String(await pg.evaluate(() => document.body.innerText)).slice(0, 4000);
+    const hasPass = await pg.evaluate(() => !!document.querySelector('input[type=password]'));
+    const authed = /(sign ?out|log ?out|تسجيل الخروج|تسجيل خروج|my account|حسابي|profile|dashboard|settings|الأصدقاء|friends)/i.test(bodyText);
+    const showsIdentity = bodyText.toLowerCase().includes(cred.username.toLowerCase())
+      || /[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/.test(bodyText);
+    const ok = !hasPass && authed && showsIdentity;
+    const why = hasPass ? 'password field' : (!authed ? 'no authenticated control' : (!showsIdentity ? 'no identity on the page' : 'page shows a signed-in account'));
+    return {
+      ok, site: siteKeyOf(url),
+      title: scrub(await pg.title()), url: scrub(pg.url()), text: scrub(bodyText),
+      error: '', why: scrub(why), via: 'browser-rendering',
+    };
+  } catch (e) {
+    return { ok: false, error: scrub(String((e && e.message) || e)).slice(0, 200), why: 'browser failed', via: 'browser-rendering' };
+  } finally {
+    try { if (browser) await browser.close(); } catch (e) { /* a closed browser is not an error */ }
+  }
 }
 
 async function liveRun(env, state) {
@@ -705,6 +774,39 @@ export default {
         if (!res.ok) return json(res, 200, origin);
         await env.VAULT.put(key, JSON.stringify(state), { expirationTtl: 1800 });
         return json({ ...res.body, sid: sid, liveView: String(b.liveView || '') }, 200, origin);
+      }
+
+      /* ---- a page we own, to prove the fill without touching anyone's account ---- */
+      if (url.pathname === '/testlogin' && request.method === 'GET') {
+        return testLoginPage(false);
+      }
+      if (url.pathname === '/testlogin' && request.method === 'POST') {
+        const form = await request.formData();
+        const u = String(form.get('u') || '');
+        const p = String(form.get('p') || '');
+        // The only login this page accepts, so a wrong fill is visibly wrong.
+        if (u === 'test-user' && p === 'test-pass-123') return testSignedInPage('test-user');
+        return testLoginPage(true);
+      }
+      if (url.pathname === '/testlogin/out') {
+        return testLoginPage(false);
+      }
+
+      /* ---- prove the fill on that page: bot key or the one-time fill key ---- */
+      if (url.pathname === '/filltest' && request.method === 'POST') {
+        const bk = String(request.headers.get('x-bot-key') || '');
+        const fk = String(request.headers.get('x-fill-key') || '');
+        const okBot = !!env.BOT_KEY && bk === env.BOT_KEY;
+        const okFill = !!env.FILLTEST_KEY && fk === env.FILLTEST_KEY;
+        if (!okBot && !okFill) return json({ ok: false, error: 'no key' }, 403, origin);
+        const b = await request.json().catch(() => ({}));
+        const out = await fillLogin(env, {
+          url: String(b.url || 'https://ayoub-ai-web.ayoub-ai-1979231978.workers.dev/testlogin'),
+          username: String(b.username || 'test-user'),
+          password: String(b.password || 'test-pass-123'),
+          selUser: b.selUser, selPass: b.selPass, selSubmit: b.selSubmit,
+        });
+        return json(out, 200, origin);
       }
 
       /* ---- run a short step list in a real browser, inside the owner's session ---- */
