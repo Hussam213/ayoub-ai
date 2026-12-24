@@ -474,11 +474,30 @@ export async function fillLogin(env, { url, username, password, selUser, selPass
     browser = await puppeteer.launch(env.BROWSER);
     const pg = await browser.newPage();
     await pg.goto(String(url || ''), { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await pg.fill(String(selUser || 'input[type=email], input[name*=user i], input[name*=email i], input[type=text]'), cred.username, { timeout: 8000 });
-    await pg.fill(String(selPass || 'input[type=password]'), cred.password, { timeout: 8000 });
+    // Type into a field the way a person does. page.fill is not on every puppeteer build, so this
+    // clicks the field, types, and falls back to setting the value and firing the same events.
+    const put = async (sel, value) => {
+      const el = await pg.$(sel);
+      if (!el) throw new Error('field not found: ' + sel);
+      try { await el.click({ clickCount: 3 }); } catch (e) { /* a field that will not take a click still takes keys */ }
+      try { await el.type(value, { delay: 8 }); }
+      catch (e) {
+        await pg.evaluate((s, v) => {
+          const n = document.querySelector(s);
+          if (!n) return;
+          n.value = v;
+          n.dispatchEvent(new Event('input', { bubbles: true }));
+          n.dispatchEvent(new Event('change', { bubbles: true }));
+        }, sel, value);
+      }
+    };
+    const userSel = selUser || 'input[type=email], input[name*=user i], input[name*=email i], input[type=text], input:not([type=password]):not([type=hidden]):not([type=submit]):not([type=checkbox])';
+    await put(String(userSel), cred.username);
+    await put(String(selPass || 'input[type=password]'), cred.password);
     try { await pg.click(String(selSubmit || 'button[type=submit], input[type=submit]'), { timeout: 8000 }); }
     catch (e) { await pg.keyboard.press('Enter'); }
-    await pg.waitForTimeout(2500);
+    // Not every puppeteer build carries waitForTimeout; a plain timer is the same wait.
+    await new Promise((done) => setTimeout(done, 2500));
     const bodyText = String(await pg.evaluate(() => document.body.innerText)).slice(0, 4000);
     const hasPass = await pg.evaluate(() => !!document.querySelector('input[type=password]'));
     const authed = /(sign ?out|log ?out|تسجيل الخروج|تسجيل خروج|my account|حسابي|profile|dashboard|settings|الأصدقاء|friends)/i.test(bodyText);
@@ -487,7 +506,7 @@ export async function fillLogin(env, { url, username, password, selUser, selPass
     const ok = !hasPass && authed && showsIdentity;
     const why = hasPass ? 'password field' : (!authed ? 'no authenticated control' : (!showsIdentity ? 'no identity on the page' : 'page shows a signed-in account'));
     return {
-      ok, site: siteKeyOf(url),
+      ok, site: String(url || '').replace(/^https?:\/\//i, '').split(/[/?#]/)[0].toLowerCase(),
       title: scrub(await pg.title()), url: scrub(pg.url()), text: scrub(bodyText),
       error: '', why: scrub(why), via: 'browser-rendering',
     };
@@ -804,7 +823,8 @@ export default {
           url: String(b.url || 'https://ayoub-ai-web.ayoub-ai-1979231978.workers.dev/testlogin'),
           username: String(b.username || 'test-user'),
           password: String(b.password || 'test-pass-123'),
-          selUser: b.selUser, selPass: b.selPass, selSubmit: b.selSubmit,
+          // The page we own uses plain field names, so the proof does not depend on a guess.
+          selUser: b.selUser || 'input[name=u]', selPass: b.selPass || 'input[name=p]', selSubmit: b.selSubmit,
         });
         return json(out, 200, origin);
       }
