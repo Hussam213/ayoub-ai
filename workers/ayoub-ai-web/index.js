@@ -632,6 +632,10 @@ export default {
       if (url.pathname === '/use' && request.method === 'POST') {
         const me = await whoami(request, env);
         const b = await request.json();
+        return await handleUse(env, me, origin, b);
+      }
+
+      async function handleUse(env, me, origin, b) {
         const site = siteKey(b.site);
         const blob = await env.VAULT.get('c:' + me.owner + ':' + site);
         if (!blob) return json({ ok: false, error: 'no login stored for that site' }, 404, origin);
@@ -645,7 +649,7 @@ export default {
         if (String(env.FILL_VIA || 'browser') !== 'firecrawl') {
           const cf = await fillLogin(env, {
             url: loginUrl, username: cred.username, password: cred.password,
-            selUser, selPass, selSubmit,
+            selUser, selPass, selSubmit: submit,
           });
           await audit(env, { action: 'used', owner: me.owner, site, via: 'browser-rendering', ok: !!cf.ok });
           return json({
