@@ -67,6 +67,24 @@ Rotating any of them is a dashboard action: change the value there, and the next
 new one. `VAULT_KEY` is the only one that cannot be rotated without losing what is already sealed,
 because the records are encrypted with it.
 
+## Bindings and the upload
+
+A script upload **replaces the non-secret bindings** with whatever the upload's `metadata` declares;
+the secrets keep their values. So a deploy has to re-declare `VAULT` (KV) and `BROWSER` every time,
+or the Worker comes back with no KV namespace and every saved account becomes unreadable. The
+settings endpoint (`PATCH .../settings`) can re-declare secrets **by name only**, which was tested on
+a throwaway Worker before it was used here: the values survived, and a `plain_text` binding added the
+same way only took effect on the next upload.
+
+A deploy is therefore:
+
+    curl -X PUT -H "Authorization: Bearer $CF_TOKEN" \
+      -F 'metadata={"main_module":"index.js","bindings":[{"name":"VAULT","type":"kv_namespace","namespace_id":"<ayoub-vault id>"},{"name":"BROWSER","type":"browser"}]};type=application/json' \
+      -F 'index.js=@worker.js;filename=index.js;type=application/javascript+module' \
+      "https://api.cloudflare.com/client/v4/accounts/07ca984c66774544e88000e24e8ad354/workers/scripts/ayoub-ai-web"
+
+Then check `GET .../settings` and confirm all nine bindings by name before calling it done.
+
 ## Reading the deployed source back
 
 The deploy token lives in the agent's vault as "Cloudflare API token (ayoub-ai worker deploy)"; it
