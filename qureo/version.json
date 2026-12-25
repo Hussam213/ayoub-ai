@@ -1,7 +1,7 @@
 {
-  "versionCode": 20,
-  "versionName": "2.8",
+  "versionCode": 21,
+  "versionName": "2.9",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.8: renews the access token through /oauth2/refresh and retries, and adds discount codes in the payment screen"
+  "notes": "2.9: walks the whole same-host redirect chain on the api host, and shows every install step on screen"
 }
