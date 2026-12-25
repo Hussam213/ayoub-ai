@@ -1,7 +1,7 @@
 {
-  "versionCode": 23,
-  "versionName": "2.11",
+  "versionCode": 24,
+  "versionName": "2.12",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.11: one approved order per solve run, device code, and a local order history"
+  "notes": "2.12: installs through a direct installer intent first, session as fallback"
 }
