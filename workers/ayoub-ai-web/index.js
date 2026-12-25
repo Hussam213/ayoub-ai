@@ -618,9 +618,66 @@ export async function fillLogin(env, opts) {
     }
     // A fill that broke still shows him where it broke: the page it was standing on.
     const shot = pg ? await shoot(pg) : '';
-    return { ok: false, error: scrub(String((e && e.message) || e)).slice(0, 200), why: 'browser failed', via: 'browser-rendering', shot, ms: Date.now() - startedAt };
+    const msg = String((e && e.message) || e);
+    // A page with nothing to type into is a different failure from a browser that fell over: the
+    // first says the address had no login form, the second says we never got to try.
+    const why = /field not found/.test(msg) ? 'no login form' : 'browser failed';
+    return { ok: false, error: scrub(msg).slice(0, 200), why, via: 'browser-rendering', shot, ms: Date.now() - startedAt };
   } finally {
     try { if (browser) await browser.close(); } catch (e) { /* a closed browser is not an error */ }
+  }
+}
+
+/** The address a saved site is opened at: a host gets a slash, a host with a path does not. */
+export function loginUrlFor(site) {
+  const k = String(site || '').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  return 'https://' + k + (k.indexOf('/') >= 0 ? '' : '/');
+}
+
+/*
+ * Saving a login is not the same as having a login that works. The moment he hands over a password
+ * is the only moment he can fix a typo, so one real attempt follows the save and the page says what
+ * really happened. Nothing here can unsave the record: a check that cannot run leaves the save
+ * exactly as it was and says so.
+ */
+export function saveCheckLine(cf, site) {
+  const why = String((cf && cf.why) || '');
+  if (cf && cf.ok) {
+    return { verdict: 'ok', html: '<p>وجرّبت الدخول بالبيانات دي: <b>شغال</b>.</p>' };
+  }
+  // The site came back with its password form, which is the same signal the app's own check uses
+  // for a refused login. That is the one case where the password itself is the likely problem.
+  if (why === 'password field') {
+    return {
+      verdict: 'refused',
+      html: '<p>بس لما جرّبت الدخول، الموقع رجّع صفحة الدخول تاني، يعني الباسورد غالباً مش مظبوط. اتأكد منه وابعت «اربط حسابي في ' + esc(site) + '» تاني عشان يوصلك لينك جديد.</p>',
+    };
+  }
+  if (why === 'no login form') {
+    return { verdict: 'no-form', html: '<p>وحفظت البيانات، بس صفحة الموقع مفيش فيها خانة دخول، فمش قادر أجرّبها من هنا. هتتجرّب أول مرة تستخدمها.</p>' };
+  }
+  if (why === 'browser failed') {
+    return { verdict: 'unclear', html: '<p>وحفظت البيانات. المتصفح اللي عندنا مكملش المحاولة، فهتتجرّب أول مرة تستخدمها.</p>' };
+  }
+  return { verdict: 'unclear', html: '<p>وحفظت البيانات. مقدرتش أتأكد إن الدخول شغال دلوقتي، فهيتأكد أول مرة تستخدمها.</p>' };
+}
+
+export async function saveCheck(env, owner, site, username, password) {
+  try {
+    // Same door as a normal login: a browser is not opened when it cannot fit in today's time.
+    const spent = await budgetUsed(env, owner);
+    if (spent != null && spent + LOGIN_ESTIMATE_SECONDS > DAILY_BROWSER_SECONDS) {
+      await audit(env, { action: 'save-check-skipped', owner, site, why: 'budget' });
+      return { verdict: 'skipped', html: '<p>وحفظت البيانات. مفيش وقت متصفح كفاية النهاردة إني أجرّب الدخول، فهجرّبه أول مرة تستخدمه.</p>' };
+    }
+    const cf = await fillLogin(env, { url: loginUrlFor(site), username, password });
+    await budgetAdd(env, owner, (Number(cf.ms) || 0) / 1000);
+    await noteUse(env, owner, site, !!cf.ok);
+    await audit(env, { action: 'save-check', owner, site, ok: !!cf.ok, why: String(cf.why || '').slice(0, 60), ms: cf.ms || 0 });
+    return saveCheckLine(cf, site);
+  } catch (e) {
+    await audit(env, { action: 'save-check-error', owner, site, why: String((e && e.message) || e).slice(0, 80) });
+    return { verdict: 'error', html: '<p>وحفظت البيانات. مقدرتش أجرّب الدخول دلوقتي، فهيتأكد أول مرة تستخدمها.</p>' };
   }
 }
 
@@ -674,10 +731,13 @@ export default {
         try { d = await readToken(env, url.searchParams.get('t')); }
         catch (e) { return errPage(String(e.message === 'expired' ? 'اللينك انتهت صلاحيته (10 دقايق).' : e.message === 'used' ? 'اللينك اتستخدم قبل كده.' : 'اللينك مش صالح.')); }
         const site = d.s;
+        // The page promises who receives the credential at sign-in time, so it names the browser
+        // service that is actually doing it now, not the one we used to use.
+        const fillProc = String(env.FILL_VIA || 'browser') === 'firecrawl' ? 'Firecrawl' : 'Cloudflare';
         return page('دخول آمن لـ ' + esc(site), `
           <p>هتحفظ بيانات دخول <b>${esc(site)}</b> عشان Ayoub Ai يقدر يدخل مكانك ويساعدك جواه.</p>
           <p class="small"><b>اللي بيتحفظ:</b> اسم المستخدم والباسورد، مشفّرين بمفتاح موجود جوه السيرفر بس. محدش في Ayoub Ai يقدر يقرأهم أو يشوفهم، ولا صاحب التطبيق.
-          <br><b>إمتى بيتفك التشفير:</b> وقت الدخول بس، عشان يتكتبوا في صفحة الموقع اللي انت اخترته. الكتابة دي بتحصل عن طريق خدمة متصفح بنستخدمها (Firecrawl)، فالقيمة بتوصلها في لحظة الدخول عشان تكتبها في الصفحة، ومش بتتخزن عندها. بعد كده بتتمسح من عندنا في الرد.
+          <br><b>إمتى بيتفك التشفير:</b> وقت الدخول بس، عشان يتكتبوا في صفحة الموقع اللي انت اخترته. الكتابة دي بتحصل جوه متصفح في السحابة بنستخدمه (${fillProc})، فالقيمة بتوصل هناك في لحظة الدخول عشان تتكتب في الصفحة، ومش بتتخزن عندها. بعد كده بتتمسح من عندنا في الرد.
           <br><b>مين يقدر يستخدمهم:</b> صاحب الحساب ده بس، من حسابه هو. أي حد تاني بياخد رفض.
           <br><b>إزاي تمسحهم:</b> من البوت، أو من صفحة الحساب، في أي وقت.</p>
           <form method="POST" action="/login">
@@ -704,7 +764,9 @@ export default {
         await env.VAULT.put('c:' + d.o + ':' + d.s, await seal(env, { site: d.s, username, password, added: Date.now() }));
         await indexAdd(env, d.o, d.s);
         await audit(env, { action: 'stored', owner: d.o, site: d.s, via: 'link' });
-        return page('تم الحفظ', '<p>تمام، حفظت بيانات <b>' + d.s + '</b> مشفّرة. مش هتظهر لأي حد تاني.</p><p class="small">لو غيّرت الباسورد بعد كده، ابعت لينك جديد وحدّثه.</p>');
+        // Saving is not working: one real attempt follows, and the page tells him the truth about it.
+        const v = await saveCheck(env, d.o, d.s, username, password);
+        return page('تم الحفظ', '<p>تمام، حفظت بيانات <b>' + esc(d.s) + '</b> مشفّرة. مش هتظهر لأي حد تاني.</p>' + v.html + '<p class="small">لو غيّرت الباسورد بعد كده، ابعت لينك جديد وحدّثه.</p>');
       }
 
       /* ---- list / delete (owner) ---- */
@@ -761,7 +823,7 @@ export default {
         const blob = await env.VAULT.get('c:' + me.owner + ':' + site);
         if (!blob) return json({ ok: false, error: 'no login stored for that site' }, 404, origin);
         const cred = await open(env, blob);
-        const loginUrl = String(b.url || 'https://' + site + '/');
+        const loginUrl = String(b.url || loginUrlFor(site));
         const selUser = String(b.selUser || 'input[type=email], input[name*=user i], input[name*=email i], input[type=text]');
         const selPass = String(b.selPass || 'input[type=password]');
         const submit = String(b.selSubmit || 'button[type=submit], input[type=submit]');
