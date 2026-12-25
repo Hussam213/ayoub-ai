@@ -527,7 +527,30 @@ async function shoot(pg) {
   } catch (e) { return ''; }
 }
 
-export async function fillLogin(env, { url, username, password, selUser, selPass, selSubmit }) {
+/*
+ * Cloudflare refuses a second browser within about ten seconds ("429: Unable to create new browser"),
+ * so two logins in a row would break the second sentence. Sessions are spaced here, and a refusal
+ * that still happens is retried once after the wait instead of being reported as a failure.
+ */
+const BROWSER_GAP_MS = 10000;
+
+/* When the last browser was opened, in KV: an isolate's memory is not shared between requests, so
+   the gap has to live somewhere both requests can see. */
+async function browserGap(env) {
+  let last = 0;
+  try { last = Number(await env.VAULT.get('browser:last')) || 0; } catch (e) { last = 0; }
+  const gap = BROWSER_GAP_MS - (Date.now() - last);
+  if (gap > 0) await new Promise((done) => setTimeout(done, gap));
+  try { await env.VAULT.put('browser:last', String(Date.now()), { expirationTtl: 3600 }); } catch (e) { /* spacing is best effort */ }
+}
+
+function rateLimited(e) {
+  return /429|rate limit|unable to create new browser/i.test(String((e && e.message) || e || ''));
+}
+
+export async function fillLogin(env, opts) {
+  const { url, username, password, selUser, selPass, selSubmit } = opts || {};
+  const tried = !!(opts && opts.__tried);
   const startedAt = Date.now();
   const cred = { username: String(username || ''), password: String(password || '') };
   const scrub = (v) => {
@@ -538,6 +561,8 @@ export async function fillLogin(env, { url, username, password, selUser, selPass
     return t;
   };
   if (!env.BROWSER) return { ok: false, error: 'no browser binding on this worker', why: 'no binding' };
+  // One session at a time, spaced: a login right after another waits its turn instead of failing.
+  await browserGap(env);
   let browser = null;
   let pg = null;   // the page the session is on, so a fill that breaks can still be photographed
   try {
@@ -585,6 +610,12 @@ export async function fillLogin(env, { url, username, password, selUser, selPass
       shot, ms: Date.now() - startedAt,
     };
   } catch (e) {
+    // Refused a browser slot: wait out the gap and try once more, rather than failing his sentence.
+    if (!tried && rateLimited(e)) {
+      try { if (browser) await browser.close(); } catch (ignored) { /* it may already be gone */ }
+      await new Promise((done) => setTimeout(done, BROWSER_GAP_MS));
+      return fillLogin(env, Object.assign({}, opts, { __tried: true }));
+    }
     // A fill that broke still shows him where it broke: the page it was standing on.
     const shot = pg ? await shoot(pg) : '';
     return { ok: false, error: scrub(String((e && e.message) || e)).slice(0, 200), why: 'browser failed', via: 'browser-rendering', shot, ms: Date.now() - startedAt };
