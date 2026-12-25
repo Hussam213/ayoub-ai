@@ -1,7 +1,7 @@
 {
-  "versionCode": 36,
-  "versionName": "2.24",
+  "versionCode": 37,
+  "versionName": "2.25",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.24: مسار الانتظار نفسه بيسأل السيرفر ويعمل claim، وكل خطوة بتتسجل على السيرفر"
+  "notes": "2.25: الطلب بيفضل صالح لحد ما الحساب يوصل 210، وزرار «كمّل الحل» بيدخل على طول رفع الماسات الناقصة"
 }
