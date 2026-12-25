@@ -1,7 +1,7 @@
 {
-  "versionCode": 26,
-  "versionName": "2.14",
+  "versionCode": 27,
+  "versionName": "2.15",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.14: screens refresh themselves (order state, history) instead of needing a back press"
+  "notes": "2.15: an orders screen with paid/solved states, and a paid account needs a new order to run again"
 }
