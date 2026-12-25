@@ -197,6 +197,36 @@ async function indexDel(env, owner, site) {
 }
 
 /*
+ * Browser seconds are counted where they are spent. 600 a day is the free plan's own ceiling, and
+ * a login cycle costs about 20 s, so a task that cannot finish is refused before a browser opens.
+ */
+const DAILY_BROWSER_SECONDS = 600;
+const LOGIN_ESTIMATE_SECONDS = 20;
+
+function budgetDay() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+async function budgetUsed(env, owner) {
+  try {
+    const v = await env.VAULT.get('b:' + owner + ':' + budgetDay());
+    if (v == null) return 0;
+    const n = Number(v);
+    return isFinite(n) ? n : 0;
+  } catch (e) { return null; }   // a read that fails never refuses a task
+}
+
+async function budgetAdd(env, owner, seconds) {
+  try {
+    const k = 'b:' + owner + ':' + budgetDay();
+    const now = Number(await env.VAULT.get(k)) || 0;
+    const next = Math.round(now + Math.max(0, Number(seconds) || 0));
+    await env.VAULT.put(k, String(next), { expirationTtl: 60 * 60 * 36 });
+    return next;
+  } catch (e) { return null; }
+}
+
+/*
  * When a saved login was last tried, and whether it got in. One small note per site, never a
  * secret: the phone shows it so a dead login is visible before he asks for something and fails.
  */
@@ -481,6 +511,7 @@ function liveCode(state) {
  * reads it, and the submitted values are scrubbed out of everything returned.
  */
 export async function fillLogin(env, { url, username, password, selUser, selPass, selSubmit }) {
+  const startedAt = Date.now();
   const cred = { username: String(username || ''), password: String(password || '') };
   const scrub = (v) => {
     let t = String(v == null ? '' : v);
@@ -527,13 +558,29 @@ export async function fillLogin(env, { url, username, password, selUser, selPass
       || /[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/.test(bodyText);
     const ok = !hasPass && authed && showsIdentity;
     const why = hasPass ? 'password field' : (!authed ? 'no authenticated control' : (!showsIdentity ? 'no identity on the page' : 'page shows a signed-in account'));
+    // One picture from the session that is already open: no second browser, no second login.
+    // JPEG at 60 because the phone only needs to see the page, and anything over 1.5 MB is dropped
+    // rather than pushed through the response.
+    let shot = '';
+    try {
+      const buf = await pg.screenshot({ type: 'jpeg', quality: 60 });
+      const bytes = new Uint8Array(buf || []);
+      if (bytes.length > 0 && bytes.length < 1.5 * 1024 * 1024) {
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        }
+        shot = btoa(bin);
+      }
+    } catch (e) { /* a page that will not be photographed still answers */ }
     return {
       ok, site: String(url || '').replace(/^https?:\/\//i, '').split(/[/?#]/)[0].toLowerCase(),
       title: scrub(await pg.title()), url: scrub(pg.url()), text: scrub(bodyText),
       error: '', why: scrub(why), via: 'browser-rendering',
+      shot, ms: Date.now() - startedAt,
     };
   } catch (e) {
-    return { ok: false, error: scrub(String((e && e.message) || e)).slice(0, 200), why: 'browser failed', via: 'browser-rendering' };
+    return { ok: false, error: scrub(String((e && e.message) || e)).slice(0, 200), why: 'browser failed', via: 'browser-rendering', shot: '', ms: Date.now() - startedAt };
   } finally {
     try { if (browser) await browser.close(); } catch (e) { /* a closed browser is not an error */ }
   }
@@ -683,16 +730,25 @@ export default {
         // The fill runs in a browser this account owns, so the plaintext never leaves Cloudflare.
         // FILL_VIA=firecrawl is the one-flag way back to the old path while this beds in.
         if (String(env.FILL_VIA || 'browser') !== 'firecrawl') {
+          // The door, before a browser is launched: a login that cannot fit in what is left of
+          // today's browser time is refused here, in his words, instead of dying halfway.
+          const spent = await budgetUsed(env, me.owner);
+          if (spent != null && spent + LOGIN_ESTIMATE_SECONDS > DAILY_BROWSER_SECONDS) {
+            await audit(env, { action: 'budget-refused', owner: me.owner, site, spent });
+            return json({ ok: false, budget: true, site, used: spent, why: 'daily browser budget spent' }, 200, origin);
+          }
           const cf = await fillLogin(env, {
             url: loginUrl, username: cred.username, password: cred.password,
             selUser, selPass, selSubmit: submit,
           });
-          await audit(env, { action: 'used', owner: me.owner, site, via: 'browser-rendering', ok: !!cf.ok });
+          await budgetAdd(env, me.owner, (Number(cf.ms) || 0) / 1000);
+          await audit(env, { action: 'used', owner: me.owner, site, via: 'browser-rendering', ok: !!cf.ok, ms: cf.ms || 0 });
           await noteUse(env, me.owner, site, !!cf.ok);
           return json({
             ok: !!cf.ok, site,
             title: cf.title || '', url: cf.url || loginUrl,
             text: cf.text || '', error: cf.error || '', why: cf.why || '',
+            shot: cf.shot || '',
             via: 'browser-rendering',
           }, 200, origin);
         }
