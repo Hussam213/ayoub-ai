@@ -1,6 +1,6 @@
 {
-  "versionCode": 12,
-  "versionName": "2.1",
+  "versionCode": 13,
+  "versionName": "2.2",
   "apk": "qureo-app.apk",
-  "notes": "no double solve start"
+  "notes": "UTF-8 arabic fix"
 }
