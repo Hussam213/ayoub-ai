@@ -1,6 +1,7 @@
 {
-  "versionCode": 16,
-  "versionName": "2.5",
+  "versionCode": 17,
+  "versionName": "2.6",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
-  "notes": "2.5: discovers the API host (me-portal first, then me-tp), clearer error when a web page comes back instead of data"
+  "apk": "qureo-app.apk",
+  "notes": "2.6: the update download reads the real file link, shows the installer error, and keeps one signing key"
 }
