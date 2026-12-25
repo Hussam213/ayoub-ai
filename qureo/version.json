@@ -1,7 +1,7 @@
 {
-  "versionCode": 24,
-  "versionName": "2.12",
+  "versionCode": 25,
+  "versionName": "2.13",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.12: installs through a direct installer intent first, session as fallback"
+  "notes": "2.13: reviews start on /review, and the account state is shown with redo or continue"
 }
