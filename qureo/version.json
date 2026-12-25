@@ -1,7 +1,7 @@
 {
-  "versionCode": 19,
+  "versionCode": 20,
   "versionName": "2.8",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.8: renews the qurio access token through /oauth2/refresh and retries, like the site does"
+  "notes": "2.8: renews the access token through /oauth2/refresh and retries, and adds discount codes in the payment screen"
 }
