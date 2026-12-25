@@ -196,6 +196,28 @@ async function indexDel(env, owner, site) {
   await env.VAULT.put('i:' + owner, JSON.stringify(a.filter((x) => x !== site)));
 }
 
+/*
+ * When a saved login was last tried, and whether it got in. One small note per site, never a
+ * secret: the phone shows it so a dead login is visible before he asks for something and fails.
+ */
+async function noteUse(env, owner, site, ok) {
+  try {
+    await env.VAULT.put('l:' + owner + ':' + site, JSON.stringify({ at: Date.now(), ok: !!ok }),
+      { expirationTtl: 60 * 60 * 24 * 180 });
+  } catch (e) { /* a note must never break the login itself */ }
+}
+
+async function readUse(env, owner, site) {
+  try {
+    const v = await env.VAULT.get('l:' + owner + ':' + site);
+    if (!v) return null;
+    const j = JSON.parse(v);
+    const at = Number(j && j.at) || 0;
+    if (!at) return null;
+    return { at, ok: !!(j && j.ok) };
+  } catch (e) { return null; }
+}
+
 /** The host part of a site key: sessions live per host, labels live per host+path. */
 function hostKey(site) {
   return String(site || '').split('/')[0];
@@ -611,11 +633,16 @@ export default {
         const cand = new Set(await indexRead(env, me.owner));
         for (const k of list.keys) cand.add(k.name.split(':').slice(2).join(':'));
         const sites = [];
+        const used = {};
         for (const s of cand) {
-          if (await env.VAULT.get('c:' + me.owner + ':' + s)) sites.push(s);
+          if (await env.VAULT.get('c:' + me.owner + ':' + s)) {
+            sites.push(s);
+            const u = await readUse(env, me.owner, s);
+            if (u) used[s] = u;
+          }
         }
         await audit(env, { action: 'list', owner: me.owner, via: me.via });
-        return json({ ok: true, sites }, 200, origin);
+        return json({ ok: true, sites, used }, 200, origin);
       }
       if (url.pathname === '/vault/delete' && request.method === 'POST') {
         const me = await whoami(request, env);
@@ -623,6 +650,7 @@ export default {
         if (env.OWNER_UID && String(me.owner) !== String(env.OWNER_UID)) return json({ ok: false, error: 'forbidden' }, 403, origin);
         const site = siteKey((await request.json()).site);
         await env.VAULT.delete('c:' + me.owner + ':' + site);
+        await env.VAULT.delete('l:' + me.owner + ':' + site).catch(() => {});
         await indexDel(env, me.owner, site);
         await audit(env, { action: 'deleted', owner: me.owner, site, via: me.via });
         return json({ ok: true }, 200, origin);
@@ -652,6 +680,7 @@ export default {
             selUser, selPass, selSubmit: submit,
           });
           await audit(env, { action: 'used', owner: me.owner, site, via: 'browser-rendering', ok: !!cf.ok });
+          await noteUse(env, me.owner, site, !!cf.ok);
           return json({
             ok: !!cf.ok, site,
             title: cf.title || '', url: cf.url || loginUrl,
@@ -711,6 +740,7 @@ export default {
           return t;
         };
         await audit(env, { action: 'used', owner: me.owner, site, via: me.via, ok: !!(out && out.ok) });
+        await noteUse(env, me.owner, site, !!(out && out.ok));
         return json({
           ok: !!(out && out.ok), site,
           title: scrub((out && out.title) || ''), url: scrub((out && out.url) || loginUrl),
