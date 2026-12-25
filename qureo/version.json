@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5",
+  "versionCode": 7,
+  "versionName": "1.6",
   "apk": "qureo-app.apk",
-  "notes": "crash fix + logo + password in order"
+  "notes": "approval wait survives in background"
 }
