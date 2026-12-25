@@ -1,7 +1,7 @@
 {
-  "versionCode": 27,
-  "versionName": "2.15",
+  "versionCode": 28,
+  "versionName": "2.16",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.15: an orders screen with paid/solved states, and a paid account needs a new order to run again"
+  "notes": "2.16: no order lookups without an id, and the waiting text explains the approval delay"
 }
