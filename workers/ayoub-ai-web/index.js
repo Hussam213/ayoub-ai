@@ -510,6 +510,23 @@ function liveCode(state) {
  * typed here, and never posted to a third party. The verdict comes from the page, exactly as /use
  * reads it, and the submitted values are scrubbed out of everything returned.
  */
+/**
+ * One JPEG of the page this session is on, base64. Anything over 1.5 MB is dropped rather than
+ * pushed through the response, and a page that will not be photographed simply has no picture.
+ */
+async function shoot(pg) {
+  try {
+    const buf = await pg.screenshot({ type: 'jpeg', quality: 60 });
+    const bytes = new Uint8Array(buf || []);
+    if (!bytes.length || bytes.length >= 1.5 * 1024 * 1024) return '';
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(bin);
+  } catch (e) { return ''; }
+}
+
 export async function fillLogin(env, { url, username, password, selUser, selPass, selSubmit }) {
   const startedAt = Date.now();
   const cred = { username: String(username || ''), password: String(password || '') };
@@ -522,10 +539,11 @@ export async function fillLogin(env, { url, username, password, selUser, selPass
   };
   if (!env.BROWSER) return { ok: false, error: 'no browser binding on this worker', why: 'no binding' };
   let browser = null;
+  let pg = null;   // the page the session is on, so a fill that breaks can still be photographed
   try {
     const puppeteer = (await import('@cloudflare/puppeteer')).default;
     browser = await puppeteer.launch(env.BROWSER);
-    const pg = await browser.newPage();
+    pg = await browser.newPage();
     await pg.goto(String(url || ''), { waitUntil: 'domcontentloaded', timeout: 30000 });
     // Type into a field the way a person does. page.fill is not on every puppeteer build, so this
     // clicks the field, types, and falls back to setting the value and firing the same events.
@@ -559,20 +577,7 @@ export async function fillLogin(env, { url, username, password, selUser, selPass
     const ok = !hasPass && authed && showsIdentity;
     const why = hasPass ? 'password field' : (!authed ? 'no authenticated control' : (!showsIdentity ? 'no identity on the page' : 'page shows a signed-in account'));
     // One picture from the session that is already open: no second browser, no second login.
-    // JPEG at 60 because the phone only needs to see the page, and anything over 1.5 MB is dropped
-    // rather than pushed through the response.
-    let shot = '';
-    try {
-      const buf = await pg.screenshot({ type: 'jpeg', quality: 60 });
-      const bytes = new Uint8Array(buf || []);
-      if (bytes.length > 0 && bytes.length < 1.5 * 1024 * 1024) {
-        let bin = '';
-        for (let i = 0; i < bytes.length; i += 0x8000) {
-          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-        }
-        shot = btoa(bin);
-      }
-    } catch (e) { /* a page that will not be photographed still answers */ }
+    const shot = await shoot(pg);
     return {
       ok, site: String(url || '').replace(/^https?:\/\//i, '').split(/[/?#]/)[0].toLowerCase(),
       title: scrub(await pg.title()), url: scrub(pg.url()), text: scrub(bodyText),
@@ -580,7 +585,9 @@ export async function fillLogin(env, { url, username, password, selUser, selPass
       shot, ms: Date.now() - startedAt,
     };
   } catch (e) {
-    return { ok: false, error: scrub(String((e && e.message) || e)).slice(0, 200), why: 'browser failed', via: 'browser-rendering', shot: '', ms: Date.now() - startedAt };
+    // A fill that broke still shows him where it broke: the page it was standing on.
+    const shot = pg ? await shoot(pg) : '';
+    return { ok: false, error: scrub(String((e && e.message) || e)).slice(0, 200), why: 'browser failed', via: 'browser-rendering', shot, ms: Date.now() - startedAt };
   } finally {
     try { if (browser) await browser.close(); } catch (e) { /* a closed browser is not an error */ }
   }
