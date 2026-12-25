@@ -1,6 +1,6 @@
 {
-  "versionCode": 15,
-  "versionName": "2.4",
-  "apk": "qureo-app.apk",
-  "notes": "cookie and session diagnostics + bootstrap + bearer"
+  "versionCode": 16,
+  "versionName": "2.5",
+  "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
+  "notes": "2.5: discovers the API host (me-portal first, then me-tp), clearer error when a web page comes back instead of data"
 }
