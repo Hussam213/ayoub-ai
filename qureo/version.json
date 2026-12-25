@@ -1,7 +1,7 @@
 {
-  "versionCode": 18,
-  "versionName": "2.7",
+  "versionCode": 19,
+  "versionName": "2.8",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.7: the api calls stay on me-tp with no redirects, cookies carried by hand, clearer session errors"
+  "notes": "2.8: renews the qurio access token through /oauth2/refresh and retries, like the site does"
 }
