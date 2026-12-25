@@ -1,7 +1,7 @@
 {
-  "versionCode": 34,
-  "versionName": "2.22",
+  "versionCode": 35,
+  "versionName": "2.23",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.22: زرار «حل» بقى يبقى «ارفع الماسات الناقصة» لما يكون فاضل ماسات، ومش بيوقف من غير حل"
+  "notes": "2.23: مفيش طلب بيقول «اتحل» غير لما الحساب يوصل 42/42 و210/210، وغير كده بيقول وقف عند كام"
 }
