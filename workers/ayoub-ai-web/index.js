@@ -634,15 +634,23 @@ export default {
         for (const k of list.keys) cand.add(k.name.split(':').slice(2).join(':'));
         const sites = [];
         const used = {};
+        const users = {};
         for (const s of cand) {
-          if (await env.VAULT.get('c:' + me.owner + ':' + s)) {
-            sites.push(s);
-            const u = await readUse(env, me.owner, s);
-            if (u) used[s] = u;
-          }
+          const blob = await env.VAULT.get('c:' + me.owner + ':' + s);
+          if (!blob) continue;
+          sites.push(s);
+          // The account name is his own label for the login, not a secret; the password never leaves
+          // the sealed record and is not read here.
+          try {
+            const rec = await open(env, blob);
+            const name = String((rec && rec.username) || '').trim();
+            if (name) users[s] = name.slice(0, 120);
+          } catch (e) { /* a record that will not open simply has no name to show */ }
+          const u = await readUse(env, me.owner, s);
+          if (u) used[s] = u;
         }
         await audit(env, { action: 'list', owner: me.owner, via: me.via });
-        return json({ ok: true, sites, used }, 200, origin);
+        return json({ ok: true, sites, used, users }, 200, origin);
       }
       if (url.pathname === '/vault/delete' && request.method === 'POST') {
         const me = await whoami(request, env);

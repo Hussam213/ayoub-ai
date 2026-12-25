@@ -58,6 +58,7 @@ console.log('a fresh vault says nothing about use');
   ok('the site is listed', JSON.stringify(r.body.sites) === JSON.stringify([SITE]), JSON.stringify(r.body.sites));
   ok('no use note yet', r.body.used && Object.keys(r.body.used).length === 0, JSON.stringify(r.body.used));
   ok('and never a secret', !JSON.stringify(r.body).includes('not-a-real-password'));
+  ok('the account name is shown', r.body.users && r.body.users[SITE] === 'hussam', JSON.stringify(r.body.users));
 }
 
 console.log('a login that failed is remembered as a failure');
