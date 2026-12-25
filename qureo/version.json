@@ -1,6 +1,6 @@
 {
-  "versionCode": 14,
-  "versionName": "2.3",
+  "versionCode": 15,
+  "versionName": "2.4",
   "apk": "qureo-app.apk",
-  "notes": "redirect cookies + study login probe + full url logging"
+  "notes": "cookie and session diagnostics + bootstrap + bearer"
 }
