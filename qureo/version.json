@@ -1,7 +1,7 @@
 {
-  "versionCode": 33,
-  "versionName": "2.21",
+  "versionCode": 34,
+  "versionName": "2.22",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.21: شاشة الانتظار بتقول آخر فحص والسيرفر لسه معلّق، والطلب المستعمل بيقول اتحل خلاص"
+  "notes": "2.22: زرار «حل» بقى يبقى «ارفع الماسات الناقصة» لما يكون فاضل ماسات، ومش بيوقف من غير حل"
 }
