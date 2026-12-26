@@ -1,7 +1,7 @@
 {
-  "versionCode": 41,
-  "versionName": "2.29",
+  "versionCode": 42,
+  "versionName": "2.30",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.29: مفيش إعادة لنفس الفصل في اللفة، ولو الماسات مازادتش اللفة بتقف، والفصل الخالص بيتفتح بالمراجعة"
+  "notes": "2.30: ضغطة واحدة بتحل: بيقرأ الحساب ويكمل على طول برفع الماسات الناقصة من غير رسالة تانية"
 }
