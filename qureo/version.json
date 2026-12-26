@@ -1,7 +1,7 @@
 {
-  "versionCode": 42,
-  "versionName": "2.30",
+  "versionCode": 43,
+  "versionName": "2.31",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.30: ضغطة واحدة بتحل: بيقرأ الحساب ويكمل على طول برفع الماسات الناقصة من غير رسالة تانية"
+  "notes": "2.31: كل حدث فصل بقى بياخد كود المراجعة والنتيجة معاه، عشان نعرف بالظبط السيرفر بيرد إيه"
 }
