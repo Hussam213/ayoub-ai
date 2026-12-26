@@ -1,7 +1,7 @@
 {
-  "versionCode": 44,
-  "versionName": "2.32",
+  "versionCode": 45,
+  "versionName": "2.33",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.32: لفة كاملة على الفصول الناقصة (محاضرات + اختبار) وبتكمل لوحدها 3 لفّات لو الماسات مازادتش"
+  "notes": "2.33: كل فصل بيبعت عدد الأسئلة وكود الإرسال ورد النتيجة، و90009 بيتبعت كملاحظة كاملة"
 }
