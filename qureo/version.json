@@ -1,7 +1,7 @@
 {
-  "versionCode": 39,
-  "versionName": "2.27",
+  "versionCode": 40,
+  "versionName": "2.28",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.27: الفصل اللي خلص بيتفتح بالمراجعة (/review) مش بإعادة الاختبار، عشان الماسات ترجع تزيد"
+  "notes": "2.28: بولينج 5 ثواني وبعد دقيقة 15، وقراءة الطلب من غير KV خالص"
 }
