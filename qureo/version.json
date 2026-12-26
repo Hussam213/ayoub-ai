@@ -1,7 +1,7 @@
 {
-  "versionCode": 38,
-  "versionName": "2.26",
+  "versionCode": 39,
+  "versionName": "2.27",
   "url": "https://hussam213.github.io/ayoub-ai/qureo/qureo-app.apk",
   "apk": "qureo-app.apk",
-  "notes": "2.26: مسار النتيجة اتنضف من الشرطة المزدوجة، وقراءة نتيجة فاشلة مش بتوقف باقي الفصول، وكلمة «خلص» ممنوعة قبل 210"
+  "notes": "2.27: الفصل اللي خلص بيتفتح بالمراجعة (/review) مش بإعادة الاختبار، عشان الماسات ترجع تزيد"
 }
