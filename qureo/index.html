@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qureo Solver — أداة متابعة وحل فصول كورس الجافاسكريبت</title>
+<meta name="description" content="تطبيق أندرويد عربي يتابع فصول كورس الجافاسكريبت على منصة Qureo، يفتح الدروس ويجاوب على الأسئلة، ويكمّل من الفصل اللي وقفت عنده.">
+<style>
+  @font-face{font-family:Cairo;src:url('https://fonts.gstatic.com/s/cairo/v28/SLXVc1nY6HkvangtZmpQdkhzfH5lkSs2SgRjCAGMQ1z0hOA-a1PiLA.woff2') format('woff2');font-weight:400;font-display:swap}
+  @font-face{font-family:Cairo;src:url('https://fonts.gstatic.com/s/cairo/v28/SLXVc1nY6HkvangtZmpQdkhzfH5lkSs2SgRjCAGMQ1z0hL48a1PiLA.woff2') format('woff2');font-weight:700;font-display:swap}
+  :root{
+    --bg:#F7F4F1; --surface:#FFFDFB; --card:#FFFFFF; --border:#E7DFD8;
+    --heading:#2F2118; --text:#252321; --muted:#898078; --accent:#49372D;
+    --accent-deep:#2F2118; --warn:#B07A2E; --ok:#2E7D5B;
+    --radius:22px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:Cairo,"Segoe UI",Tahoma,Arial,sans-serif;
+    line-height:1.9; font-size:16px;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent); text-decoration:none}
+  .wrap{max-width:940px;margin:0 auto;padding:0 18px}
+
+  /* ---------- hero ---------- */
+  header.hero{
+    background:linear-gradient(180deg,#FFFDFB 0%,#F3EBE4 100%);
+    border-bottom:1px solid var(--border);
+    padding:34px 0 30px;
+  }
+  .brand{display:flex;align-items:center;gap:12px;justify-content:center}
+  .mark{
+    width:54px;height:54px;border-radius:16px;background:var(--accent);
+    display:flex;align-items:center;justify-content:center;flex:none;
+    box-shadow:0 6px 16px rgba(47,33,24,.18);
+  }
+  .brand h1{font-size:26px;color:var(--heading);font-weight:700;letter-spacing:.2px}
+  .brand .lat{direction:ltr;font-size:22px}
+  .tagline{
+    text-align:center;color:var(--muted);margin-top:10px;font-size:15px;
+    max-width:560px;margin-inline:auto;
+  }
+  .cta{margin-top:22px;display:flex;flex-direction:column;align-items:center;gap:10px}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:10px;
+    background:linear-gradient(90deg,#5A4538,#49372D);
+    color:#fff;font-weight:700;font-size:17px;
+    padding:15px 40px;border-radius:16px;border:0;
+    box-shadow:0 8px 20px rgba(47,33,24,.22);
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(47,33,24,.26)}
+  .btn:active{transform:translateY(0)}
+  .meta{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;color:var(--muted);font-size:13px}
+  .pill{
+    background:#fff;border:1px solid var(--border);border-radius:999px;
+    padding:4px 12px;color:var(--accent);font-weight:700;font-size:12.5px;
+  }
+
+  /* ---------- sections ---------- */
+  main{padding:34px 0 10px}
+  section{margin-bottom:34px}
+  h2{
+    font-size:21px;color:var(--heading);margin-bottom:6px;
+    display:flex;align-items:center;gap:10px;
+  }
+  h2::before{content:"";width:6px;height:22px;border-radius:4px;background:var(--accent);display:inline-block}
+  .lead{color:var(--muted);font-size:14.5px;margin-bottom:16px}
+  p{margin-bottom:12px}
+  .card{
+    background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+    padding:18px 18px;box-shadow:0 2px 10px rgba(47,33,24,.04);
+  }
+  .grid{display:grid;gap:12px}
+  @media(min-width:720px){ .grid.two{grid-template-columns:1fr 1fr} .grid.three{grid-template-columns:repeat(3,1fr)} }
+  .feature{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px}
+  .feature h3{font-size:16px;color:var(--heading);margin-bottom:4px}
+  .feature p{font-size:14px;color:var(--muted);margin:0}
+  .num{
+    width:28px;height:28px;border-radius:50%;background:#F3EBE4;color:var(--accent);
+    font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;flex:none;
+  }
+  ol.steps{list-style:none;counter-reset:s}
+  ol.steps li{
+    display:flex;gap:12px;align-items:flex-start;
+    padding:12px 0;border-bottom:1px dashed var(--border);
+  }
+  ol.steps li:last-child{border-bottom:0}
+  ol.steps li .txt strong{display:block;color:var(--heading);font-size:15px}
+  ol.steps li .txt span{color:var(--muted);font-size:14px}
+  details{
+    background:var(--card);border:1px solid var(--border);border-radius:16px;
+    padding:12px 16px;margin-bottom:10px;
+  }
+  details summary{
+    cursor:pointer;font-weight:700;color:var(--heading);font-size:15px;list-style:none;
+    display:flex;justify-content:space-between;gap:10px;align-items:center;
+  }
+  details summary::-webkit-details-marker{display:none}
+  details summary::after{content:"+";color:var(--accent);font-size:20px;font-weight:700;line-height:1}
+  details[open] summary::after{content:"–"}
+  details p{margin:10px 0 2px;color:var(--muted);font-size:14.5px}
+  .note{
+    background:#FBF6F1;border:1px solid var(--border);border-right:4px solid var(--warn);
+    border-radius:14px;padding:14px 16px;font-size:14px;color:#6B5546;
+  }
+  ul.plain{list-style:none}
+  ul.plain li{padding:6px 0;font-size:14.5px;color:var(--muted)}
+  ul.plain li b{color:var(--heading)}
+  .req{display:grid;gap:8px}
+  @media(min-width:640px){ .req{grid-template-columns:1fr 1fr} }
+  .req div{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;font-size:14px}
+  .req div b{color:var(--heading)}
+
+  footer{
+    border-top:1px solid var(--border);background:var(--surface);
+    padding:24px 0 34px;text-align:center;color:var(--muted);font-size:13.5px;
+  }
+  footer .who{color:var(--heading);font-weight:700;letter-spacing:.6px;direction:ltr;display:inline-block}
+  footer .links{margin-top:8px;display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+  footer .links a{border-bottom:1px dotted var(--border)}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="#FFFDFB">
+          <path d="M9.6,1.8c0.6,4.2 3.4,7 7.6,7.6c-4.2,0.6 -7,3.4 -7.6,7.6c-0.6,-4.2 -3.4,-7 -7.6,-7.6C6.2,8.8 9,6 9.6,1.8z"/>
+          <path d="M17.1,12.9c0.35,2.45 2,4.1 4.45,4.45c-2.45,0.35 -4.1,2 -4.45,4.45c-0.35,-2.45 -2,-4.1 -4.45,-4.45C15.1,17 16.75,15.35 17.1,12.9z"/>
+        </svg>
+      </div>
+      <h1><span class="lat">Qureo Solver</span></h1>
+    </div>
+    <p class="tagline">
+      تطبيق أندرويد عربي يتابع فصول كورس الجافاسكريبت على منصة Qureo: يفتح الدرس، يقرأ الأسئلة،
+      ويجاوب عليها بالترتيب — ويكمّل من الفصل اللي وقفت عنده.
+    </p>
+    <div class="cta">
+      <a class="btn" href="qureo-app.apk" download>حمّل التطبيق الآن</a>
+      <div class="meta">
+        <span class="pill">الإصدار <span id="ver">2.70</span></span>
+        <span class="pill">أندرويد 8 وأحدث</span>
+        <span class="pill">الحجم حوالي 0.7 ميجا</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section>
+    <h2>التطبيق ده بيعمل إيه</h2>
+    <div class="card">
+      <p>
+        كورس الجافاسكريبت على منصة Qureo مقسّم إلى <b>42 فصل</b>، وكل فصل فيه <b>5 ماسات</b>،
+        يعني المجموع <b>210 ماسة</b>. المشكلة إن الفصل اللي بعده بيقفل لحد ما اللي قبله يخلص،
+        والمراجعة بتاخد وقت طويل: تفتح الدرس، تشوف الشرح، تجاوب سؤال ورا سؤال، وتتأكد إن الإجابة
+        اتسجلت قبل ما تقفل الصفحة.
+      </p>
+      <p>
+        التطبيق بيقوم بالخطوات دي بالترتيب: بيدخل بحسابك، بيقرأ قايمة الفصول، بيفتح الدرس،
+        بيقرأ كل سؤال ويرسل الإجابة، وبعدها بيتأكد إن الفصل خلص واتحسبت ماساته — وبعدها بينتقل
+        للفصل اللي بعده. الشغل كله بيتم من التطبيق على تليفونك، والمنصة هي اللي بتسجّل النتيجة.
+      </p>
+      <p>
+        وبيشتغل في الخلفية: لو التطبيق اتقفل أو أندرويد قتله، بيرجع ويكمّل من نفس الفصل بدل ما
+        يبدأ من الأول.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <h2>المميزات</h2>
+    <p class="lead">كل حاجة في شاشة واحدة، بالعربي، من غير خطوات زيادة.</p>
+    <div class="grid two">
+      <div class="feature">
+        <h3>شاشة واحدة</h3>
+        <p>رقم الحساب، كلمة المرور، وزرار «ابدأ الحل». مفيش إعدادات مخفية ولا خطوات جانبية.</p>
+      </div>
+      <div class="feature">
+        <h3>رد فوري عند الدوس</h3>
+        <p>أول ما تدوس «ابدأ» بيظهر «بنجهز…» بدائرة تحميل، والشغل بيبدأ في نفس اللحظة.</p>
+      </div>
+      <div class="feature">
+        <h3>شريط تقدم ووقت متبقي</h3>
+        <p>«فصل X من 42 · Y ماسة من 210» وتحتها الوقت الباقي محسوب من سرعة اللفة الحالية.</p>
+      </div>
+      <div class="feature">
+        <h3>بيكمّل لو التطبيق اتقفل</h3>
+        <p>الخدمة شغالة في الخلفية، ولو أندرويد وقفها بترجع لوحدها وتكمّل من نفس الفصل.</p>
+      </div>
+      <div class="feature">
+        <h3>الحساب محفوظ مشفّر</h3>
+        <p>بيتحفظ على تليفونك مشفّر بمفتاح الجهاز، وبيتمسح أول ما الحساب يوصل 42/42 و210/210.</p>
+      </div>
+      <div class="feature">
+        <h3>رسائل عربية واضحة</h3>
+        <p>بدل أكواد HTTP وأسماء تقنية، التطبيق بيقولك حصل إيه وبيعمل إيه بعدها.</p>
+      </div>
+      <div class="feature">
+        <h3>إشعار عند الخلاص</h3>
+        <p>إشعار على التليفون أول ما الحساب يخلص، عشان متحتاجش تفضل تبص على الشاشة.</p>
+      </div>
+      <div class="feature">
+        <h3>كيرو المساعد العائم</h3>
+        <p>مساعد صغير جوه التطبيق يجاوبك عن استخدامه: الدفع، الفصل المقفول، ليه وقف، وإزاي تبدأ.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>خطوات الاستخدام</h2>
+    <p class="lead">من أول تثبيت لحد ما الحساب يخلص.</p>
+    <div class="card">
+      <ol class="steps">
+        <li><span class="num">1</span><div class="txt"><strong>حمّل الـAPK وثبّته</strong>
+          <span>اضغط زرار التحميل فوق، ولو أندرويد سأل عن السماح بالتثبيت من خارج المتجر، اسمح بيه.</span></div></li>
+        <li><span class="num">2</span><div class="txt"><strong>افتح التطبيق واكتب بيانات الحساب</strong>
+          <span>رقم الحساب وكلمة المرور اللي بتدخل بيهم على المنصة.</span></div></li>
+        <li><span class="num">3</span><div class="txt"><strong>اضغط «ابدأ الحل»</strong>
+          <span>لو الحساب مش مدفوع، صفحة الدفع بتفتح على طول. لو مدفوع، اللفة بتبدأ فورًا.</span></div></li>
+        <li><span class="num">4</span><div class="txt"><strong>سيب التطبيق مفتوح لحد ما الحساب يخلص</strong>
+          <span>هتلاقي تنبيه بده تحت الزرار. تقدر تقفل الشاشة، لكن التطبيق نفسه يفضل شغال في الخلفية.</span></div></li>
+        <li><span class="num">5</span><div class="txt"><strong>تابع التقدم</strong>
+          <span>شريط التقدم وسطر «الباقي حوالي …» بيتحدّثوا مع كل فصل، و«التفاصيل» فيه سجل الخطوات.</span></div></li>
+        <li><span class="num">6</span><div class="txt"><strong>خلاص</strong>
+          <span>لما توصل 42/42 و210/210 بيجيلك إشعار، والحساب بيتمسح من التطبيق تلقائيًا.</span></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>كيرو… المساعد اللي جوه التطبيق</h2>
+    <div class="card">
+      <p>
+        كيرو مساعد صغير عائم في زاوية الشاشة، بيفتح صفحة مرتبة فيها محادثة. بيعرف كل حاجة عن
+        التطبيق: إزاي تبدأ، إيه معنى «الفصل مقفول»، ليه اللفة وقفت، إزاي تكمّل من فصل معيّن،
+        وإيه اللي بيحصل للحساب لما يخلص.
+      </p>
+      <p>
+        بيفهم أسئلتك بالعامية ويرد بجُمل قصيرة، ولو النت قطع بيرد من معلومات التطبيق نفسها
+        بدل ما يسيبك من غير إجابة.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <h2>الأسئلة الشائعة</h2>
+
+    <details>
+      <summary>إزاي أثبّت التطبيق؟</summary>
+      <p>حمّل ملف الـAPK من الزرار اللي فوق، وافتحه من الإشعار أو من مجلد التنزيلات. أندرويد
+      هيقولك إن التثبيت من مصدر غير معروف — اسمح بيه من الإعدادات اللي هتفتحلك، وكمّل التثبيت عادي.</p>
+    </details>
+
+    <details>
+      <summary>التطبيق مش بيكمّل، أعمل إيه؟</summary>
+      <p>اتأكد إن التطبيق مسموح له يشتغل في الخلفية (إعدادات التليفون ← التطبيقات ← Qureo Solver ←
+      البطارية ← غير مقيّد)، وبعدها اضغط «ابدأ الحل» تاني. لو كان وقف في نص اللفة، الزرار هيبقى
+      مكتوب عليه «كمّل من فصل X».</p>
+    </details>
+
+    <details>
+      <summary>الحساب مش مدفوع، هيحصل إيه؟</summary>
+      <p>أول ما تدوس «ابدأ الحل» صفحة الدفع بتفتح لوحدها، وفيها طريقة الدفع والكود. بعد ما الدفع
+      يتأكد، اضغط «ابدأ الحل» تاني واللفة هتبدأ.</p>
+    </details>
+
+    <details>
+      <summary>فيه فصل مقفول ومش عايز يفتح</summary>
+      <p>الفصل بيقفل لحد ما اللي قبله يخلص بالكامل. لو ظهرلك إن الفصل مقفول، يبقى الفصل السابق
+      لسه محتاج مراجعة — استخدم «كمّل من فصل X» وكمّل من المكان اللي وقفت عنده.</p>
+    </details>
+
+    <details>
+      <summary>الباسورد بيتحفظ فين؟</summary>
+      <p>على تليفونك بس، مشفّر بمفتاح الجهاز (Android Keystore). مش بيتبعت لأي حد، وبيتمسح
+      تلقائيًا أول ما الحساب يوصل 42/42 و210/210.</p>
+    </details>
+
+    <details>
+      <summary>بيشتغل من غير نت؟</summary>
+      <p>لأ. التطبيق بيفتح الدروس ويجاوب على المنصة نفسها، فلازم يكون فيه نت. لو النت قطع،
+      التطبيق بيستنى ويعيد المحاولة، وبيكمّل أول ما الاتصال يرجع.</p>
+    </details>
+
+    <details>
+      <summary>هل بيأثر على حسابي على المنصة؟</summary>
+      <p>التطبيق بيدخل بنفس بياناتك ويعمل نفس الخطوات اللي بتعملها بإيدك: يفتح الدرس، يقرأ السؤال،
+      ويختار الإجابة. مفيش أي تعديل على بيانات الحساب نفسه، والنتائج بتتسجل على المنصة عادي.</p>
+    </details>
+
+    <details>
+      <summary>التطبيق بيفضل شغال لو قفلت الشاشة؟</summary>
+      <p>أيوه، اللفة شغالة كخدمة في الخلفية. بس سيب التطبيق نفسه مفتوح ومتقفلهوش من قايمة
+      التطبيقات المفتوحة، لأن ده بيوقف الخدمة.</p>
+    </details>
+
+    <details>
+      <summary>إزاي أعرف إن فيه نسخة جديدة؟</summary>
+      <p>التطبيق بيفحص التحديث لوحده، ولو فيه نسخة أحدث بيظهرلك زرار التحديث. تقدر كمان تنزّل
+      النسخة الأخيرة من نفس اللينك اللي فوق في أي وقت.</p>
+    </details>
+
+    <details>
+      <summary>بيانات الحساب بتتمسح إمتى؟</summary>
+      <p>أول ما الحساب يوصل 42/42 فصل و210/210 ماسة. بعد كده مش هتلاقي بيانات محفوظة في التطبيق،
+      ولو عايز تعيد الحل من الأول هتكتبها تاني.</p>
+    </details>
+  </section>
+
+  <section>
+    <h2>متطلبات التشغيل</h2>
+    <div class="req">
+      <div><b>نظام التشغيل:</b> أندرويد 8.0 (API 26) وأحدث</div>
+      <div><b>المساحة:</b> حوالي 2 ميجا للتثبيت</div>
+      <div><b>الاتصال:</b> نت شغال طول اللفة</div>
+      <div><b>الصلاحيات:</b> الإنترنت، الإشعارات، والسماح بالعمل في الخلفية</div>
+      <div><b>التحميل:</b> من خارج المتجر (APK) — اسمح بالتثبيت من مصدر غير معروف</div>
+      <div><b>الحساب:</b> حساب Qureo مدفوع وبياناته معاك</div>
+    </div>
+    <div class="note" style="margin-top:14px">
+      التطبيق أداة متابعة وحل لفصول الكورس على حسابك الشخصي. مش تابع للمنصة، ومش بيقدّم شهادات
+      ولا درجات، والنتيجة دايمًا اللي بتظهر على حسابك على المنصة.
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="who">HUSSAM AYOUB</div>
+    <div>© <span id="year">2026</span> — كل الحقوق محفوظة</div>
+    <div class="links">
+      <a href="qureo-app.apk" download>تحميل التطبيق</a>
+      <a href="version.json">بيانات النسخة</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  document.getElementById('year').textContent = new Date().getFullYear();
+  fetch('version.json?t=' + Date.now())
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (v) { if (v && v.versionName) document.getElementById('ver').textContent = v.versionName; })
+    .catch(function () { });
+</script>
+</body>
+</html>
