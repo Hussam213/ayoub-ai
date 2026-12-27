@@ -1,10 +1,10 @@
 {
   "app": "Aybo Offline",
   "package": "com.ayoub.ai.offline",
-  "version": "1.4",
-  "versionCode": 5,
-  "apk": "ayoub-offline-1.4.apk",
-  "size": 5981743,
-  "model": "Qwen2.5-0.5B-Instruct Q4_K_M",
-  "notes": "شات ذكاء اصطناعي على التلفون نفسه + عقل أونلاين مجاني. 1.4: نسخة universal فيها arm64-v8a وarmeabi-v7a (بتتثبت على التلفونات 32-bit زي Infinix Go). 1.3: التحديث من GitHub Pages. 1.2: تحصين أول تشغيل."
+  "version": "1.5",
+  "versionCode": 6,
+  "apk": "ayoub-offline-1.5.apk",
+  "size": 5985839,
+  "model": "Gemma 3 1B (Q4_K_M) على التلفون + Gemini أونلاين",
+  "notes": "1.5: الموديل اللي على التلفون بقى Gemma 3 1B من جوجل (الافتراضي)، والعقل الأونلاين بقى Gemini (gemini-3.5-flash-lite) مع رجوع تلقائي للموديل المحلي. الليبل تحت الرد: «Gemini — أونلاين» أو «Gemma — على التلفون». سقف يومي للحصة المجانية."
 }
