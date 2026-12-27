@@ -1,10 +1,10 @@
 {
   "app": "Aybo Offline",
   "package": "com.ayoub.ai.offline",
-  "version": "1.6",
-  "versionCode": 7,
-  "apk": "ayoub-offline-1.6.apk",
+  "version": "1.7",
+  "versionCode": 8,
+  "apk": "ayoub-offline-1.7.apk",
   "size": 5985839,
-  "model": "Gemma 3 1B (Q4_K_M) على التلفون + Gemini أونلاين",
-  "notes": "1.6: إعادة بناء مكتبة المعالج 32-bit بدون NEON (سبب الرد المكسّر)، إيقاف عند <end_of_turn>، وإعادة محاولة تلقائية لو الرد طلع من غير عربي."
+  "model": "Qwen2.5 0.5B افتراضي + Gemma 3 1B اختياري + Gemini أونلاين",
+  "notes": "1.7: إصلاح قالب المحادثة لـGemma (كانت رسالتين ملزوقين)، منع عرض أي توكن غير مستخدم، إيقاف التوليد أول ما يطلع توكن غير مستخدم، إعادة محاولة، والافتراضي بقى Qwen 0.5B."
 }
