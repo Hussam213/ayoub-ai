@@ -1,10 +1,10 @@
 {
   "app": "Aybo Offline",
   "package": "com.ayoub.ai.offline",
-  "version": "1.5",
-  "versionCode": 6,
-  "apk": "ayoub-offline-1.5.apk",
+  "version": "1.6",
+  "versionCode": 7,
+  "apk": "ayoub-offline-1.6.apk",
   "size": 5985839,
   "model": "Gemma 3 1B (Q4_K_M) على التلفون + Gemini أونلاين",
-  "notes": "1.5: الموديل اللي على التلفون بقى Gemma 3 1B من جوجل (الافتراضي)، والعقل الأونلاين بقى Gemini (gemini-3.5-flash-lite) مع رجوع تلقائي للموديل المحلي. الليبل تحت الرد: «Gemini — أونلاين» أو «Gemma — على التلفون». سقف يومي للحصة المجانية."
+  "notes": "1.6: إعادة بناء مكتبة المعالج 32-bit بدون NEON (سبب الرد المكسّر)، إيقاف عند <end_of_turn>، وإعادة محاولة تلقائية لو الرد طلع من غير عربي."
 }
