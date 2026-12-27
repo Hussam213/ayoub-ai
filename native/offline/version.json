@@ -1,10 +1,10 @@
 {
   "app": "Aybo Offline",
   "package": "com.ayoub.ai.offline",
-  "version": "1.3",
-  "versionCode": 4,
-  "apk": "ayoub-offline-1.3.apk",
-  "size": 3319266,
+  "version": "1.4",
+  "versionCode": 5,
+  "apk": "ayoub-offline-1.4.apk",
+  "size": 5981743,
   "model": "Qwen2.5-0.5B-Instruct Q4_K_M",
-  "notes": "شات ذكاء اصطناعي على التلفون نفسه + عقل أونلاين مجاني لما النت موجود. 1.3: التطبيق بقى بيقرا التحديثات من GitHub Pages ويقترح تنزيل النسخة الجديدة بنفسه. 1.2: تحصين أول تشغيل."
+  "notes": "شات ذكاء اصطناعي على التلفون نفسه + عقل أونلاين مجاني. 1.4: نسخة universal فيها arm64-v8a وarmeabi-v7a (بتتثبت على التلفونات 32-bit زي Infinix Go). 1.3: التحديث من GitHub Pages. 1.2: تحصين أول تشغيل."
 }
