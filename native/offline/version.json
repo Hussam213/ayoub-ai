@@ -1,0 +1,10 @@
+{
+  "app": "Aybo Offline",
+  "package": "com.ayoub.ai.offline",
+  "version": "1.2",
+  "versionCode": 3,
+  "apk": "ayoub-offline-1.2.apk",
+  "size": 3319266,
+  "model": "Qwen2.5-0.5B-Instruct Q4_K_M",
+  "notes": "شات ذكاء اصطناعي على التلفون + عقل أونلاين مجاني. 1.2: تحصين أول تشغيل (لو الموديل قفل التطبيق بيرجع لموديل أصغر لوحده)، حماية من فشل تحميل مكتبة التشغيل"
+}
