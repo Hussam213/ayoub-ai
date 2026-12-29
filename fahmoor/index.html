@@ -3,110 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>فهمور — افهمها صح… وتفوّق بثقة</title>
-<meta name="description" content="تطبيق فهمور لأولى ثانوي: ٩ مواد على منهج الترم الأول الرسمي، ملخصات وأسئلة ومدرس ذكي وكتب الوزارة، وشغال أوفلاين.">
-<meta name="theme-color" content="#4A2B82">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --purple:#4A2B82;
-    --purple-deep:#341D5E;
-    --gold:#C9A227;
-    --gold-soft:#EBD79A;
-    --cream:#FDF5EA;
-    --ink:#241736;
-    --muted:#6C5B84;
-    --line:#E7DAC6;
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0}
-  body{
-    background:var(--cream);
-    color:var(--ink);
-    font-family:"Cairo","Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;
-    line-height:1.75;
-    -webkit-text-size-adjust:100%;
-  }
-  .wrap{max-width:640px;margin:0 auto;padding:0 20px 48px}
-  header{
-    background:linear-gradient(160deg,var(--purple) 0%,var(--purple-deep) 100%);
-    color:#fff;
-    padding:34px 20px 26px;
-    text-align:center;
-    border-bottom:4px solid var(--gold);
-  }
-  header img{width:104px;height:104px;border-radius:24px;display:block;margin:0 auto 14px;background:var(--cream);box-shadow:0 8px 22px rgba(0,0,0,.28)}
-  header h1{margin:0;font-size:34px;font-weight:800;letter-spacing:.5px}
-  header p{margin:6px 0 0;font-size:15px;color:var(--gold-soft);font-weight:600}
-  .card{
-    background:#fff;
-    border:1px solid var(--line);
-    border-radius:20px;
-    padding:22px 18px;
-    margin-top:22px;
-    box-shadow:0 6px 20px rgba(74,43,130,.07);
-  }
-  .btn{
-    display:block;
-    text-align:center;
-    text-decoration:none;
-    background:var(--purple);
-    color:#fff;
-    font-weight:800;
-    font-size:20px;
-    padding:16px 18px;
-    border-radius:16px;
-    border:2px solid var(--gold);
-    box-shadow:0 8px 18px rgba(74,43,130,.28);
-  }
-  .btn:active{transform:translateY(1px)}
-  .meta{text-align:center;color:var(--muted);font-size:13.5px;margin:12px 0 0;font-weight:600}
-  h2{font-size:20px;margin:0 0 14px;color:var(--purple);font-weight:800}
-  ul.feats{list-style:none;margin:0;padding:0}
-  ul.feats li{
-    display:flex;align-items:flex-start;gap:10px;
-    padding:9px 0;border-bottom:1px dashed var(--line);font-size:15.5px;font-weight:600;
-  }
-  ul.feats li:last-child{border-bottom:0}
-  ul.feats li span.dot{
-    flex:0 0 auto;width:10px;height:10px;border-radius:50%;
-    background:var(--gold);margin-top:9px;
-  }
-  ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
-  ol.steps li{
-    counter-increment:s;position:relative;padding:10px 44px 10px 0;font-size:15.5px;font-weight:600;
-  }
-  ol.steps li::before{
-    content:counter(s, arabic-indic);
-    position:absolute;right:0;top:8px;
-    width:28px;height:28px;border-radius:50%;
-    background:var(--purple);color:#fff;font-weight:800;font-size:14px;
-    display:flex;align-items:center;justify-content:center;
-  }
-  .carousel{
-    display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;
-    padding:2px 2px 14px;-webkit-overflow-scrolling:touch;scrollbar-width:thin;
-  }
-  .carousel figure{flex:0 0 64%;max-width:220px;scroll-snap-align:center;margin:0}
-  .carousel img{
-    width:100%;height:auto;display:block;border-radius:14px;background:#fff;
-    border:1px solid var(--line);box-shadow:0 5px 14px rgba(74,43,130,.12);
-  }
-  .carousel figcaption{
-    text-align:center;font-size:12.5px;color:var(--muted);font-weight:700;margin-top:6px;
-  }
-  .hint{font-size:12.5px;color:var(--muted);font-weight:600;margin:0 0 10px}
-  footer{text-align:center;color:var(--muted);font-size:13px;padding:26px 16px 34px;font-weight:600}
-  footer strong{color:var(--purple)}
-  @media (max-width:380px){
-    header h1{font-size:29px}
-    .btn{font-size:18px}
-    ul.feats li,ol.steps li{font-size:14.5px}
-  }
-</style>
-</head>
+<title>فهمور — ملخصات وأسئلة وامتحانات أولى ثانوي الترم الأول | تطبيق مجاني</title>
+<meta name="description" content="فهمور تطبيق تعليمي مجاني لأولى ثانوي الترم الأول: ملخصات كل الدروس في ٩ مواد من كتاب الوزارة، ١٥٧٢ سؤال وامتحان، اختبار شامل، ليلة الامتحان، وجدول مذاكرة. شغال أوفلاين بدون أي دفع.">
+<meta name="keywords" content="فهمور, FAHMOOR, ملخصات أولى ثانوي, أولى ثانوي الترم الأول, مذكرات أولى ثانوي, أسئلة وامتحانات أولى ثانوي, اختبار شامل, ليلة الامتحان, جدول مذاكرة, منهج أولى ثانوي 2027, تطبيق تعليمي مجاني, علوم متكاملة, فلسفة ومنطق, تاريخ, رياضيات, لغة عربية, برمجة, تربية دينية, إنجليزي, فرنساوي, Egyptian secondary school grade 10, free study app Egypt, تحميل فهمور apk, مراجعة أولى ثانوي, ملخصات الصف الأول الثانوي الترم الأول, بنك أسئلة أولى ثانوي, تطبيق مجاني بدون نت">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
+<link rel="canonical" href="https://hussam213.github.io/ayoub-ai/fahmoor/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="فهمور">
+<meta property="og:title" content="فهمور — ملخصات وأسئلة وامتحانات أولى ثانوي الترم الأول | تطبيق مجاني">
+<meta property="og:description" content="فهمور تطبيق تعليمي مجاني لأولى ثانوي الترم الأول: ملخصات كل الدروس في ٩ مواد من كتاب الوزارة، ١٥٧٢ سؤال وامتحان، اختبار شامل، ليلة الامتحان، وجدول مذاكرة. شغال أوفلاين بدون أي دفع.">
+<meta property="og:url" content="https://hussam213.github.io/ayoub-ai/fahmoor/">
+<meta property="og:image" content="https://hussam213.github.io/ayoub-ai/fahmoor/logo.png">
+<meta property="og:locale" content="ar_EG">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="فهمور — ملخصات وأسئلة وامتحانات أولى ثانوي الترم الأول | تطبيق مجاني">
+<meta name="twitter:description" content="فهمور تطبيق تعليمي مجاني لأولى ثانوي الترم الأول: ملخصات كل الدروس في ٩ مواد من كتاب الوزارة، ١٥٧٢ سؤال وامتحان، اختبار شامل، ليلة الامتحان، وجدول مذاكرة. شغال أوفلاين بدون أي دفع.">
+<meta name="twitter:image" content="https://hussam213.github.io/ayoub-ai/fahmoor/logo.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "MobileApplication", "name": "فهمور — FAHMOOR", "description": "فهمور تطبيق تعليمي مجاني لأولى ثانوي الترم الأول: ملخصات كل الدروس في ٩ مواد من كتاب الوزارة، ١٥٧٢ سؤال وامتحان، اختبار شامل، ليلة الامتحان، وجدول مذاكرة. شغال أوفلاين بدون أي دفع.", "url": "https://hussam213.github.io/ayoub-ai/fahmoor/", "applicationCategory": "EducationalApplication", "operatingSystem": "Android 5.0+", "inLanguage": "ar", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EGP"}, "downloadUrl": "https://hussam213.github.io/ayoub-ai/fahmoor/fahmoor.apk", "publisher": {"@type": "Organization", "name": "فهمور"}}</script>
 <body>
 <header>
   <img src="logo.png" alt="شعار فهمور" width="104" height="104">
@@ -194,6 +107,30 @@
       <li>اضغط «تثبيت» واستنى ثانية.</li>
       <li>افتح فهمور وابدأ من «المواد».</li>
     </ol>
+  </div>
+
+  <div class="card">
+    <h2>ملخصات وأسئلة أولى ثانوي الترم الأول في مكان واحد</h2>
+    <p>فهمور تطبيق تعليمي مجاني لطلاب الصف الأول الثانوي العام في مصر، بيلم الترم الأول كله: ملخصات كل درس في المواد التسعة من كتاب الوزارة نفسه، وبنك أسئلة فيه ١٥٧٢ سؤال على الدروس، واختبار شامل تختار فيه المواد وعدد الأسئلة، و«ليلة الامتحان» بتلخيص أهم النقاط اللي بتتكرر في الأسئلة، وجدول مذاكرة بيتظبط على وقتك وتاريخ أول امتحان.</p>
+    <p>التطبيق شغال أوفلاين بعد التثبيت، مفيش أي دفع ولا اشتراك، وحجمه ١٫٤ ميجا بس فيشتغل على الموبايلات الضعيفة. كل الملخصات والأسئلة مكتوبة من كتب وزارة التربية والتعليم المصرية، وأي حاجة لسه متحققتش مكتوب عليها «قيد التأكد».</p>
+  </div>
+
+  <div class="card">
+    <h2>المواد التسعة على منهج أولى ثانوي 2027</h2>
+    <div class="links"><a href="https://hussam213.github.io/ayoub-ai/fahmoor/subject-programming.html">البرمجة</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/subject-history.html">التاريخ</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/subject-math.html">الرياضيات</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/subject-science.html">العلوم المتكاملة</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/subject-religion.html">التربية الدينية</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/subject-arabic.html">اللغة العربية</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/subject-english.html">الإنجليزية</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/subject-french.html">الفرنسية</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/subject-philosophy.html">الفلسفة والمنطق</a></div>
+  </div>
+
+  <div class="card">
+    <h2>بتدوّر على إيه؟</h2>
+    <p>اختار نوع اللي محتاجه وشوف صفحته: ملخصات، أسئلة وامتحانات، مذكرة، شرح، أو مراجعة — لكل مادة على حدة.</p>
+    <div class="links"><a href="https://hussam213.github.io/ayoub-ai/fahmoor/summaries-programming.html">ملخصات البرمجة</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/summaries-history.html">ملخصات التاريخ</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/summaries-math.html">ملخصات الرياضيات</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/questions-programming.html">أسئلة البرمجة</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/questions-history.html">أسئلة التاريخ</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/questions-math.html">أسئلة الرياضيات</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/exams-programming.html">امتحانات البرمجة</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/exams-history.html">امتحانات التاريخ</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/exams-math.html">امتحانات الرياضيات</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/notes-programming.html">مذكرة البرمجة</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/notes-history.html">مذكرة التاريخ</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/notes-math.html">مذكرة الرياضيات</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/explain-programming.html">شرح البرمجة</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/explain-history.html">شرح التاريخ</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/explain-math.html">شرح الرياضيات</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/review-programming.html">مراجعة البرمجة</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/review-history.html">مراجعة التاريخ</a><a href="https://hussam213.github.io/ayoub-ai/fahmoor/review-math.html">مراجعة الرياضيات</a>
+      <a href="https://hussam213.github.io/ayoub-ai/fahmoor/exam-all.html">اختبار شامل أولى ثانوي</a>
+      <a href="https://hussam213.github.io/ayoub-ai/fahmoor/night-exam.html">ليلة الامتحان أولى ثانوي</a>
+      <a href="https://hussam213.github.io/ayoub-ai/fahmoor/study-plan.html">جدول مذاكرة أولى ثانوي</a>
+      <a href="https://hussam213.github.io/ayoub-ai/fahmoor/summaries-first-secondary.html">ملخصات أولى ثانوي الترم الأول</a>
+      <a href="https://hussam213.github.io/ayoub-ai/fahmoor/questions-first-secondary.html">أسئلة وامتحانات أولى ثانوي</a>
+      <a href="https://hussam213.github.io/ayoub-ai/fahmoor/free-app.html">تطبيق تعليمي مجاني</a>
+    </div>
   </div>
 
   <footer>

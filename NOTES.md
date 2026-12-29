@@ -256,3 +256,7 @@ screenshot request (link or not) to `runWeb`; with no link it reopens `lastWebUr
 last run ended on. A screenshot request now goes through the Worker `/run` even without a saved
 login (`wantShot`), and when no image comes back the reply says so. The site's system prompt also
 forbids claiming a sent image.
+
+
+## فهمور — FAHMOOR
+تطبيق تعليمي مجاني لأولى ثانوي (الترم الأول): https://hussam213.github.io/ayoub-ai/fahmoor/
