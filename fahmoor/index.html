@@ -85,19 +85,19 @@
     background:var(--purple);color:#fff;font-weight:800;font-size:14px;
     display:flex;align-items:center;justify-content:center;
   }
-  .shots{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;align-items:start}
-  .shots figure{margin:0}
-  .shots img{
-    width:100%;height:auto;display:block;border-radius:14px;
-    border:1px solid var(--line);box-shadow:0 5px 14px rgba(74,43,130,.12);
-    background:#fff;
+  .carousel{
+    display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;
+    padding:2px 2px 14px;-webkit-overflow-scrolling:touch;scrollbar-width:thin;
   }
-  .shots figcaption{
+  .carousel figure{flex:0 0 64%;max-width:220px;scroll-snap-align:center;margin:0}
+  .carousel img{
+    width:100%;height:auto;display:block;border-radius:14px;background:#fff;
+    border:1px solid var(--line);box-shadow:0 5px 14px rgba(74,43,130,.12);
+  }
+  .carousel figcaption{
     text-align:center;font-size:12.5px;color:var(--muted);font-weight:700;margin-top:6px;
   }
-  @media (min-width:520px){
-    .shots{grid-template-columns:repeat(4,1fr)}
-  }
+  .hint{font-size:12.5px;color:var(--muted);font-weight:600;margin:0 0 10px}
   footer{text-align:center;color:var(--muted);font-size:13px;padding:26px 16px 34px;font-weight:600}
   footer strong{color:var(--purple)}
   @media (max-width:380px){
@@ -134,22 +134,63 @@
 
   <div class="card">
     <h2>شوف التطبيق من جوه</h2>
-    <div class="shots">
+    <p class="hint">اسحب لليسار عشان تشوف باقي الشاشات</p>
+    <div class="carousel">
       <figure>
-        <img src="shot-home.webp" alt="شاشة الرئيسية في فهمور" width="360" height="620" loading="lazy">
+        <img src="shot-01.webp" alt="الرئيسية في تطبيق فهمور" width="360" height="806" loading="lazy" decoding="async">
         <figcaption>الرئيسية</figcaption>
       </figure>
       <figure>
-        <img src="shot-teacher.webp" alt="مدرس فهمور" width="360" height="806" loading="lazy">
+        <img src="shot-02.webp" alt="المواد التسعة في تطبيق فهمور" width="360" height="806" loading="lazy" decoding="async">
+        <figcaption>المواد التسعة</figcaption>
+      </figure>
+      <figure>
+        <img src="shot-03.webp" alt="المواد في تطبيق فهمور" width="360" height="806" loading="lazy" decoding="async">
+        <figcaption>المواد</figcaption>
+      </figure>
+      <figure>
+        <img src="shot-04.webp" alt="المواد في تطبيق فهمور" width="360" height="806" loading="lazy" decoding="async">
+        <figcaption>المواد</figcaption>
+      </figure>
+      <figure>
+        <img src="shot-05.webp" alt="المواد في تطبيق فهمور" width="360" height="806" loading="lazy" decoding="async">
+        <figcaption>المواد</figcaption>
+      </figure>
+      <figure>
+        <img src="shot-06.webp" alt="مدرس فهمور في تطبيق فهمور" width="360" height="806" loading="lazy" decoding="async">
         <figcaption>مدرس فهمور</figcaption>
       </figure>
       <figure>
-        <img src="shot-journey.webp" alt="رحلتي" width="360" height="806" loading="lazy">
+        <img src="shot-07.webp" alt="رحلتي في تطبيق فهمور" width="360" height="806" loading="lazy" decoding="async">
         <figcaption>رحلتي</figcaption>
       </figure>
       <figure>
-        <img src="shot-sources.webp" alt="المصادر وكتب الوزارة" width="360" height="806" loading="lazy">
+        <img src="shot-08.webp" alt="الإنجازات في تطبيق فهمور" width="360" height="806" loading="lazy" decoding="async">
+        <figcaption>الإنجازات</figcaption>
+      </figure>
+      <figure>
+        <img src="shot-09.webp" alt="المصادر في تطبيق فهمور" width="360" height="806" loading="lazy" decoding="async">
+        <figcaption>المصادر</figcaption>
+      </figure>
+      <figure>
+        <img src="shot-10.webp" alt="كتب الوزارة في تطبيق فهمور" width="360" height="806" loading="lazy" decoding="async">
         <figcaption>كتب الوزارة</figcaption>
+      </figure>
+      <figure>
+        <img src="shot-11.webp" alt="حسابي في تطبيق فهمور" width="360" height="806" loading="lazy" decoding="async">
+        <figcaption>حسابي</figcaption>
+      </figure>
+      <figure>
+        <img src="shot-12.webp" alt="الإشعارات في تطبيق فهمور" width="360" height="806" loading="lazy" decoding="async">
+        <figcaption>الإشعارات</figcaption>
+      </figure>
+      <figure>
+        <img src="shot-13.webp" alt="الإعدادات في تطبيق فهمور" width="360" height="806" loading="lazy" decoding="async">
+        <figcaption>الإعدادات</figcaption>
+      </figure>
+      <figure>
+        <img src="shot-14.webp" alt="عن التطبيق في تطبيق فهمور" width="360" height="806" loading="lazy" decoding="async">
+        <figcaption>عن التطبيق</figcaption>
       </figure>
     </div>
   </div>
