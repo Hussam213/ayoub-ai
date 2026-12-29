@@ -222,8 +222,7 @@
 - أوراق الدين لا تحمل إجابات نموذجية مطبوعة، فالعناصر المقالية (آيات/أحاديث تُكمل، وأسئلة «أجب») بلا إجابة نموذجية إلا ما ورد نصه في الورقة نفسها.
 - أسئلة الورقة التي أعطت 3 بدائل أو بديلين فقط (اختيار) حُوّلت إلى «سؤال مقالي» بنص البدائل، لأن الاختيار من متعدد في التطبيق يحتاج 4 بدائل.
 - اختبارات: 74/74. versionCode 104، SHA256 373c6e273892439f663ecc71b36fd4481cc15ad6c1a5771315832b2e3e0a4fe3.
-
-## 2026-12-30 01:50 — build 106
-- ara: passages + model answers done for weeks 1-9 (passage card renders before questions; open answers marked by:fahmoor).
-- remaining ara: weeks 10-14 (86 open items). then deen 69 open items.
-- tests 75/75 green; build 106 published, version.json verified.
+## build 107 (2026-12-30 01:54)
+- ara W10 + W11: passage + passageTitle + 14 + 13 model answers (by:fahmoor). Tests 75/75.
+- SHA256 113663d406afb30216fdd1750de08d9fcf6f71c43dee209447ba483b01ee15be, size 1636845.
+- Remaining ara: W12 (22 open), W13 (20), W14 (10). Then deen 69 open items.
