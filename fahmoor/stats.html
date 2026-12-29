@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>لوحة إحصائيات فهمور</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--purple:#4A2B82;--gold:#C9A227;--cream:#FDF5EA;--ink:#241736;--muted:#6C5B84;--line:#E7DAC6}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:"Cairo",Tahoma,Arial,sans-serif;line-height:1.7}
+header{background:linear-gradient(160deg,var(--purple),#341D5E);color:#fff;padding:22px;text-align:center;border-bottom:4px solid var(--gold)}
+header h1{margin:0;font-size:22px}
+.wrap{max-width:640px;margin:0 auto;padding:18px 16px 40px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px;box-shadow:0 5px 16px rgba(74,43,130,.07)}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-family:inherit;font-size:15px;direction:ltr;text-align:center;background:var(--cream)}
+button{width:100%;margin-top:10px;padding:13px;border:0;border-radius:12px;background:var(--purple);color:#fff;font-family:inherit;font-weight:800;font-size:16px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.stat{flex:1;min-width:130px;background:var(--cream);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.stat b{display:block;font-size:28px;color:var(--purple)}
+.stat span{font-size:12.5px;color:var(--muted);font-weight:700}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13.5px}
+th,td{padding:7px 6px;border-bottom:1px dashed var(--line);text-align:center}
+th{color:var(--muted);font-weight:700}
+.note{font-size:12px;color:var(--muted);margin-top:10px}
+.hide{display:none}
+.err{color:#9B2C22;font-weight:700;margin-top:10px}
+</style>
+</head>
+<body>
+<header><h1>لوحة إحصائيات فهمور</h1></header>
+<div class="wrap">
+  <div class="card" id="login">
+    <p style="margin:0 0 8px;font-weight:700">اكتب مفتاح اللوحة</p>
+    <input id="key" type="password" placeholder="المفتاح" autocomplete="off">
+    <button onclick="load()">اعرض الإحصائيات</button>
+    <p class="err hide" id="err"></p>
+  </div>
+
+  <div class="card hide" id="out">
+    <div class="stats">
+      <div class="stat"><b id="v">—</b><span>جهاز فتح صفحة التحميل</span></div>
+      <div class="stat"><b id="i">—</b><span>جهاز فتح التطبيق</span></div>
+    </div>
+    <p class="note" id="seen"></p>
+    <table>
+      <thead><tr><th>اليوم</th><th>زوار الموقع</th><th>أجهزة التطبيق</th></tr></thead>
+      <tbody id="days"></tbody>
+    </table>
+    <p class="note">كل جهاز بيتحسب مرة واحدة. الجهاز اللي بيمسح بيانات المتصفح أو يعيد تثبيت النظام بيتحسب جهاز جديد. مفيش أي بيانات شخصية بتتسجل — مجرد معرّف عشوائي/مُشفّر.</p>
+  </div>
+</div>
+<script>
+const API = "https://fahmoor-suggest.ayoub-ai-1979231978.workers.dev/stats";
+function load() {
+  const key = document.getElementById("key").value.trim();
+  const err = document.getElementById("err");
+  err.classList.add("hide");
+  if (!key) return;
+  fetch(API + "?key=" + encodeURIComponent(key)).then(r => r.json()).then(d => {
+    if (!d.ok) { err.textContent = d.error === "unauthorized" ? "المفتاح غلط" : "مش قادر أجيب البيانات"; err.classList.remove("hide"); return; }
+    sessionStorage.setItem("fh_stats_key", key);
+    document.getElementById("v").textContent = d.visits;
+    document.getElementById("i").textContent = d.installs;
+    const f = d.firstSeen ? new Date(d.firstSeen).toLocaleString("ar-EG") : "—";
+    const l = d.lastSeen ? new Date(d.lastSeen).toLocaleString("ar-EG") : "—";
+    document.getElementById("seen").textContent = "أول ظهور: " + f + " · آخر ظهور: " + l;
+    document.getElementById("days").innerHTML = (d.days || []).map(x =>
+      "<tr><td>" + x.date + "</td><td>" + x.visits + "</td><td>" + x.installs + "</td></tr>").join("");
+    document.getElementById("login").classList.add("hide");
+    document.getElementById("out").classList.remove("hide");
+  }).catch(() => { err.textContent = "مش قادر أوصل للسيرفر"; err.classList.remove("hide"); });
+}
+document.getElementById("key").addEventListener("keydown", e => { if (e.key === "Enter") load(); });
+const saved = sessionStorage.getItem("fh_stats_key");
+if (saved) { document.getElementById("key").value = saved; load(); }
+</script>
+</body>
+</html>

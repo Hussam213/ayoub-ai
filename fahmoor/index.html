@@ -30,7 +30,7 @@
 <div class="wrap">
   <div class="card">
     <a class="btn" href="fahmoor.apk" download>حمّل التطبيق</a>
-    <p class="meta">الإصدار ١٨ · ١٫٤ ميجا · أندرويد ٥ وأحدث</p>
+    <p class="meta">الإصدار ٢٠ · ١٫٤ ميجا · أندرويد ٥ وأحدث</p>
   </div>
 
   <div class="card">
@@ -138,5 +138,12 @@
     المحتوى من كتب وزارة التربية والتعليم، الترم الأول.
   </footer>
 </div>
+<script>
+(function(){try{
+  var k='fh_did', id=localStorage.getItem(k);
+  if(!id){ id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():(String(Date.now())+Math.random().toString(16).slice(2)); localStorage.setItem(k,id); }
+  fetch('https://fahmoor-suggest.ayoub-ai-1979231978.workers.dev/hit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'visit',id:id}),keepalive:true}).catch(function(){});
+}catch(e){}})();
+</script>
 </body>
 </html>
