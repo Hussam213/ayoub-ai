@@ -85,6 +85,19 @@
     background:var(--purple);color:#fff;font-weight:800;font-size:14px;
     display:flex;align-items:center;justify-content:center;
   }
+  .shots{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;align-items:start}
+  .shots figure{margin:0}
+  .shots img{
+    width:100%;height:auto;display:block;border-radius:14px;
+    border:1px solid var(--line);box-shadow:0 5px 14px rgba(74,43,130,.12);
+    background:#fff;
+  }
+  .shots figcaption{
+    text-align:center;font-size:12.5px;color:var(--muted);font-weight:700;margin-top:6px;
+  }
+  @media (min-width:520px){
+    .shots{grid-template-columns:repeat(4,1fr)}
+  }
   footer{text-align:center;color:var(--muted);font-size:13px;padding:26px 16px 34px;font-weight:600}
   footer strong{color:var(--purple)}
   @media (max-width:380px){
@@ -104,7 +117,7 @@
 <div class="wrap">
   <div class="card">
     <a class="btn" href="fahmoor.apk" download>حمّل التطبيق</a>
-    <p class="meta">الإصدار ١٠ · ١٫٤ ميجا · أندرويد ٥ وأحدث</p>
+    <p class="meta">الإصدار ١١ · ١٫٤ ميجا · أندرويد ٥ وأحدث</p>
   </div>
 
   <div class="card">
@@ -117,6 +130,28 @@
       <li><span class="dot"></span><div>كتب الوزارة جوه التطبيق، تقراها من غير ما تنزّل حاجة تانية</div></li>
       <li><span class="dot"></span><div>شغال أوفلاين: الملخصات والأسئلة والكتب على تليفونك</div></li>
     </ul>
+  </div>
+
+  <div class="card">
+    <h2>شوف التطبيق من جوه</h2>
+    <div class="shots">
+      <figure>
+        <img src="shot-home.webp" alt="شاشة الرئيسية في فهمور" width="360" height="620" loading="lazy">
+        <figcaption>الرئيسية</figcaption>
+      </figure>
+      <figure>
+        <img src="shot-teacher.webp" alt="مدرس فهمور" width="360" height="806" loading="lazy">
+        <figcaption>مدرس فهمور</figcaption>
+      </figure>
+      <figure>
+        <img src="shot-journey.webp" alt="رحلتي" width="360" height="806" loading="lazy">
+        <figcaption>رحلتي</figcaption>
+      </figure>
+      <figure>
+        <img src="shot-sources.webp" alt="المصادر وكتب الوزارة" width="360" height="806" loading="lazy">
+        <figcaption>كتب الوزارة</figcaption>
+      </figure>
+    </div>
   </div>
 
   <div class="card">
