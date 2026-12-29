@@ -1,15 +1,137 @@
-<!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>فهمور — تطبيق أولى ثانوي</title>
-<style>body{font-family:system-ui,sans-serif;background:#FDF8F0;color:#1E1233;margin:0;padding:32px 20px;text-align:center}
-.card{max-width:520px;margin:0 auto;background:#fff;border-radius:20px;padding:28px 22px;box-shadow:0 8px 30px rgba(59,11,113,.12)}
-h1{color:#3B0B71;margin:0 0 8px;font-size:26px}p{line-height:1.9;color:#5a5470}
-a.btn{display:inline-block;margin-top:18px;background:#3B0B71;color:#fff;text-decoration:none;padding:14px 28px;border-radius:14px;font-weight:700}
-small{display:block;margin-top:14px;color:#8b86a0}</style></head>
-<body><div class="card">
-<h1>فهمور — FAHMOOR</h1>
-<p>ملخصات وأسئلة لكل مواد أولى ثانوي على المنهج الرسمي، مراجعة سريعة، ومدرس ذكي.</p>
-<a class="btn" href="fahmoor.apk">حمّل التطبيق</a>
-<small>نسخة الترم الأول · أندرويد 5 وأحدث</small>
-</div></body></html>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فهمور — افهمها صح… وتفوّق بثقة</title>
+<meta name="description" content="تطبيق فهمور لأولى ثانوي: ٩ مواد على منهج الترم الأول الرسمي، ملخصات وأسئلة ومدرس ذكي وكتب الوزارة، وشغال أوفلاين.">
+<meta name="theme-color" content="#4A2B82">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --purple:#4A2B82;
+    --purple-deep:#341D5E;
+    --gold:#C9A227;
+    --gold-soft:#EBD79A;
+    --cream:#FDF5EA;
+    --ink:#241736;
+    --muted:#6C5B84;
+    --line:#E7DAC6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--cream);
+    color:var(--ink);
+    font-family:"Cairo","Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;
+    line-height:1.75;
+    -webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:640px;margin:0 auto;padding:0 20px 48px}
+  header{
+    background:linear-gradient(160deg,var(--purple) 0%,var(--purple-deep) 100%);
+    color:#fff;
+    padding:34px 20px 26px;
+    text-align:center;
+    border-bottom:4px solid var(--gold);
+  }
+  header img{width:104px;height:104px;border-radius:24px;display:block;margin:0 auto 14px;background:var(--cream);box-shadow:0 8px 22px rgba(0,0,0,.28)}
+  header h1{margin:0;font-size:34px;font-weight:800;letter-spacing:.5px}
+  header p{margin:6px 0 0;font-size:15px;color:var(--gold-soft);font-weight:600}
+  .card{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:22px 18px;
+    margin-top:22px;
+    box-shadow:0 6px 20px rgba(74,43,130,.07);
+  }
+  .btn{
+    display:block;
+    text-align:center;
+    text-decoration:none;
+    background:var(--purple);
+    color:#fff;
+    font-weight:800;
+    font-size:20px;
+    padding:16px 18px;
+    border-radius:16px;
+    border:2px solid var(--gold);
+    box-shadow:0 8px 18px rgba(74,43,130,.28);
+  }
+  .btn:active{transform:translateY(1px)}
+  .meta{text-align:center;color:var(--muted);font-size:13.5px;margin:12px 0 0;font-weight:600}
+  h2{font-size:20px;margin:0 0 14px;color:var(--purple);font-weight:800}
+  ul.feats{list-style:none;margin:0;padding:0}
+  ul.feats li{
+    display:flex;align-items:flex-start;gap:10px;
+    padding:9px 0;border-bottom:1px dashed var(--line);font-size:15.5px;font-weight:600;
+  }
+  ul.feats li:last-child{border-bottom:0}
+  ul.feats li span.dot{
+    flex:0 0 auto;width:10px;height:10px;border-radius:50%;
+    background:var(--gold);margin-top:9px;
+  }
+  ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+  ol.steps li{
+    counter-increment:s;position:relative;padding:10px 44px 10px 0;font-size:15.5px;font-weight:600;
+  }
+  ol.steps li::before{
+    content:counter(s);
+    position:absolute;right:0;top:8px;
+    width:28px;height:28px;border-radius:50%;
+    background:var(--purple);color:#fff;font-weight:800;font-size:14px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  footer{text-align:center;color:var(--muted);font-size:13px;padding:26px 16px 34px;font-weight:600}
+  footer strong{color:var(--purple)}
+  @media (max-width:380px){
+    header h1{font-size:29px}
+    .btn{font-size:18px}
+    ul.feats li,ol.steps li{font-size:14.5px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.png" alt="شعار فهمور" width="104" height="104">
+  <h1>فهمور</h1>
+  <p>افهمها صح… وتفوّق بثقة</p>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <a class="btn" href="fahmoor.apk" download>حمّل التطبيق</a>
+    <p class="meta">الإصدار ١٠ · ١٫٤ ميجا · أندرويد ٥ وأحدث</p>
+  </div>
+
+  <div class="card">
+    <h2>إيه اللي جواه</h2>
+    <ul class="feats">
+      <li><span class="dot"></span><div>٩ مواد على منهج الترم الأول الرسمي لأولى ثانوي</div></li>
+      <li><span class="dot"></span><div>١٨٥ ملخص للدروس، من كتاب الوزارة نفسه</div></li>
+      <li><span class="dot"></span><div>١٥٧٢ سؤال في بنك الأسئلة مع التصحيح والشرح</div></li>
+      <li><span class="dot"></span><div>مدرس فهمور الذكي: اسأله في أي درس ويجاوبك من المنهج</div></li>
+      <li><span class="dot"></span><div>كتب الوزارة جوه التطبيق، تقراها من غير ما تنزّل حاجة تانية</div></li>
+      <li><span class="dot"></span><div>شغال أوفلاين: الملخصات والأسئلة والكتب على تليفونك</div></li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>التثبيت في ٣ خطوات</h2>
+    <ol class="steps">
+      <li>لو التليفون سأل، اسمح بالتثبيت من مصادر غير معروفة.</li>
+      <li>اضغط «تثبيت» واستنى ثانية.</li>
+      <li>افتح فهمور وابدأ من «المواد».</li>
+    </ol>
+  </div>
+
+  <footer>
+    <strong>فهمور</strong> — الصف الأول الثانوي العام · ٢٠٢٦/٢٠٢٧<br>
+    المحتوى من كتب وزارة التربية والتعليم، الترم الأول.
+  </footer>
+</div>
+</body>
+</html>
