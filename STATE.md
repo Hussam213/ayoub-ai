@@ -238,3 +238,10 @@
 - Tests 75/75. versionCode 110, SHA256 7002d0c7a99e0f498e25162220930b70b84313390d0e08079af34c6c1a972bfe, size 1649133.
 - Open: figure-dependent items (math 31 reference a drawing, isci 2 a graph, phil 19 "complete the diagram") — all answerable from the text givens; awaiting parent decision on embedding Ministry figure images.
 - Missing Ministry papers (404): isci W6/W14, hist W1/W4, fre W14.
+## build 111 (2026-12-30 12:50) — علوم W14 اتضافت، البناء جاهز محليًا ومش مرفوع
+- ورقة الوزارة Integrated_science_ARABIC_Sec1_TR1_W14.pdf بقت متاحة (كانت 404) — اتضافت: 8 اختيار من متعدد + 8 مقالي = 16 عنصر، بإجابات وشرح و"by":"fahmoor" للمقالي.
+- إجمالي العناصر 1775، فحص مخطط JSON: 0 أخطاء.
+- versionCode 111، SHA256 7cc34c6b4ef24346be4d1bfbad28899130a9919e37e3cd966a7ddad507879639، الحجم 1,653,229.
+- **البناء اتبني واتوقّع محليًا بس ما اترفعش**: البيئة اتبنت من جديد (30 ديسمبر) وضاع توكن GitHub من /home/sandbox/.vault، فـ git push مستحيل لحد ما التوكن يرجع. /tmp/site معمول clone وجاهز للدفع.
+- كمان JDK وMaven و~/.m2 ضاعوا في إعادة البناء؛ نزّلت JDK 11 وMaven 3.9.6 تاني وثبّت android:android:34، بس اختبارات Robolectric محتاجة androidx aar (monitor/annotation-experimental/tracing/espresso-idling) مش متاحة كـjar من مستودع جوجل — الاختبارات مش شغالة لحد ما دي تتحل.
+- لسه 404: isci W6، hist W1/W4، fre W14.
