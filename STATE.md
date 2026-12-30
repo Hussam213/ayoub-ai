@@ -226,3 +226,15 @@
 - ara W10 + W11: passage + passageTitle + 14 + 13 model answers (by:fahmoor). Tests 75/75.
 - SHA256 113663d406afb30216fdd1750de08d9fcf6f71c43dee209447ba483b01ee15be, size 1636845.
 - Remaining ara: W12 (22 open), W13 (20), W14 (10). Then deen 69 open items.
+## build 108 (2026-12-30 02:01)
+- ara W12 + W13 + W14: passages + 22 + 20 + 10 model answers. Arabic COMPLETE (14/14 weeks passage + all 148 open answered). Tests 75/75.
+- SHA256 24d24deb...3c23.
+## build 109 (2026-12-30 02:04)
+- deen W1-W7: 35 model answers (by:fahmoor). Tests 75/75. SHA256 ee8a7b48...2eb5.
+## build 110 (2026-12-30 02:07)
+- deen W8-W14: 34 model answers (by:fahmoor). Deen COMPLETE (74/74 open answered).
+- Fix: W11 stem was "للزكاة ... أركان" — paper reads "للنكاح ... أركان: (أربع - خمس - ست - سبع)" -> answer four (إيجاب وقبول، ولي، شهود، مهر).
+- Model answers now 775/775 across all nine subjects (ara 148, eng 70, math 47, prog 188, isci 69, hist 73, phil 65, fre 41, deen 74).
+- Tests 75/75. versionCode 110, SHA256 7002d0c7a99e0f498e25162220930b70b84313390d0e08079af34c6c1a972bfe, size 1649133.
+- Open: figure-dependent items (math 31 reference a drawing, isci 2 a graph, phil 19 "complete the diagram") — all answerable from the text givens; awaiting parent decision on embedding Ministry figure images.
+- Missing Ministry papers (404): isci W6/W14, hist W1/W4, fre W14.
