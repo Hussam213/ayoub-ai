@@ -1,6 +1,6 @@
 {
-  "version": "1.1",
-  "versionCode": 2,
-  "url": "https://hussam213.github.io/ayoub-ai/native/tiktok-unfollow/tiktok-unfollow-1.1.apk",
-  "notes": "Text fields are skipped instead of stopping the run. Rows are matched by the Following button plus the row name, so handles without @ work."
+  "version": "1.2",
+  "versionCode": 3,
+  "url": "https://hussam213.github.io/ayoub-ai/native/tiktok-unfollow/tiktok-unfollow-1.2.apk",
+  "notes": "Reads the TikTok window through getWindows instead of the active window. Matches any node whose text or description is a following label and taps the button around it. The floating bar shows the package it reads and the node/button counts; scan lists the clickable labels."
 }
