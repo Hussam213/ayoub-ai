@@ -1,6 +1,6 @@
 {
-  "version": "1.4",
-  "versionCode": 5,
-  "url": "https://hussam213.github.io/ayoub-ai/native/tiktok-unfollow/tiktok-unfollow-1.4.apk",
-  "notes": "Adds a Follow mode next to Unfollow. Follow mode taps Follow / follow back, waits for the button to become Following, and stops the moment TikTok keeps it as Follow. Unfollow mode is unchanged."
+  "version": "1.5",
+  "versionCode": 6,
+  "url": "https://hussam213.github.io/ayoub-ai/native/tiktok-unfollow/tiktok-unfollow-1.5.apk",
+  "notes": "Protected accounts: rows whose name or username matches an entry are never tapped or counted, in both modes. nada.reda421 is seeded. The list is editable in Settings."
 }
