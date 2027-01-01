@@ -1,6 +1,6 @@
 {
-  "version": "1.2",
-  "versionCode": 3,
-  "url": "https://hussam213.github.io/ayoub-ai/native/tiktok-unfollow/tiktok-unfollow-1.2.apk",
-  "notes": "Reads the TikTok window through getWindows instead of the active window. Matches any node whose text or description is a following label and taps the button around it. The floating bar shows the package it reads and the node/button counts; scan lists the clickable labels."
+  "version": "1.3",
+  "versionCode": 4,
+  "url": "https://hussam213.github.io/ayoub-ai/native/tiktok-unfollow/tiktok-unfollow-1.3.apk",
+  "notes": "Reads the app window in front through getWindows (TikTok preferred, never its own window). No package allow-list, so a non-standard TikTok package still works. Floating bar shows the package and node/button counts; scan lists the clickable labels."
 }
